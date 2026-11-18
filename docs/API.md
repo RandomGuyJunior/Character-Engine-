@@ -1,4 +1,4 @@
-# Developer API reference (v0.8)
+# Developer API reference (v0.9)
 
 This guide documents the **current repository source**, not the older v0.3 release ZIP. All named methods below are implemented in `src/engine.ts`, `src/encounter.ts`, `src/presentation.ts`, or `src/library.ts`. The complete data contracts are in [`src/types.ts`](../src/types.ts).
 
@@ -99,7 +99,7 @@ preserves every original source. See [Merging and Conditions](MERGING.md).
 
 Declarative operation effects support `{kind:'applyCondition',definition,id,source?,actor?}`
 and `{kind:'tickConditions',event,actor?}`. Both Engine and Encounter handle them.
-The condition system does not yet own arbitrary temporary modifiers or operation handlers.
+Condition definitions now support optional temporary `effects`: `modifier`, `suppress`, and `handler`, installed and removed atomically by condition ID. See [Merging and Conditions](MERGING.md).
 
 ## 3. Named operations on one character engine
 

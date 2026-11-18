@@ -1,4 +1,4 @@
-# Ajourney Character Engine — v0.9
+# Ajourney Character Engine — v0.10
 
 An executable, framework-independent TypeScript foundation for a configurable, incremental RPG character engine and an **independent presentation layer**. It implements the architecture developed through the Ajourney character-engine design conversation.
 
@@ -13,7 +13,23 @@ An executable, framework-independent TypeScript foundation for a configurable, i
 
 **For contributors:** [Documentation maintenance checklist](docs/CONTRIBUTING.md) — update examples, tests, and docs in the same change. A CI docs check catches broken relative links and missing core method signatures.
 
-The API reference tracks the **current v0.9 GitHub codebase**. The older standalone v0.3 ZIP is not the source of truth for this repository.
+The API reference tracks the **current v0.10 GitHub codebase**. The older standalone v0.3 ZIP is not the source of truth for this repository.
+
+## NEW in v0.10: coordinated Encounter effect commits
+
+`Engine.coordinate(participants, action)` coordinates one logical transaction across
+multiple character engines. A single Encounter effect step now applies to all relevant
+characters, completes their event propagation, then publishes changes **only if every
+participant succeeds**. If a late actor fails, earlier actors roll back too.
+
+- Added regression tests for commit-time event failures on the second actor, ensuring
+  Health values and notifications roll back on both actors.
+- Confirmed **134 automated tests passed** in GitHub Actions.
+- **Scope:** the guarantee is for one multi-character effect step, not necessarily an
+  entire action consisting of multiple stages/targets. Full session-level atomicity,
+  scheduler-wide operation rollback, and concurrency isolation remain future work.
+
+Read [the API reference](docs/API.md) and [the current roadmap](ROADMAP.md).
 
 ## NEW in v0.9: condition-owned effects and stronger lifecycle integrity
 

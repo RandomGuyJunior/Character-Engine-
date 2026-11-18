@@ -1,0 +1,99 @@
+# Performance: Ajourney Engine v0.4
+
+## v0.4 measured comparison (Node.js 22.16.0, this container)
+
+Both versions use 4,000 independent properties and 500 observed UI elements, with identical benchmark scripts. Numbers are individual runs and can vary by JIT, CPU load, GC and environment; they are **not** a statistical confidence interval.
+
+| Task | v0.3 | v0.4 | Interpretation |
+|---|---:|---:|---|
+| Construct 4,000 independent properties | 35.26 ms | 33.50 ms | Roughly comparable |
+| 1,000 indexed metadata queries | 42.01 ms | 48.89 ms | Slightly slower on this run |
+| 1,000 isolated field updates | 6.16 ms | 8.87 ms | Undo journaling adds overhead |
+| UI initialization + 500 observed updates | 14.38 ms | 15.23 ms | Roughly comparable |
+| End-of-run used heap | 14.89 MiB | 18.95 MiB | Additional generation and field-index structures |
+
+**Red-green math test:** a chain of 2,000 formulas after `floor(source / 100)`. Changing `source` from 1 to 2 leaves the intermediate result unchanged. With the same source instrumentation, **v0.3 evaluated 6,004 expression nodes** in 17.82 ms and **v0.4 evaluated 4 nodes** in 10.22 ms. When the intermediate result changes (`source=201`), both evaluate 6,004 expression nodes; v0.4 may be marginally slower because of extra bookkeeping. This shows an important reduction in unnecessary math, but it is not a 1,501× end-to-end speed-up.
+
+The invalidation walk in v0.4 is still O(reachable graph), and the transaction journal costs CPU and memory for direct writes. The next gains will come from reducing invalidation/observer work, optimized numeric storage, and incremental event/subscription indexes.
+
+Run `npm run benchmark` and `npm run benchmark:math` for local measurements.
+
+---
+
+## Historical v0.3 baseline
+
+This is a **microbenchmark**, not proof of production readiness or a comparison to all alternative implementations. Measurements vary with CPU, operating system, Node version, JIT warm-up, property graph shape, event density, and memory pressure.
+
+## Measured in this tool container
+
+Environment: Node.js v22.16.0 (TypeScript compiled to ES2022 JavaScript), single Node process. The benchmark builds independent properties, performs indexed queries, changes one field repeatedly, subscribes 500 UI elements, and changes one observed value repeatedly. Outputs from actual runs:
+
+| Size | Build independent properties | 1,000 indexed queries | 1,000 isolated field updates | UI initialize + 500 updates | Heap used after run |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 3,000 | 74.23 ms | 33.00 ms | 4.83 ms | 10.14 ms | 11.07 MiB |
+| 4,000 | 33.78 ms | 41.66 ms | 5.92 ms | 11.79 ms | 15.24 MiB |
+| 10,000 | 620.24 ms | 192.97 ms | 8.81 ms | 16.23 ms | 31.98 MiB |
+
+Runs were performed during the implementation process with minor code changes and are **not a controlled apples-to-apples scaling study**. Values should be reproduced with the current version using `npm run benchmark -- 4000` or `node --expose-gc dist/examples/benchmark.js 10000`.
+
+The benchmark is bounded to **1,000–12,000 properties**, with only 500 mounted element subscriptions and a maximum of 1,000 repeated field changes per phase, to avoid uncontrolled memory usage in this environment.
+
+## Deep dependency chain test
+
+After replacing recursive formula evaluation with explicit stack frames, a 6,000-element linear dependency chain was built, read and updated without recursion overflow:
+
+```text
+n0.value → n1.value → ... → n5999.value
+read(last) = 6000
+set(n0.value, 4)
+read(last) = 6003
+```
+
+This is intentionally a worst-case *depth* test rather than an average RPG character graph. It does not establish acceptable behavior for large dense graphs with many modifiers, UI selectors, or cascaded events.
+
+## Expected computational complexity
+
+| Operation | Expected cost |
+| --- | --- |
+| `read` clean cached field | O(1) hashmap lookup |
+| `set` field | O(reachable downstream nodes) to invalidate, plus observed recalculation |
+| Indexed metadata select | O(minimum candidate set size × predicates) |
+| Add/remove operation in priority queue | O(log R), R runnable operations |
+| Handler lookup on target/group | O(1) map lookup; then ordered handlers processed sequentially |
+| Handler registration | O(H log H) to replace sorted immutable list; rare structural operation |
+| UI notification for one field | O(number of UI elements bound to that field), plus condition dependencies |
+| Theme switch | O(mounted UI subscribers), no engine formula recalculation |
+| Modify formula/metadata | Structural graph/index maintenance; cost depends on affected edges and selectors |
+
+The **operation map is not the scheduling queue**. Finished operations are removed by default. Ready and resumed operations live in a binary heap. Each operation keeps only a plan reference and two cursor indices, not a copy of all registered target handlers.
+
+## Optimization trade-offs
+
+1. The current engine uses strings and `Map`/`Set`, not numeric field handles. Numeric indices and typed-array slots may cut memory but complicate dynamic property creation and schema evolution. Benchmark before switching.
+2. Cached formulas are dirtied through a reverse graph and are recomputed only when needed or previously observed. This avoids a full character recalculation, but it is not yet a fully optimal **red-green change propagation** algorithm; if a near-root value changes but an intermediate derived field remains the same, descendants may still be invalidated.
+3. The UI adapter is fine-grained but `Presentation.updateElement()` rebuilds all its indexes. This is acceptable for occasional layout editing, not optimal for continuous drag movement. A layout-editor-specific incremental diff index is appropriate later.
+4. Group lists are immutable arrays replaced on registration changes. This optimizes active operation snapshots but has an O(H log H) edit cost for groups with H handlers; H is expected to be modest.
+5. `select` with no metadata predicates must enumerate active properties. This is inherent to selecting all items, not an index bug.
+6. Export serializes character instance fields for portability. A compact, definition-ID-plus-delta save representation is a future storage optimization.
+7. No browser DOM virtualization is implemented. The demonstration mounts a small number of elements. For very large sheets, use windowed rendering.
+
+## Reproduce safely
+
+```bash
+npm test
+npm run benchmark
+node --expose-gc dist/examples/benchmark.js 3000
+node --expose-gc dist/examples/benchmark.js 10000
+```
+
+Run one large benchmark at a time. Do not treat a single JIT-warmed runtime or one device's heap usage as a general efficiency guarantee. For comparison to an alternative engine, use identical character shapes, dependency graphs, events, selectors and UI subscriptions, and measure median plus p95 latency after warm-up.
+
+## Benchmark matrix recommended before production
+
+- Character sizes: 100, 1k, 10k, 50k properties.
+- Graph shapes: independent, deep chain, wide fanout, diamond fanout, cyclic attempted graph.
+- Modifier intensity: none, 1k direct modifiers, 1k selector modifiers, dynamic source activation.
+- Events: manual, field delta, accumulation, recursive guarded chains, thousands of watchers.
+- Operations: sparse vs dense target groups, nested higher/lower/equal-Speed operations, sustained queue load, player decisions.
+- UI: 100/1k/10k mounted elements, indirect bindings, hidden conditional fields, large dynamic collections, theme switches.
+- Storage: canonical JSON load/export, indexed handles vs strings, gzip compression, heap allocation and GC frequency.

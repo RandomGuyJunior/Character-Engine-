@@ -1,0 +1,34 @@
+{
+  "id": "light",
+  "tokens": {
+    "surface": "#f3f4f6",
+    "text": "#222222",
+    "muted": "#667085",
+    "accent": "#1e85bd"
+  },
+  "components": {
+    "stat": {
+      "background": "var(--surface)",
+      "color": "var(--text)"
+    },
+    "resource": {
+      "background": "var(--surface)",
+      "color": "var(--text)"
+    },
+    "text": {
+      "color": "var(--text)"
+    }
+  },
+  "styles": {
+    "primary": {
+      "radius": 10,
+      "padding": 12
+    }
+  },
+  "animations": {
+    "flash": {
+      "duration": 200,
+      "effect": "opacity"
+    }
+  }
+}

@@ -1,0 +1,167 @@
+# Ajourney Character Engine — v0.4
+
+An executable, framework-independent TypeScript foundation for a configurable, incremental RPG character engine and an **independent presentation layer**. It implements the architecture developed through the Ajourney character-engine design conversation.
+
+**Status:** functional architecture prototype / engineering baseline. It is NOT yet a production-complete, formally verified, maximally optimized engine. See `ROADMAP.md` for important gaps and risks.
+
+## Quick start
+
+Requirements: **Node.js 20+** and **TypeScript (`tsc`)** available on `PATH` (tested with Node 22).
+
+```bash
+npm test           # compile and run 58 automated tests
+npm run demo       # Fire Strike / Counter Strike / Heat Resistance example
+npm run benchmark  # bounded property/index/UI benchmark
+npm run benchmark:math # red-green formula propagation benchmark
+npm run web        # browser demo at http://localhost:4173
+```
+
+`npm run web` binds only to **127.0.0.1**. The browser demo uses no external services and makes no network requests to external systems.
+
+The archive also includes `dist/` so you can launch the demo directly with `node web/serve.mjs` without rebuilding. TypeScript sources are in `src/`, not the compiled `dist/` files.
+
+## Core design in one sentence
+
+The **character engine** owns game state; **actions** create named, temporary operations; **characters** own indexed operation-handler groups; the **configurable priority scheduler** chooses which resumable operation continues; **UI elements** independently bind to properties through a presentation model and shared themes.
+
+## Files
+
+| Path | Purpose |
+| --- | --- |
+| `src/types.ts` | JSON-compatible expression, property, event, operation, and presentation contracts |
+| `src/engine.ts` | Incremental graph, property CRUD, indexed selectors, modifiers, events, operations |
+| `src/heap.ts` | Binary priority heap for runnable operations |
+| `src/library.ts` | Indexed library definitions, subtree preparation, per-character instantiation |
+| `src/presentation.ts` | Independent sheet layout, reactive bindings, visibility, expansion, styles, actions |
+| `examples/fire-strike.ts` | Fully data-defined Fire Strike and Counter Strike with user decision |
+| `examples/benchmark.ts` | Reproducible, bounded microbenchmark |
+| `examples/data/` | Separate example JSON for character, layout, themes, and operation definitions |
+| `web/` | Plain JavaScript/CSS browser UI to exercise the presentation system |
+| `test/` | Automated regression tests, including long dependency chains |
+| `DESIGN.md` | Architectural decisions and full requirement coverage |
+| `PERFORMANCE.md` | Complexity, measured performance and caveats |
+| `ROADMAP.md` | Unfinished requirements, correctness/security risks and next steps |
+
+## Core usage
+
+```ts
+import {Engine,C,R,E} from './src/engine.js';
+const engine = new Engine();
+engine.add({id:'might',fields:{value:{type:'number',value:14}}});
+engine.add({id:'mightModifier',fields:{value:{type:'number',formula:
+  E('floor',E('div',E('sub',R('might.value'),C(10)),C(2)))
+}}});
+console.log(engine.read('mightModifier.value')); // 2
+engine.set('might.value',16);
+console.log(engine.read('mightModifier.value')); // 3
+```
+
+The engine supports field names, stat definitions and metadata defined by the game designer. It does **not** embed Ajourney's specific damage types, attributes or origins in the calculation kernel.
+
+## Named operations vs. target-owned groups
+
+The example deliberately uses **`fire_strike`** as the operation definition. **`damage`** is only a target group identifier.
+
+```ts
+engine.registerOperationDefinition({
+  id:'fire_strike',
+  triggers:[{on:'target',group:'damage'}],
+  apply:[{kind:'fieldAdd',path:{payload:'hpPath'},
+          value:{op:'neg',args:[{payload:'amount'}]}}]
+});
+```
+
+A defender owns the registrations to be activated by its `damage` group. The operation contains **no embedded handler list**. On execution, the engine gets that group's *immutable shared list* and remembers its cursor. By default the binary heap sorts by Speed descending and creation order ascending; `queueOrder` can override the policy.
+
+If a handler submits a faster operation, the new one executes first; the original continues from the **next** handler. An explicit setup state blocks scheduling until setup is sealed. The demo asks the player whether to Counter Strike at Speed 8 before Fire Strike Speed 5 resumes at Heat Resistance I.
+
+## Separate UI elements
+
+A sheet element is a visual object, not a property. Multiple elements can show the same property, and the element can be independent of the engine's parent-child hierarchy.
+
+```json
+{
+  "id":"equippedWeaponDamage",
+  "type":"stat",
+  "bind":{
+    "via":{"property":"equipment","field":"weapon"},
+    "field":"damage"
+  },
+  "visibleWhen":{
+    "kind":"field",
+    "bind":{"property":"defender","field":"hp"},
+    "op":"gt","value":0
+  }
+}
+```
+
+The `equipment.weapon` field holds a property ID. The binding follows that ID dynamically and changes subscriptions when the equipped property changes. Moving that weapon to a different property parent does not affect this UI element.
+
+The **Inventory** tab now demonstrates moving an item between two UI containers. Item placement is a configurable `container` subvalue; equipping is an ordinary `equipped` boolean, not an engine subsystem. Drag/drop writes those fields once on drop. The demo retains an optional `equipment.weapon` property-ID reference for the overview UI, but it is not required by the engine.
+
+The UI also supports `text`, `textTemplate`, expand/collapse, conditional visibility, tabs, a fixed order, optional grid positions, shared light/dark themes, icons and animation preset IDs. Theme/interaction changes never cause character formula recalculation.
+
+## Example result
+
+Fire Strike deals 10 Heat damage of Potency I. Its target's first registered damage handler offers a reaction. Accepting queues Counter Strike at Speed 8. That deals 3 Health damage to the attacker; Fire Strike resumes at the next handler, Heat Resistance I, which halves 10 to 5; Fire Strike then deals 5 to the defender.
+
+```text
+Initial HP: Attacker 30, Defender 30
+Queued fire_strike op_1 speed 5
+op_1 waiting: Use Counter Strike?
+Queued counter_strike op_2 speed 8
+Completed counter_strike op_2
+Completed fire_strike op_1
+Final HP: Attacker 27, Defender 25
+```
+
+## Working with JSON
+
+- **`character.json`**: persistent property state, modifiers, events, handler registration and choices.
+- **`sheet-layout.json`**: UI element IDs, property bindings, positions, tabs, conditions, expansion state.
+- **`light-theme.json` / `dark-theme.json`**: shared design tokens and component defaults.
+- **`operation-definitions.json`**: action-specific operation behavior; reusable definitions can be shared across characters.
+
+Load the character using `Engine.fromCharacter(snapshot)`, then register/import shared definitions and presentation data as needed. In-flight operations are intentionally transient and **not** part of ordinary character snapshots.
+
+## Testing and safety
+
+- TypeScript strict mode.
+- No arbitrary expression-evaluation code (`eval`, `new Function`, dynamic JS) in game rules.
+- Numeric type checks, cycle diagnostics, event firing limit, operation step limit and setup barrier.
+- Default completed-operation pruning and bounded logs to avoid unbounded history growth.
+- Indexes are maintained in runtime memory; no repeated parsing of JSON per render.
+
+The project has **no external runtime npm dependencies**. This makes it easier to profile and replace subsystems independently.
+
+For any production deployment, review `ROADMAP.md` first. In particular, **transactions currently batch notifications but do not provide general rollback on exceptions**, and deep inactive-branch/conditional dependency optimization, concurrency, permissions and virtualized large-sheet rendering remain future work.
+
+## v0.4 improvements
+
+- **Red-green cached mathematics:** track effective value generations; if an intermediate formula result remains unchanged, downstream nodes reuse their cached values without rerunning their expressions. Reverse invalidation traversal still occurs; this is not fully demand-driven propagation.
+- **Indexed arbitrary scalar subvalues:** `select({where:{category:'item'},fields:{equipped:true}})` works and responds to changes, including calculated scalar fields that have been materialized for indexing. `null` values are supported.
+- **Transaction savepoints with undo journals:** field writes, activation, metadata changes, formula edits, many structural additions, and operation effects can roll back after failures. Subscribers are notified after event processing succeeds. Full structural/session atomicity is still a roadmap item.
+- **Safer operations:** a failed step reports `{status:'error'}`, marks its operation `failed`, leaves it inspectable, and permits a corrected operation to be retried with `retryOperation(id)`. A failed step does not leave prior field mutations or child operations in effect.
+- **Less scheduler heap work:** the current operation continues across adjacent handlers without being reinserted into the heap unless a new operation, decision, or other scheduling boundary requires it.
+- **Modular queue ordering:** `new Engine({queueOrder:[{key:'sequence',direction:'asc'}]})` selects FIFO; order rules can also refer to `speed` or an operation payload field. Full eligibility filters remain future work.
+- **UI update improvements:** direct bindings don't rebuild their dependency indexes on each value change. Indirect bindings re-index only when their pointer source changes. Editing a visual element doesn't rebuild unrelated indexes, and visibility changes propagate to nested elements.
+- **Dependency correctness:** both formula and modifier `self` references now create proper graph edges.
+
+### Generic inventory example
+
+```ts
+engine.add({id:'sword',metadata:{category:'item'},fields:{
+  equipped:{type:'boolean',value:false},
+  container:{type:'string',value:'backpack'},
+  damage:{type:'number',value:6}
+}});
+
+// UI queries: no built-in inventory or equipment subsystem.
+engine.select({where:{category:'item'},fields:{container:'backpack'}});
+engine.transaction(()=>{
+  engine.set('sword.container','hand');
+  engine.set('sword.equipped',true);
+});
+```
+
+**Important:** the supplied code is a reference implementation, not a validated high-load production service. See `PERFORMANCE.md` and `ROADMAP.md` for measured regressions and unfinished robustness work.

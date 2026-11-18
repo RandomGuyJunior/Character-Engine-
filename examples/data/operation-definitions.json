@@ -1,0 +1,52 @@
+[
+  {
+    "id": "fire_strike",
+    "triggers": [
+      {
+        "on": "target",
+        "group": "damage"
+      }
+    ],
+    "apply": [
+      {
+        "kind": "fieldAdd",
+        "path": {
+          "payload": "hpPath"
+        },
+        "value": {
+          "op": "neg",
+          "args": [
+            {
+              "payload": "amount"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "counter_strike",
+    "triggers": [
+      {
+        "on": "target",
+        "group": "damage"
+      }
+    ],
+    "apply": [
+      {
+        "kind": "fieldAdd",
+        "path": {
+          "payload": "hpPath"
+        },
+        "value": {
+          "op": "neg",
+          "args": [
+            {
+              "payload": "amount"
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

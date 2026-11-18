@@ -1,0 +1,161 @@
+{
+  "id": "ajourney-character",
+  "version": 1,
+  "tabs": [
+    {
+      "id": "overview",
+      "title": "Overview",
+      "elements": [
+        "healthBar",
+        "equippedWeapon",
+        "might",
+        "deftness",
+        "warning"
+      ]
+    },
+    {
+      "id": "combat",
+      "title": "Combat",
+      "elements": [
+        "healthNumber",
+        "resistance",
+        "extraInfo"
+      ]
+    },
+    {
+      "id": "inventory",
+      "title": "Inventory",
+      "elements": [
+        "handContainer",
+        "backpackContainer"
+      ]
+    }
+  ],
+  "elements": [
+    {
+      "id": "healthBar",
+      "type": "resource",
+      "text": "Health",
+      "bind": {
+        "property": "defender",
+        "field": "hp"
+      },
+      "bindings": {
+        "maximum": {
+          "property": "defender",
+          "field": "maxHp"
+        }
+      },
+      "style": "primary",
+      "icon": "heart",
+      "animation": "flash"
+    },
+    {
+      "id": "healthNumber",
+      "type": "stat",
+      "text": "Health.current",
+      "bind": {
+        "property": "defender",
+        "field": "hp"
+      }
+    },
+    {
+      "id": "equippedWeapon",
+      "type": "stat",
+      "text": "Equipped weapon damage",
+      "bind": {
+        "via": {
+          "property": "equipment",
+          "field": "weapon"
+        },
+        "field": "damage"
+      }
+    },
+    {
+      "id": "might",
+      "type": "stat",
+      "text": "Might",
+      "bind": {
+        "property": "might",
+        "field": "value"
+      },
+      "order": 1
+    },
+    {
+      "id": "deftness",
+      "type": "stat",
+      "text": "Deftness",
+      "bind": {
+        "property": "deftness",
+        "field": "value"
+      },
+      "order": 2
+    },
+    {
+      "id": "warning",
+      "type": "text",
+      "text": "Low Health!",
+      "visibleWhen": {
+        "kind": "field",
+        "bind": {
+          "property": "defender",
+          "field": "hp"
+        },
+        "op": "lt",
+        "value": 20
+      }
+    },
+    {
+      "id": "resistance",
+      "type": "section",
+      "text": "Heat Resistance",
+      "children": [
+        "extraInfo"
+      ],
+      "expanded": false
+    },
+    {
+      "id": "extraInfo",
+      "type": "text",
+      "textTemplate": "Potency {potency} resistance",
+      "bindings": {
+        "potency": {
+          "property": "heatResistance",
+          "field": "potency"
+        }
+      }
+    },
+    {
+      "id": "handContainer",
+      "type": "collection",
+      "text": "Hand",
+      "selector": {
+        "where": {
+          "category": "item"
+        },
+        "fields": {
+          "container": "hand"
+        }
+      },
+      "props": {
+        "container": "hand"
+      }
+    },
+    {
+      "id": "backpackContainer",
+      "type": "collection",
+      "text": "Backpack",
+      "selector": {
+        "where": {
+          "category": "item"
+        },
+        "fields": {
+          "container": "backpack"
+        }
+      },
+      "props": {
+        "container": "backpack"
+      }
+    }
+  ]
+}

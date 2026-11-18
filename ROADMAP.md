@@ -1,0 +1,54 @@
+# Production-hardening roadmap and explicit limitations
+
+## Status after v0.4
+
+Implemented since v0.3: red-green expression cutoff (not graph-traversal cutoff); subvalue selectors and their UI/ongoing-modifier tracking; nested savepoint rollback for common mutations, event-caused field effects and operation field effects; retryable failed operations; selectable queue ordering; targeted UI index maintenance; and example drag/drop item containers. Automated tests increased to **58**.
+
+Still incomplete: full structural mutation rollback (notably arbitrary removal/re-registration combinations), operation/session persistence, transaction isolation across multiple actors, compiled/validated expressions, dynamic runtime dependency pruning, scheduler eligibility filters, fuzz testing, and production browser test coverage.
+
+The following list is the original roadmap, annotated by this status note. Any text below saying "currently not implemented" may refer to v0.3 and should be read with this update.
+
+
+The goal is a fast, secure, data-driven character engine. The current prototype proves many core mechanics but does **not** yet fulfill every item to production quality. The gaps are ordered by engineering priority.
+
+## P0 — correctness and reliable state
+
+1. **Full rollback transactions.** `transaction()` presently batches notifications but does *not* roll back mutations when a later operation throws. `choose()` does as much preflight validation as possible, but multiple property/event/operation mutations are not a formally atomic commit. Add a change journal or copy-on-write transaction context that can roll back fields, graph links, index changes, definitions, queued operations and UI-facing notifications together.
+2. **Failed structural-edit rollback.** Ambiguous dependency cycles intentionally raise an error, but the partially edited formula/metadata/modifier may need explicit restoration. Formalize candidate-graph validation prior to commit and diagnostic ownership across multi-property edits.
+3. **Generic condition-dependent dependency tracking.** Expression dependencies are currently conservative: references in both branches of a conditional may be indexed even if one branch is never evaluated. Add runtime dynamic dependency discovery, safe graph edits and cycle validation when conditions switch branches.
+4. **Operation rule validation and typed payload schemas.** Current operation data is JSON-like and expressions are typechecked at runtime. Add validated, compiled schemas and semantic constraints (including declared payload paths and handler effect policies) before execution.
+5. **Persistence of an in-flight game.** Character snapshots intentionally omit queued/suspended operations and player decisions. Add separate session snapshots containing queue, wait state, handler plan version/cursor, and safe rehydration of shared rule definitions.
+6. **Event causality and recovery.** Propagate structured operation context through field changes where needed, without retaining every completed operation indefinitely. Add user-facing loop diagnostics and per-chain limits distinct from formula cycles.
+
+## P1 — performance and ergonomics
+
+7. **Red-green dependency execution:** aggressively stop propagation past unchanged calculated values, rather than only suppressing unnecessary observer notifications. Experiment with topological/incremental computation and dynamic dependency fingerprints.
+8. **Compiled expression ASTs:** validate once, compile to indexable opcodes or preallocated evaluators, benchmark against recursive AST walking. No user-supplied executable JS.
+9. **Field ID interning and numeric slots:** test string maps against dense numeric IDs and typed arrays with tombstones/reuse, for memory and latency.
+10. **Incremental selector and layout editing:** maintain membership indexes more directly for high-frequency metadata changes and avoid rebuilding every element index during layout edits.
+11. **UI virtualization:** mount only visible parts of enormous property lists, with stable keyed identity, selector-driven collections and independent item subscriptions.
+12. **Scheduler abstraction:** the current behavior is Ajourney's default Speed-descending, creation-sequence ascending. Extract policy as a validated pluggable strategy, including explicit handling of waiting decisions, nested setup and dynamically changed priorities.
+13. **Non-scalar data rules:** typed object/vector expressions, deterministic serialization and comparators for nested JSON state.
+14. **Definition-ID + delta storage:** share immutable field formula definitions rather than serializing the entire instance configuration each time; allow per-instance overrides without mutating global definitions.
+
+## P2 — product features and toolchain
+
+15. **A fully interactive character-sheet editor:** drag/drop, keyboard-accessible order changes, palette, component variants, component templates and saved alternative sheets for the same character.
+16. **Theme and animation presets:** reusable animation states, reduced-motion preferences, visual tokens, responsive layout presets and CSS sanitization of user-supplied theme values.
+17. **Structured schema migration:** versioned character/sheet/rule files and import/export compatibility tests.
+18. **Multi-actor game sessions:** characters can operate in one world scheduler with explicit actor references, permissions, cross-character transactions, concurrent decisions and deterministic replay.
+19. **Fuzz/property-based tests:** graph mutation sequences, random nested operation trees, queue priority invariants, selector membership consistency, event loops and serialization round trips.
+20. **Profiling on target environments:** browser, desktop, mobile and low-powered machines. Monitor allocations, GC pauses, tail latency and memory pressure as carefully as average execution time.
+
+## Safety/resource limits already implemented
+
+- Runtime formula errors produce diagnostics rather than infinite recursion; 2k- and 6k-node chains were exercised.
+- Cycles can suppress an attributable source and recover when its problematic edge disappears.
+- Recursive event propagation and magnitudes have configurable safety limits.
+- Operation `run()` has an explicit step limit and operations remain resumable if the limit is reached.
+- Completed operations are released from active storage by default; log capacity is bounded.
+- Named action effects are declarative JSON-compatible data; arbitrary scripts are not evaluated by the engine.
+
+## Practical recommendation
+
+Treat v0.4 as **the working reference implementation**, not the last word on speed. Preserve the documented external data contracts and tests, build a deterministic benchmark suite, then implement P0 rollback/validation and P1 graph optimization before migrating a large real Ajourney character sheet.

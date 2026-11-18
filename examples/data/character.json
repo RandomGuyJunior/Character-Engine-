@@ -1,0 +1,282 @@
+{
+  "version": 1,
+  "properties": [
+    {
+      "id": "attacker",
+      "enabled": true,
+      "fields": {
+        "hp": {
+          "type": "number",
+          "value": 30
+        }
+      },
+      "metadata": {},
+      "suppressions": []
+    },
+    {
+      "id": "defender",
+      "enabled": true,
+      "fields": {
+        "hp": {
+          "type": "number",
+          "value": 30
+        },
+        "maxHp": {
+          "type": "number",
+          "value": 30
+        }
+      },
+      "metadata": {},
+      "suppressions": []
+    },
+    {
+      "id": "heatResistance",
+      "enabled": true,
+      "fields": {
+        "potency": {
+          "type": "number",
+          "value": 1
+        }
+      },
+      "metadata": {},
+      "suppressions": []
+    },
+    {
+      "id": "counter",
+      "enabled": true,
+      "fields": {
+        "value": {
+          "type": "number",
+          "value": 1
+        }
+      },
+      "metadata": {},
+      "suppressions": []
+    },
+    {
+      "id": "afterCounter",
+      "enabled": true,
+      "fields": {
+        "times": {
+          "type": "number",
+          "value": 0
+        }
+      },
+      "metadata": {},
+      "suppressions": []
+    },
+    {
+      "id": "equipment",
+      "enabled": true,
+      "fields": {
+        "weapon": {
+          "type": "string",
+          "value": "ironSword"
+        }
+      },
+      "metadata": {},
+      "suppressions": []
+    },
+    {
+      "id": "ironSword",
+      "name": "Iron Sword",
+      "enabled": true,
+      "fields": {
+        "damage": {
+          "type": "number",
+          "value": 6
+        },
+        "container": {
+          "type": "string",
+          "value": "hand"
+        },
+        "equipped": {
+          "type": "boolean",
+          "value": true
+        }
+      },
+      "metadata": {
+        "category": "item",
+        "icon": "⚔️"
+      },
+      "suppressions": []
+    },
+    {
+      "id": "steelSword",
+      "name": "Steel Sword",
+      "enabled": true,
+      "fields": {
+        "damage": {
+          "type": "number",
+          "value": 9
+        },
+        "container": {
+          "type": "string",
+          "value": "backpack"
+        },
+        "equipped": {
+          "type": "boolean",
+          "value": false
+        }
+      },
+      "metadata": {
+        "category": "item",
+        "icon": "🗡️"
+      },
+      "suppressions": []
+    },
+    {
+      "id": "might",
+      "enabled": true,
+      "fields": {
+        "value": {
+          "type": "number",
+          "value": 12
+        }
+      },
+      "metadata": {},
+      "suppressions": []
+    },
+    {
+      "id": "deftness",
+      "enabled": true,
+      "fields": {
+        "value": {
+          "type": "number",
+          "value": 10
+        }
+      },
+      "metadata": {},
+      "suppressions": []
+    }
+  ],
+  "modifiers": [],
+  "events": [],
+  "eventHandlers": [],
+  "handlers": [
+    {
+      "id": "counter_reaction",
+      "owner": "counter",
+      "target": "defender",
+      "group": "damage",
+      "order": 10,
+      "effects": [
+        {
+          "kind": "decision",
+          "prompt": "Use Counter Strike?",
+          "choices": [
+            "yes",
+            "no"
+          ],
+          "onChoice": {
+            "yes": [
+              {
+                "kind": "submit",
+                "definition": "counter_strike",
+                "source": {
+                  "actor": "target"
+                },
+                "target": {
+                  "actor": "source"
+                },
+                "speed": {
+                  "const": 8
+                },
+                "payload": {
+                  "amount": {
+                    "const": 3
+                  },
+                  "hpPath": {
+                    "payload": "attackerHpPath"
+                  },
+                  "type": {
+                    "const": "physical"
+                  },
+                  "potency": {
+                    "const": 1
+                  }
+                }
+              }
+            ],
+            "no": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "heat_resistance",
+      "owner": "heatResistance",
+      "target": "defender",
+      "group": "damage",
+      "order": 20,
+      "when": {
+        "op": "and",
+        "args": [
+          {
+            "op": "eq",
+            "args": [
+              {
+                "payload": "type"
+              },
+              {
+                "const": "heat"
+              }
+            ]
+          },
+          {
+            "op": "lte",
+            "args": [
+              {
+                "payload": "potency"
+              },
+              {
+                "self": "potency"
+              }
+            ]
+          }
+        ]
+      },
+      "effects": [
+        {
+          "kind": "payloadSet",
+          "key": "amount",
+          "value": {
+            "op": "floor",
+            "args": [
+              {
+                "op": "div",
+                "args": [
+                  {
+                    "payload": "amount"
+                  },
+                  {
+                    "const": 2
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "third_handler",
+      "owner": "afterCounter",
+      "target": "defender",
+      "group": "damage",
+      "order": 30,
+      "effects": [
+        {
+          "kind": "fieldAdd",
+          "path": {
+            "const": "afterCounter.times"
+          },
+          "value": {
+            "const": 1
+          }
+        }
+      ]
+    }
+  ],
+  "choices": []
+}

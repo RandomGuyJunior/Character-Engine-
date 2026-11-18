@@ -49,6 +49,7 @@ Status definitions: **Implemented** = code exists for the agreed central behavio
 - Action-owned `queueWhen` expressions and queue-wide declarative filters allow eligibility changes independent from Speed.
 - Previously blocked high-Speed operations may preempt lower-Speed work when they become eligible at a handler boundary.
 - Waiting policy can halt or continue independent work; policies are persisted and validated.
+- Operations created during execution retain their parent ID and ancestry depth. A configurable depth bound stops unbounded nested reaction chains.
 - See [OPERATIONS.md](OPERATIONS.md) for operational contracts and the three new scheduler test suites.
 
 ## Priority and delivery gates

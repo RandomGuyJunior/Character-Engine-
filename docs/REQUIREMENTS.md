@@ -1,0 +1,58 @@
+# Design requirements and acceptance matrix (v0.10)
+
+Source of truth: our Ajourney character-engine design decisions, plus the actual current code. **Implemented** does not mean formally verified; verification status is tracked separately. The current GitHub Actions regression suite passed **134 of 134 automated tests**, and the documentation check passed, for the coordinated-transaction milestone (2026-11-18).
+
+Status definitions: **Implemented** = code exists for the agreed central behavior; **Partial** = works but important designed variants are missing; **Not implemented** = still requires a subsystem. Tests named below establish limited properties, not universal proof.
+
+| Requirement | Status | Implementation / remaining gap | Critical acceptance test |
+|---|---|---|---|
+| Stable property identity, arbitrary fields and subvalues | Implemented | \`src/engine.ts\`, \`src/types.ts\` | Random CRUD matches reference model |
+| Hierarchy separate from dependency/ownership/UI | Implemented | Parent/children, owner, UI tabs distinct | Reparent without changing formulas or layout |
+| Cached incremental formulas and cycle safety | Partial | Red/green evaluation; transitive invalidation still traverses | Compare random dynamic graphs against full recomputation |
+| Activation with multiple suppression reasons | Implemented | Inactive preserves inspect snapshot | Nested suppress/release permutations |
+| Indexed metadata and field selectors | Partial | Per-field indexes and dynamic membership, broad-query fallback | Compare random indexes vs brute-force scan |
+| Ordered additive/replacement/min/max modifiers | Implemented | Generic modes; no universal custom reducer protocol | Random resolver reference oracle |
+| Events with configurable triggers and firing policies | Partial | Every-N/magnitude/rearm/threshold; causal payload not complete | Nested events, partial failure, rearm invariants |
+| Immutable shared library definitions and instantiated subtrees | Partial | Library still exposes mutable map; persistence not delta-compressed | Repeated instantiation with randomized choices |
+| Data-defined choices with parent placement | Partial | Metadata eligibility, selection count, placement | Dynamic prerequisites and source lifecycle |
+| Named action-specific operations | Implemented | No hardcoded \`damage\` operation; custom payload, triggers | Fire Strike + save + counterattack |
+| Target-owned group handlers and direct property targets | Implemented | Operation has cursor, not source-owned handler list | Group edits during interruption |
+| Speed-descending, creation-order queue | Implemented | Binary heap with configurable comparator fields | Independent stable-sorting oracle |
+| Setup barriers, pauses, reactions and resumption | Partial | One waiting decision per operation; policy limits | Nested waiting, cancellation, concurrent choices |
+| Multi-actor Encounter roles and target validation | Implemented | Multi-target stages and shared scheduler | Randomized actor selection and priority |
+| Atomic changes across actors in one effect step | Implemented | \`Engine.coordinate\` defers notifications and rolls back all actor journals; v0.10 | Late failure on second actor leaves both unchanged |
+| Atomicity across an entire multi-stage action | Not implemented | Each stage/target is still a commit boundary | Failure in last stage restores *all* prior stages |
+| One universal world queue including Engine events | Not implemented | Engine-local and Encounter queues remain distinct | Any event submits to correct world scheduler |
+| Condition instances separate from Properties | Implemented | Virtual condition-source IDs, no synthetic property per condition | Apply/remove thousands without orphan registrations |
+| Condition-owned temporary modifiers/suppressions/handlers | Implemented | Registration lifetime tied to condition instance | Two independent suppressions, expiry, rollback, restore |
+| Condition duration | Partial | Named-event tick counters only | Duration from operation completion, save result, clock policy |
+| Condition reapplication/stacking policies | Not implemented | Independent instances available; no refresh, extend, strongest, etc. | Repeated applications per source and precedence |
+| Binary Potency aggregation | Implemented | Independent contributions; safe integer then BigInt internally | Random add/remove/activate oracle |
+| Other generic merge strategies | Partial | Modifier modes exist; merge registry supports binary only | Sum/max/min/custom aggregate reference tests |
+| Comprehensive condition/source lifecycle | Partial | Owned effects clean up on expiry; more source linking needed | Delete/equip/unequip/redefine while operations suspended |
+| Character and operation save/load | Partial | JSON snapshots, cursors, plans, timers; no general migrations | Save at every runtime state and deterministic replay |
+| Strong API encapsulation/untrusted data validation | Partial | AST/payload validation; many public mutable Maps remain | Reject malformed/cyclic/oversized snapshots and direct writes |
+| UI tabs, bindings, selectors, layouts, themes | Implemented | \`Presentation\`; minimal web renderer | Browser E2E bind/unbind and moving UI elements |
+| Visual effects and interactive unlocks | Not implemented | Requires a presentation-only animation/interaction runtime | Engraved connector, chains, multi-click seal, circles |
+| Measured optimization and leak freedom | Partial | Synthetic benchmarks and bounded log/queue | p50/p95/p99, GC, low-end devices; reference parity |
+| Deterministic randomized CI and replay seeds | Partial | Seeded merger and queue tests introduced | All subsystems property-based fuzzed and shrunk |
+| Cross-version schema migrations | Not implemented | Snapshot version 1, rejects incompatible plans | Upgrade old saves without changing game meaning |
+
+## Current verified milestones
+
+- **v0.9**: Condition-owned modifiers, suppressions and target-side handlers; virtual condition sources; persistence; protected merge outputs; seeded binary aggregation oracle. GitHub Actions: **132/132 tests passed**.
+- **v0.10**: Coordinated actor transaction per effect step; no partial notifications when a later actor fails. GitHub Actions: **134/134 tests passed**. Both documentation workflows passed.
+
+## Priority and delivery gates
+
+**Gate A — correctness:** Complete action-level atomicity, safe property mutation boundaries, comprehensive rollback invariants, and strict snapshot validation. Requires randomized stateful models, not only examples.
+
+**Gate B — game functionality:** Universal operation submission; full condition stacking/expiration; configurable merge strategies; source ownership and dynamic choice eligibility. Requires end-to-end multi-actor/condition/reference tests.
+
+**Gate C — calculation speed:** Conditional dependency pruning; expression compilation; index changes; benchmarked dense and sparse workloads. No optimization ships unless reference-result equality is preserved.
+
+**Gate D — presentation:** Visual decorators/connectors, interactive unlock timelines and renderer integration, reduced motion, browser/mobile testing. Must never cause game-formula recalculation on animation frames.
+
+**Gate E — production hardening:** Persistent game schema versions and migrations, deterministic replay/fuzz seeds, permissions and multiplayer concurrency isolation, long-running resource profiling.
+
+The README should link to this matrix; each implemented feature should update its status and tests in the same commit. A passing test run is evidence for tested scenarios, **not proof of every possible rule combination**.

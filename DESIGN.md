@@ -184,3 +184,8 @@ Index dirty fields by field name; do not scan unrelated field updates during nar
 - **Effects:** existing declarative expression AST is reused; `source: 'stats.hp'` reads the source actor's Engine, `target: 'stats.hp'` reads the current target actor's Engine, and `{selection:{slot:'recipient'}}` resolves a selected actor ID. `submitTargets` can spawn a multi-role child action.
 - **Snapshots:** the encounter session stores only references and unfinished execution data; the individual character engines remain separately saved. Rule and handler-plan identity checks reject unsafe resume.
 - **Limits:** the current encounter evaluator has one current target at a time, so stages resolve sequentially by explicit action configuration. Whole-action simultaneity, large-area geometry checks, full distributed ACID commits, actor permissions, and automated visual editor remain future work.
+
+
+## v0.10 multi-actor commit semantics
+
+Each Encounter stage's **single effect list** is coordinated across its current target and source character Engines. All actors process their event changes before any view subscriber is notified. A failure on any actor rolls back the other participants' journaled mutations for the step. This is not a general distributed transaction across multiple stages/targets or external services. The original operation cursor and queue remain independently managed by Encounter.

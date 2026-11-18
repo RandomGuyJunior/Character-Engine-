@@ -110,12 +110,12 @@ export class MergeRuntime{
   this.setSourceActive('condition:'+id,active);c.active=active;this.journal(()=>{c.active=previous;});
  }
  /** Only visit conditions indexed under this clock/event. */
- tick(event:string):string[]{
+ tick(event:string,onExpire?:(id:string)=>void):string[]{
   const expired:string[]=[];
   for(const id of [...this.expiry.get(event)??[]]){
    const c=this.conditions.get(id);if(!c||c.remaining===undefined)continue;
    const previous=c.remaining;this.journal(()=>{c.remaining=previous;});c.remaining--;
-   if(c.remaining===0){expired.push(id);this.removeCondition(id);}
+   if(c.remaining===0){onExpire?.(id);expired.push(id);this.removeCondition(id);}
   }
   return expired;
  }

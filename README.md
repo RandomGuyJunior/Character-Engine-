@@ -1,4 +1,4 @@
-# Ajourney Character Engine — v0.7
+# Ajourney Character Engine — v0.8
 
 An executable, framework-independent TypeScript foundation for a configurable, incremental RPG character engine and an **independent presentation layer**. It implements the architecture developed through the Ajourney character-engine design conversation.
 
@@ -13,7 +13,19 @@ An executable, framework-independent TypeScript foundation for a configurable, i
 
 **For contributors:** [Documentation maintenance checklist](docs/CONTRIBUTING.md) — update examples, tests, and docs in the same change. A CI docs check catches broken relative links and missing core method signatures.
 
-The API reference tracks the **current v0.7 GitHub codebase**. The older standalone v0.3 ZIP is not the source of truth for this repository.
+The API reference tracks the **current v0.8 GitHub codebase**. The older standalone v0.3 ZIP is not the source of truth for this repository.
+
+## NEW in v0.8: source-preserving binary merging and lightweight conditions
+
+Properties and temporary conditions contribute to the same indexed merge groups.
+Two Potency II contributions merge into an effective Potency III; II+II+III becomes IV.
+Removing a ring or expiring one condition removes **only that source**.
+Outputs are ordinary number fields available to formulas, UI bindings, and target-owned operation handlers.
+Numeric aggregation uses safe integers by default and promotes to BigInt internally if required.
+Condition instances can expire on configurable event ticks, and operations can apply/tick conditions.
+
+Read [Merging and Conditions](docs/MERGING.md) for usage, API, limitations, and examples.
+Regressions are in `test/merging.test.ts`.
 
 ## NEW in v0.7: one action, multiple character targets
 

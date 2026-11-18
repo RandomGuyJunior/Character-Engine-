@@ -24,7 +24,7 @@ for(const [file,names] of Object.entries(methods)){
  if(!existsSync(resolve(root,file))){errors.push('Missing '+file);continue;}
  const source=read(file);
  for(const name of names){
-  if(!new RegExp('\\b'+name+'\\s*\\(').test(source))errors.push(file+': missing method '+name);
+  if(!new RegExp('\\b'+name+'(?:<[^>]+>)?\\s*\\(').test(source))errors.push(file+': missing method '+name);
   if(!api.includes(name))errors.push('docs/API.md: undocumented method '+name);
  }
 }

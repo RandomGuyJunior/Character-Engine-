@@ -7,6 +7,8 @@ An executable, framework-independent TypeScript foundation for a configurable, i
 
 ## Documentation
 
+**Design coverage and outstanding work:** [Requirements and acceptance matrix](docs/REQUIREMENTS.md) — per-subsystem implementation status, evidence, and tests still required.
+
 **New:** [Merging and Conditions](docs/MERGING.md) — source-preserving binary Potency stacking, temporary condition instances, expiration, and operation effects.
 
 **Start here:** [Developer API reference](docs/API.md) — setup, method-by-method API catalog, typed properties, formulas, selectors, modifiers, events, definitions, choices, named operations, interrupts, multi-character Encounters, UI bindings, saving and troubleshooting.

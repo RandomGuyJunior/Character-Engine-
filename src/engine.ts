@@ -204,18 +204,21 @@ export class Engine {
   });}
   removeMergeContribution(id:string):void{this.transaction(()=>this.merging.remove(id));}
   private conditionReason(id:string){return 'condition:'+id;}
+  private conditionSource(id:string){return '@condition-source:'+id;}
+  private isRuntimeSource(id:string){return id.startsWith('@condition-source:')&&!!this.merging.getCondition(id.slice('@condition-source:'.length));}
+  private requireSource(id:string){if(!this.isRuntimeSource(id))this.require(id);}
   private conditionEffectId(id:string,i:number,kind:string){return '@condition:'+id+':'+kind+':'+i;}
   private validateConditionEffects(def:ConditionDefinition){
     for(const effect of def.effects??[])switch(effect.kind){
       case'modifier':{
-        this.require(effect.owner);const [id,field]=parts(effect.target);
+        if(effect.owner)this.require(effect.owner);const [id,field]=parts(effect.target);
         if(!this.require(id).fields[field])throw Error('Missing modifier target '+effect.target);
         if(!['add','replace','min','max'].includes(effect.mode))throw Error('Invalid condition modifier mode');
         validateExpr(effect.amount);break;
       }
       case'suppress':this.require(effect.property);break;
       case'handler':
-        this.require(effect.owner);
+        if(effect.owner)this.require(effect.owner);
         if(!effect.target||!effect.group||!Number.isFinite(effect.order))throw Error('Invalid condition handler');
         if(effect.when)validateExpr(effect.when);
         validateEffects(effect.effects);break;
@@ -229,12 +232,12 @@ export class Engine {
       const effect=def.effects![i];
       switch(effect.kind){
         case'modifier':this.addModifier({
-          id:this.conditionEffectId(id,i,'modifier'),source:effect.owner,
+          id:this.conditionEffectId(id,i,'modifier'),source:effect.owner??this.conditionSource(id),
           target:effect.target,mode:effect.mode,amount:effect.amount,order:effect.order
         });break;
         case'suppress':this.activate(effect.property,false,this.conditionReason(id));break;
         case'handler':this.registerHandler({
-          id:this.conditionEffectId(id,i,'handler'),owner:effect.owner,
+          id:this.conditionEffectId(id,i,'handler'),owner:effect.owner??this.conditionSource(id),
           target:effect.target,group:effect.group,order:effect.order,
           when:effect.when,effects:effect.effects
         });break;
@@ -278,7 +281,8 @@ export class Engine {
     if(c?.active)this.uninstallConditionEffects(id,c.definition);
   }));}
   require(id:string):Property{const p=this.properties.get(id);if(!p)throw Error(`Missing property ${id}`);return p;}
-  active(id:string){const p=this.properties.get(id);return !!p&&p.enabled&&p.suppressions.size===0;}
+  active(id:string){if(id.startsWith('@condition-source:'))return this.merging.getCondition(id.slice('@condition-source:'.length))?.active??false;
+    const p=this.properties.get(id);return !!p&&p.enabled&&p.suppressions.size===0;}
   inspect(key:string){const [id,field]=parts(key),p=this.properties.get(id);if(!p)return {exists:false,active:false,value:undefined,reasons:['missing']};return {exists:field in p.fields,active:this.active(id),value:p.last.get(field)??p.fields[field]?.value,reasons:[...p.suppressions]};}
   /** Inactive/missing fields are absent from EFFECTIVE computations; inspect retains the snapshot. */
   read(key:string):Json|undefined{const [id,field]=parts(key),p=this.properties.get(id);if(!p||!this.active(id)||!p.fields[field])return undefined;
@@ -442,6 +446,7 @@ export class Engine {
       const fromModifier=culprit&&cycle.some(node=>[...this.modifiersByTarget.get(node)??[]].some(mid=>this.modifiers.get(mid)?.source===culprit));
       const victim=culprit&&(owners.has(culprit)||fromModifier)?culprit:[...previouslySuppressed].find(id=>owners.has(id)||cycle.some(node=>[...this.modifiersByTarget.get(node)??[]].some(mid=>this.modifiers.get(mid)?.source===id)));
       if(!victim){this.diagnostics.push({code:'ambiguous_cycle',message:`Cannot attribute dependency cycle: ${cycle.join(' -> ')}`});throw Error(`Ambiguous dependency cycle: ${cycle.join(' -> ')}`);}
+      if(this.isRuntimeSource(victim))throw Error('Condition-owned modifier introduced dependency cycle');
       this.require(victim).suppressions.add('dependency_cycle');
       this.diagnostics.push({code:'dependency_cycle',property:victim,message:`Suppressed ${victim}: ${cycle.join(' -> ')}`});
     }
@@ -618,7 +623,7 @@ export class Engine {
   }
   addModifier(input:Modifier):void{
     if(!this.transactionDepth&&!this.committing){this.transaction(()=>this.addModifier(input));return;}
-    if(this.modifiers.has(input.id))throw Error(`Duplicate modifier ${input.id}`);validateExpr(input.amount);this.require(input.source);
+    if(this.modifiers.has(input.id))throw Error(`Duplicate modifier ${input.id}`);validateExpr(input.amount);this.requireSource(input.source);
     if('target'in input&&input.target){const [pid,field]=parts(input.target);if(!this.require(pid).fields[field])throw Error(`Unknown modifier field ${input.target}`);}
     this.recordUndo(()=>this.removeModifier(input.id));
     const m=structuredClone(input);this.modifiers.set(m.id,m);
@@ -702,7 +707,7 @@ export class Engine {
   registerOperationDefinition(def:OperationDefinition){if(this.definitions.has(def.id))throw Error(`Duplicate operation definition ${def.id}`);if(!def.triggers.every(t=>Boolean(t.group)!==Boolean(t.property)))throw Error('Each trigger needs exactly one of group/property');
     validateEffects(def.apply);if(def.payloadSchema)for(const type of Object.values(def.payloadSchema))if(!['number','string','boolean','json'].includes(type))throw Error(`Unknown payload type: ${type}`);
     this.definitions.set(def.id,structuredClone(def));this.recordUndo(()=>this.definitions.delete(def.id));}
-  registerHandler(spec:HandlerSpec){if(this.handlers.has(spec.id))throw Error(`Duplicate operation handler ${spec.id}`);this.require(spec.owner);
+  registerHandler(spec:HandlerSpec){if(this.handlers.has(spec.id))throw Error(`Duplicate operation handler ${spec.id}`);this.requireSource(spec.owner);
     if(spec.when)validateExpr(spec.when);validateEffects(spec.effects);
     const handler:HandlerRuntime={...structuredClone(spec),registration:++this.handlerSequence};this.handlers.set(handler.id,handler);
     this.recordUndo(()=>this.unregisterHandler(handler.id));

@@ -103,3 +103,39 @@ test('randomized source contributions match independent binary oracle over 5000 
  for(const id of records.keys())e.removeMergeContribution(id);
  assert.equal(e.read('heat.potency'),0);
 });
+
+test('temporary condition registrations work without any property owner',()=>{
+ const e=new Engine();
+ e.add({id:'stats',fields:{move:{type:'number',value:10}}});
+ e.add({id:'dodge',fields:{value:{type:'boolean',value:true}}});
+ e.registerCondition({id:'rooted',contributions:[],duration:{event:'round',ticks:2},effects:[
+  {kind:'modifier',target:'stats.move',mode:'add',amount:C(-3)},
+  {kind:'suppress',property:'dodge'},
+  {kind:'handler',target:'@character',group:'movement',order:5,effects:[
+   {kind:'payloadSet',key:'stopped',value:C(true)}
+  ]}
+ ]});
+ e.applyCondition({id:'root_1',definition:'rooted',source:'operation_1'});
+ assert.equal(e.read('stats.move'),7);
+ assert.equal(e.active('dodge'),false);
+ assert.equal(e.handlerPlan('@character',{group:'movement'}).length,1);
+ e.advanceConditions('round');
+ e.advanceConditions('round');
+ assert.equal(e.read('stats.move'),10);
+ assert.equal(e.active('dodge'),true);
+ assert.equal(e.handlerPlan('@character',{group:'movement'}).length,0);
+});
+test('transaction rollback removes condition registrations and restores output',()=>{
+ const e=setup();const before=JSON.stringify(e.exportCharacter());
+ assert.throws(()=>e.transaction(()=>{
+  e.applyCondition({id:'rollback',definition:'frostbound',source:'spell'});
+  assert.equal(e.read('stats.movement'),6);
+  throw Error('cancel transaction');
+ }),/cancel transaction/);
+ assert.equal(e.merging.getCondition('rollback'),undefined);
+ assert.equal(e.read('stats.movement'),8);
+ assert.equal(e.active('dodge'),true);
+ assert.equal(e.modifiers.size,0);
+ assert.equal(e.handlerPlan('@character',{group:'damage'}).length,0);
+ assert.equal(JSON.stringify(e.exportCharacter()),before);
+});

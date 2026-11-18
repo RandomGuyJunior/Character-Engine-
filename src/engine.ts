@@ -160,6 +160,38 @@ export class Engine {
       if(outer)this.undoLog.length=0;
     }
   }
+  /** Coordinates a single logical action across independent character Engines.
+   * Event propagation must succeed on every participant before any observers are notified.
+   * All participating engines must be idle outside a transaction. */
+  static coordinate<T>(participants:readonly Engine[],action:()=>T):T{
+    const engines=[...new Set(participants)];
+    for(const engine of engines)
+      if(engine.transactionDepth||engine.committing||engine.running)
+        throw Error('Cannot coordinate a busy character Engine');
+    const checkpoints=engines.map(engine=>({
+      engine,start:engine.undoLog.length,pending:new Map(engine.pendingOld),
+      sources:new Map(engine.pendingSource),structural:[...engine.pendingStructural],
+      version:engine.version
+    }));
+    for(const engine of engines)engine.transactionDepth++;
+    try{
+      const result=action();
+      const notifications=engines.map(engine=>engine.commit(false));
+      for(const engine of engines){engine.transactionDepth--;engine.undoLog.length=0;}
+      engines.forEach((engine,i)=>engine.publishNotifications(notifications[i]));
+      return result;
+    }catch(error){
+      for(const checkpoint of checkpoints.slice().reverse()){
+        const engine=checkpoint.engine;engine.rollingBack=true;
+        try{while(engine.undoLog.length>checkpoint.start)engine.undoLog.pop()!();}
+        finally{engine.rollingBack=false;}
+        engine.pendingOld=checkpoint.pending;engine.pendingSource=checkpoint.sources;
+        engine.pendingStructural=checkpoint.structural;engine.version=checkpoint.version;
+        engine.transactionDepth--;engine.undoLog.length=checkpoint.start;
+      }
+      throw error;
+    }
+  }
   private recordUndo(undo:()=>void){if(this.transactionDepth>0&&!this.rollingBack)this.undoLog.push(undo);}
   private structural(change:Change){this.pendingStructural.push(change);this.version++;if(!this.transactionDepth&&!this.committing)this.commit();}
   private invalidate(start:string,source?:string){const seen=new Set<string>(),todo=[start];this.forcedDirty.add(start);
@@ -173,7 +205,7 @@ export class Engine {
       }
       for(const dependent of this.reverse.get(current)??[])todo.push(dependent);
     }}
-  private commit(){if(this.committing)return;this.committing=true;let rounds=0;const notifications:Change[][]=[];try{
+  private commit(publish=true):Change[][]{if(this.committing)return [];this.committing=true;let rounds=0;const notifications:Change[][]=[];try{
     while(this.pendingOld.size||this.pendingStructural.length){if(++rounds>this.options.maxEventFirings)throw Error('Change/event propagation limit reached');
       const previous=[...this.pendingOld];this.pendingOld.clear();const changes=this.pendingStructural.splice(0);const sources=this.pendingSource;this.pendingSource=new Map();
       for(const [key,old] of previous){const value=this.read(key);if(!equal(old,value)){const [id,field]=parts(key);changes.push({kind:'value',path:key,property:id,field,old,value,source:sources.get(key)});}}
@@ -186,7 +218,10 @@ export class Engine {
       }
     }
   }finally{this.committing=false;}
-    // Publish only after all effects/events have succeeded. Listener failures are isolated.
+    if(publish)this.publishNotifications(notifications);
+    return notifications;
+  }
+  private publishNotifications(notifications:readonly (readonly Change[])[]){
     for(const changes of notifications)for(const fn of [...this.subscribers]){
       try{fn(changes);}catch(error){this.diagnostics.push({code:'subscriber_error',message:String(error)});}
     }

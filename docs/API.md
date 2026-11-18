@@ -1,4 +1,4 @@
-# Developer API reference (v0.9)
+# Developer API reference (v0.10)
 
 This guide documents the **current repository source**, not the older v0.3 release ZIP. All named methods below are implemented in `src/engine.ts`, `src/encounter.ts`, `src/presentation.ts`, or `src/library.ts`. The complete data contracts are in [`src/types.ts`](../src/types.ts).
 
@@ -138,6 +138,28 @@ A handler uses `{id,owner,target,group,order,when?,effects}`. Its owner must be 
 **Important:** in the single-Engine example, the `source` string need not be a separate actor Engine, but multi-character scheduling should be done through `Encounter` below.
 
 The complete interruption example is in [`examples/fire-strike.ts`](../examples/fire-strike.ts).
+
+## 3a. Coordinated multi-character transactions (v0.10)
+
+`Engine.coordinate([firstEngine, secondEngine], () => { ... })` is the transaction
+coordinator for one logical step crossing actor engines. It defers both actors'
+observer notifications until both event-propagation commits succeed; when a later
+participant fails, the others roll back their logged mutations.
+
+The `Encounter` executor invokes it automatically for each effect list, including
+effects that target both the source and the current target.
+
+```ts
+Engine.coordinate([attacker, defender], () => {
+  defender.set('stats.hp', 28);
+  attacker.set('stats.hp', 29);
+});
+```
+
+Call the coordinator only when the participating engines are idle and not already in
+transactions. For `Encounter`, use `submit` and `run` normally; do not manually wrap
+those calls. **Not guaranteed:** action-wide all-or-nothing resolution over multiple
+stages, distributed sessions, parallel writers, or externally submitted operations.
 
 ## 4. Encounter: multi-character shared Speed scheduler
 

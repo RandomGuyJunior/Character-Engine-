@@ -5,6 +5,14 @@ An executable, framework-independent TypeScript foundation for a configurable, i
 **Status:** functional architecture prototype / engineering baseline. It is NOT yet a production-complete, formally verified, maximally optimized engine. See `ROADMAP.md` for important gaps and risks.
 
 
+## Documentation
+
+**Start here:** [Developer API reference](docs/API.md) — setup, method-by-method API catalog, typed properties, formulas, selectors, modifiers, events, definitions, choices, named operations, interrupts, multi-character Encounters, UI bindings, saving and troubleshooting.
+
+**For contributors:** [Documentation maintenance checklist](docs/CONTRIBUTING.md) — update examples, tests, and docs in the same change. A CI docs check catches broken relative links and missing core method signatures.
+
+The API reference tracks the **current v0.7 GitHub codebase**. The older standalone v0.3 ZIP is not the source of truth for this repository.
+
 ## NEW in v0.7: one action, multiple character targets
 
 `Encounter` is a separate, shared Speed scheduler built *around* existing `Engine` instances.

@@ -102,3 +102,8 @@ Still missing: arbitrary reapplication policies (refresh, strongest, replace, ex
 ## v0.10 status: coordinated multi-character effect steps
 
 Implemented: `Engine.coordinate()` joins the existing per-engine undo journals for a single logical step. The Encounter executor uses it to stage actor mutations, propagate their events, and only then publish observer changes. If any participating actor fails during a step, all participating actor states are rolled back; tests exercise failure on the actor committed second. Full action-level atomicity across sequential stages/targets, concurrent actor isolation, world-level scheduling and external I/O rollback remain outstanding.
+
+
+## v0.11 status: unified Encounter operation dispatch and modular filters
+
+Character-originated `Command.operation` events now submit to their attached Encounter scheduler, and local Engine operation execution is disallowed while attached. New `queueWhen` predicates, queue-wide filters and a configurable waiting policy supplement Speed/creation ordering. Ineligible work remains queued; predicate evaluation is repeated as necessary without losing operation cursors. Policies participate in session restore validation. The action handler's entire declarative effect list is a scheduling step; changing priorities mid-effect does not interrupt it. Still outstanding: full multi-stage action atomicity, concurrent decision ownership/permissions, queue-filter indexing for heavily blocked workloads, fully generalized world event scheduling and production replay/invariant verification.

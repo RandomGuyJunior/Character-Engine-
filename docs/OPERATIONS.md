@@ -102,8 +102,10 @@ By default, \`waitingPolicy:'halt'\` returns to the caller immediately when a ha
 - \`cancel(id)\` removes a pending operation from queue bookkeeping.
 - Failed handlers leave the operation in an inspectable \`failed\` state, with a retryable cursor (\`retry(id)\`).
 - A setup barrier prevents the use of incomplete operations.
-- The runner has a configurable step budget; repeated event/operation recursion needs explicit game-specific resource limits.
-- \`exportSession()\` stores unfinished operations, cursors, decisions, queue ordering, queue-wide filter definitions and waiting policy. \`restoreSession()\` rejects changed action definitions, policies, target groups, and incompatible response plans instead of guessing.
+- The runner has a configurable step budget. `maxOperationDepth` (default 64) independently caps the ancestry of nested operations created by other operations, including event-generated children.
+- Every spawned child stores `parentId` and `depth` (root = depth 0). This works even if a completed parent has been released from the live operation Map.
+- When the maximum ancestry depth is exceeded, submission fails and the originating handler enters the existing retryable error state, instead of spawning an unbounded queue.
+- \`exportSession()\` stores unfinished operations, cursors, decisions, queue ordering, queue-wide filter definitions, waiting policy, ancestry metadata and depth limit. \`restoreSession()\` rejects changed action definitions, policies, target groups, and incompatible response plans instead of guessing.
 
 ## Tests
 

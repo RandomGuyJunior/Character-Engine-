@@ -42,7 +42,12 @@ export type SessionSnapshot = {
 /** Framework-agnostic calculation, command, event and operation kernel. */
 export class Engine {
   readonly library=new Library();
-  readonly merging=new MergeRuntime((group,value)=>this.set(group.output,value,'merge:'+group.id),undo=>this.recordUndo(undo));
+  private readonly mergeOutputs=new Set<string>();
+  private mergeWrite=false;
+  readonly merging=new MergeRuntime((group,value)=>{
+    const previous=this.mergeWrite;this.mergeWrite=true;
+    try{this.set(group.output,value,'merge:'+group.id);}finally{this.mergeWrite=previous;}
+  },undo=>this.recordUndo(undo));
   readonly properties=new Map<string,Property>();
   readonly indexes=new Map<string,Map<Scalar,Set<string>>>();
   // Subvalues are indexed lazily by field name, including calculated fields.
@@ -192,18 +197,86 @@ export class Engine {
     if(!f||f.type!=='number'||f.formula)throw Error('Merge output must be a stored number field: '+def.output);
     if(this.read(def.output)!==0)throw Error('New merge output must start at zero');
     this.merging.registerGroup(def);
+    this.mergeOutputs.add(def.output);this.recordUndo(()=>this.mergeOutputs.delete(def.output));
   });}
   addMergeContribution(input:Omit<MergeContribution,'active'> & {active?:boolean}):void{this.transaction(()=>{
     this.require(input.source);this.merging.add({...input,active:input.active??this.active(input.source)});
   });}
   removeMergeContribution(id:string):void{this.transaction(()=>this.merging.remove(id));}
-  registerCondition(def:ConditionDefinition):void{this.transaction(()=>this.merging.registerCondition(def));}
-  applyCondition(input:{id:string;definition:string;source:string;remaining?:number}):ConditionInstance{
-    return this.transaction(()=>this.merging.applyCondition(input));
+  private conditionReason(id:string){return 'condition:'+id;}
+  private conditionEffectId(id:string,i:number,kind:string){return '@condition:'+id+':'+kind+':'+i;}
+  private validateConditionEffects(def:ConditionDefinition){
+    for(const effect of def.effects??[])switch(effect.kind){
+      case'modifier':{
+        this.require(effect.owner);const [id,field]=parts(effect.target);
+        if(!this.require(id).fields[field])throw Error('Missing modifier target '+effect.target);
+        if(!['add','replace','min','max'].includes(effect.mode))throw Error('Invalid condition modifier mode');
+        validateExpr(effect.amount);break;
+      }
+      case'suppress':this.require(effect.property);break;
+      case'handler':
+        this.require(effect.owner);
+        if(!effect.target||!effect.group||!Number.isFinite(effect.order))throw Error('Invalid condition handler');
+        if(effect.when)validateExpr(effect.when);
+        validateEffects(effect.effects);break;
+      default:throw Error('Unknown temporary condition effect');
+    }
   }
-  removeCondition(id:string):void{this.transaction(()=>this.merging.removeCondition(id));}
-  setConditionActive(id:string,active:boolean):void{this.transaction(()=>this.merging.setConditionActive(id,active));}
-  advanceConditions(event:string):string[]{return this.transaction(()=>this.merging.tick(event));}
+  private installConditionEffects(id:string,definition:string){
+    const def=this.merging.definition(definition);if(!def)throw Error('Unknown condition definition '+definition);
+    this.validateConditionEffects(def);
+    for(let i=0;i<(def.effects?.length??0);i++){
+      const effect=def.effects![i];
+      switch(effect.kind){
+        case'modifier':this.addModifier({
+          id:this.conditionEffectId(id,i,'modifier'),source:effect.owner,
+          target:effect.target,mode:effect.mode,amount:effect.amount,order:effect.order
+        });break;
+        case'suppress':this.activate(effect.property,false,this.conditionReason(id));break;
+        case'handler':this.registerHandler({
+          id:this.conditionEffectId(id,i,'handler'),owner:effect.owner,
+          target:effect.target,group:effect.group,order:effect.order,
+          when:effect.when,effects:effect.effects
+        });break;
+      }
+    }
+  }
+  private uninstallConditionEffects(id:string,definition:string){
+    const def=this.merging.definition(definition);if(!def)return;
+    for(let i=(def.effects?.length??0)-1;i>=0;i--){
+      const effect=def.effects![i];
+      switch(effect.kind){
+        case'modifier':this.removeModifier(this.conditionEffectId(id,i,'modifier'));break;
+        case'suppress':this.activate(effect.property,true,this.conditionReason(id));break;
+        case'handler':this.unregisterHandler(this.conditionEffectId(id,i,'handler'));break;
+      }
+    }
+  }
+  registerCondition(def:ConditionDefinition):void{this.transaction(()=>{
+    this.validateConditionEffects(def);this.merging.registerCondition(def);
+  });}
+  applyCondition(input:{id:string;definition:string;source:string;remaining?:number}):ConditionInstance{
+    return this.transaction(()=>{
+      const c=this.merging.applyCondition(input);
+      this.installConditionEffects(c.id,c.definition);return c;
+    });
+  }
+  removeCondition(id:string):void{this.transaction(()=>{
+    const c=this.merging.getCondition(id);if(!c)return;
+    if(c.active)this.uninstallConditionEffects(id,c.definition);
+    this.merging.removeCondition(id);
+  });}
+  setConditionActive(id:string,active:boolean):void{this.transaction(()=>{
+    const c=this.merging.getCondition(id);if(!c)throw Error('Unknown condition '+id);
+    if(c.active===active)return;
+    if(!active)this.uninstallConditionEffects(id,c.definition);
+    this.merging.setConditionActive(id,active);
+    if(active)this.installConditionEffects(id,c.definition);
+  });}
+  advanceConditions(event:string):string[]{return this.transaction(()=>this.merging.tick(event,id=>{
+    const c=this.merging.getCondition(id);
+    if(c?.active)this.uninstallConditionEffects(id,c.definition);
+  }));}
   require(id:string):Property{const p=this.properties.get(id);if(!p)throw Error(`Missing property ${id}`);return p;}
   active(id:string){const p=this.properties.get(id);return !!p&&p.enabled&&p.suppressions.size===0;}
   inspect(key:string){const [id,field]=parts(key),p=this.properties.get(id);if(!p)return {exists:false,active:false,value:undefined,reasons:['missing']};return {exists:field in p.fields,active:this.active(id),value:p.last.get(field)??p.fields[field]?.value,reasons:[...p.suppressions]};}
@@ -292,6 +365,7 @@ export class Engine {
   }
   set(key:string,value:Json,source?:string):void{
     if(!this.transactionDepth&&!this.committing)return this.transaction(()=>this.set(key,value,source));
+    if(this.mergeOutputs.has(key)&&!this.mergeWrite)throw Error('Merge output is registry-managed: '+key);
     const [id,field]=parts(key),p=this.require(id),spec=p.fields[field];if(!spec)throw Error(`Missing field ${key}`);if(spec.formula)throw Error(`Calculated field cannot be directly set: ${key}`);checkType(spec,value);
     this.read(key);
     if(equal(spec.value,value))return;
@@ -311,7 +385,7 @@ export class Engine {
     this.structural({kind:'structure',path:`@field:${key}`,property:id,field,value:'added'});
   }
   removeField(id:string,field:string):void{if(!this.transactionDepth&&!this.committing){this.transaction(()=>this.removeField(id,field));return;}
-    const p=this.require(id),key=path(id,field);if(!p.fields[field])throw Error(`Missing field ${key}`);
+    const p=this.require(id),key=path(id,field);if(this.mergeOutputs.has(key))throw Error('Cannot remove merge output: '+key);if(!p.fields[field])throw Error(`Missing field ${key}`);
     if(this.eventBindings.has(key))this.pendingOld.set(key,this.read(key));
     const original=structuredClone(p.fields[field]);this.recordUndo(()=>{if(!p.fields[field])this.addField(id,field,original);});
     delete p.fields[field];this.markFieldIndexDirty(key);p.dirty.delete(field);p.last.delete(field);this.badFields.delete(key);
@@ -424,6 +498,7 @@ export class Engine {
     this.structural({kind:'parent',path:`@parent:${id}`,property:id,value:parent??null});
   }
   remove(id:string){const p=this.require(id);if(p.children.size)throw Error('Remove children first or call removeSubtree');
+    for(const field of Object.keys(p.fields))if(this.mergeOutputs.has(path(id,field)))throw Error('Cannot remove merge output');
     for(const field of Object.keys(p.fields)){const key=path(id,field);if(this.eventBindings.has(key))this.pendingOld.set(key,this.read(key));}
     this.transaction(()=>{for(const hid of [...this.ownerHandlers.get(id)??[]])this.unregisterHandler(hid);
       for(const h of [...this.eventHandlers.values()])if(h.owner===id)this.unregisterEventHandler(h.id);
@@ -822,10 +897,10 @@ export class Engine {
   /** Character data and character-side runtime rules, but no layout or ephemeral operations. */
   exportCharacter(){return {version:1,properties:[...this.properties.values()].map(p=>({
     id:p.id,name:p.name,parent:p.parent,owner:p.owner,definitionId:p.definitionId,enabled:p.enabled,
-    fields:structuredClone(p.fields),metadata:{...p.metadata},suppressions:[...p.suppressions].filter(r=>r!=='dependency_cycle')
-  })),modifiers:[...this.modifiers.values()].map(m=>structuredClone(m)),events:[...this.events.values()].map(e=>structuredClone(e)),
+    fields:structuredClone(p.fields),metadata:{...p.metadata},suppressions:[...p.suppressions].filter(r=>r!=='dependency_cycle'&&!r.startsWith('condition:'))
+  })),modifiers:[...this.modifiers.values()].filter(m=>!m.id.startsWith('@condition:')).map(m=>structuredClone(m)),events:[...this.events.values()].map(e=>structuredClone(e)),
   eventHandlers:[...this.eventHandlers.values()].map(h=>structuredClone(h)),
-  handlers:[...this.handlers.values()].map(({registration,...handler})=>structuredClone(handler)),
+  handlers:[...this.handlers.values()].filter(h=>!h.id.startsWith('@condition:')).map(({registration,...handler})=>structuredClone(handler)),
   choices:[...this.choices.values()].map(c=>structuredClone(c)),merging:this.merging.snapshot()};}
   /** Restore a character into a fresh instance. Shared library/operation definitions load separately. */
   static fromCharacter(snapshot:ReturnType<Engine['exportCharacter']>,options:EngineOptions={}):Engine{
@@ -837,7 +912,11 @@ export class Engine {
     for(const handler of snapshot.eventHandlers??[])engine.registerEventHandler(handler);
     for(const handler of snapshot.handlers??[])engine.registerHandler(handler);
     for(const choice of snapshot.choices??[])engine.registerChoice(choice);
-    if(snapshot.merging)engine.transaction(()=>engine.merging.restore(snapshot.merging));
+    if(snapshot.merging)engine.transaction(()=>{
+      for(const group of snapshot.merging.groups)engine.mergeOutputs.add(group.output);
+      engine.merging.restore(snapshot.merging);
+      for(const c of snapshot.merging.conditions)if(c.active)engine.installConditionEffects(c.id,c.definition);
+    });
     return engine;
   }
   /** Save the execution cursor, pending decisions and runnable queue WITHOUT copying property state. */

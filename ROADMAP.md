@@ -85,3 +85,8 @@ The goal is a fast, secure, data-driven character engine. The current prototype 
 ## Practical recommendation
 
 Treat v0.4 as **the working reference implementation**, not the last word on speed. Preserve the documented external data contracts and tests, build a deterministic benchmark suite, then implement P0 rollback/validation and P1 graph optimization before migrating a large real Ajourney character sheet.
+
+
+## v0.8: merging and conditions
+
+Incremental binary Potency merging, independent property/condition source contributions, event-ticked condition expiration, and operation-driven condition application are implemented. Future work: condition-owned arbitrary modifiers, property suppression, operation handlers, configurable duration pausing, structural transaction hardening, and broader merge strategies.

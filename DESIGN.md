@@ -189,3 +189,8 @@ Index dirty fields by field name; do not scan unrelated field updates during nar
 ## v0.10 multi-actor commit semantics
 
 Each Encounter stage's **single effect list** is coordinated across its current target and source character Engines. All actors process their event changes before any view subscriber is notified. A failure on any actor rolls back the other participants' journaled mutations for the step. This is not a general distributed transaction across multiple stages/targets or external services. The original operation cursor and queue remain independently managed by Encounter.
+
+
+## v0.11 scheduling ownership and queue policies
+
+Attaching a character Engine to Encounter binds character-originated operation commands to the shared Encounter queue. The source of a character event operation is the actor ID, and single-target command submission requires a single mandatory actor target slot; multi-role actions still submit through Encounter. A local Engine cannot run or start a private operation while attached. The shared heap can additionally filter operations through action-defined `queueWhen` expressions and queue-wide filter definitions; blocked operations are retained and reconsidered. The default waiting policy halts global resolution at input; `continue` optionally resolves unrelated work. A handler effect list remains the atomic scheduling boundary, and operation cursors survive priority changes.

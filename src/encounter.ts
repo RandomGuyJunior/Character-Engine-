@@ -218,7 +218,17 @@ export class Encounter {
               remaining:structuredClone(effects.slice(i+1)),owner,actorId:targetId};op.state='waiting';
             this.trace(`${op.id} waiting: ${effect.prompt}`);return;
           }
-          case'cancel':op.state='cancelled';return;
+          case'applyCondition':{
+             const target=this.actorFromEffect(effect.actor,op,targetId);
+             const id=read(effect.id),source=effect.source?read(effect.source):op.id;
+             if(typeof id!=='string'||typeof source!=='string')throw Error('Condition identifiers must be strings');
+             target.applyCondition({id,definition:effect.definition,source});break;
+           }
+           case'tickConditions':{
+             const event=read(effect.event);if(typeof event!=='string')throw Error('Condition event must be a string');
+             this.actorFromEffect(effect.actor,op,targetId).advanceConditions(event);break;
+           }
+           case'cancel':op.state='cancelled';return;
         }
       }
     };

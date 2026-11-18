@@ -75,7 +75,7 @@ Supported expression operations (from `src/types.ts`): `add`, `sub`, `mul`, `div
 | `registerEvent(spec)` / `fireEvent(id, change?)` | Configure and fire events. |
 | `registerEventHandler(spec)` / `unregisterEventHandler(id)` | Connect persistent property-owned event actions. |
 | `command(action)` | Execute a declarative command. |
-| `engine.library.add(def)` / `engine.library.select(selector)` / `engine.library.get(id)` | Reusable definition library with indexed selection. |
+| `engine.library.add(def)` / `engine.library.select(selector)` / `engine.library.get(id)` / `engine.library.prepare(definition, instance, parent?)` | Reusable definition library, indexed selection, and preparation of a subtree as property specs. Normally use `engine.instantiate` rather than inserting prepared specs manually. |
 | `instantiate(definition, instance, parent?)` | Materialize a library definition's tree. |
 | `registerChoice(choice)` / `optionsForChoice(id)` / `choose(choiceId, definitions, instanceIds, sourceParent?, chosenParent?)` | Data-defined selectable definition pools and instance creation. |
 

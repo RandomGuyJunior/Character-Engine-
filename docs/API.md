@@ -1,4 +1,4 @@
-# Developer API reference (v0.10)
+# Developer API reference (v0.11)
 
 This guide documents the **current repository source**, not the older v0.3 release ZIP. All named methods below are implemented in `src/engine.ts`, `src/encounter.ts`, `src/presentation.ts`, or `src/library.ts`. The complete data contracts are in [`src/types.ts`](../src/types.ts).
 
@@ -160,6 +160,18 @@ Call the coordinator only when the participating engines are idle and not alread
 transactions. For `Encounter`, use `submit` and `run` normally; do not manually wrap
 those calls. **Not guaranteed:** action-wide all-or-nothing resolution over multiple
 stages, distributed sessions, parallel writers, or externally submitted operations.
+
+## 3b. Attached character operation commands and queue scheduling (v0.11)
+
+See [Named Actions and Shared Operation Scheduler](OPERATIONS.md) for the full execution semantics.
+
+An actor added with `encounter.addCharacter(actorId, engine)` sends any character-event `{kind:'operation',input}` command to the Encounter queue. The input's `source` must match the actor ID and `target` identifies another actor; single-target commands require exactly one mandatory target slot.
+
+Direct `Engine.submit()`, `Engine.beginOperation()` and `Engine.run()` are disallowed while attached, avoiding accidentally independent Speed queues. `Engine.attachOperationQueue(dispatcher)` is the low-level adapter used by Encounter, not normally called by user code. `Encounter.submitFromCharacter(actorId,input)` provides the explicit routing method.
+
+**Queue scheduling policies:** `queueOrder` (priority), `EncounterAction.queueWhen` (per-action eligibility), `queueFilters` (queue-wide eligibility), and `waitingPolicy` (`halt` or `continue` while waiting for player input). `Encounter.registerQueueFilter(spec)`, `unregisterQueueFilter(id)`, and `listQueueFilters()` allow runtime editing of declarative queue filters outside scheduler execution. If no queued operation is currently eligible, `run()` returns `blocked`.
+
+The session snapshot saves and validates these policies; altered rules are rejected on restore. Queued records are not transferred into character Engine snapshots.
 
 ## 4. Encounter: multi-character shared Speed scheduler
 

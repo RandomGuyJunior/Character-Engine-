@@ -75,6 +75,29 @@ Both single-Engine actions and multi-character Encounter actions accept these ne
 
 \`applyCondition\` supports an optional \`source\` expression (defaults to operation ID) and \`actor:'source'|'target'\` for Encounters. Condition **instance IDs must be unique**, so actions that can apply the same condition repeatedly should calculate an instance ID that is distinct for each application. The current declarative expression language has no built-in \`operation.id\` accessor; pass a unique ID through the operation payload when necessary.
 
+### Condition-owned modifiers, suppressions and handlers (v0.9)
+
+A condition definition can own multiple temporary registrations. Each one is installed when the condition becomes active, removed when it is suppressed/expired, and restored if it is reactivated. Every source is independent, including multiple conditions suppressing the same property.
+
+```ts
+engine.registerCondition({
+  id:'frostbound',
+  contributions:[{group:'heat_resistance',potency:2}],
+  duration:{event:'turn_end',ticks:3},
+  effects:[
+    {kind:'modifier',target:'stats.movement',mode:'add',amount:{const:-2}},
+    {kind:'suppress',property:'dodge'},
+    {kind:'handler',target:'@character',group:'damage',order:20,
+     effects:[{kind:'payloadSet',key:'frostbound',value:{const:true}}]}
+  ]
+});
+engine.applyCondition({id:'frostbound_1',source:'fire_strike_42',definition:'frostbound'});
+```
+
+These effects default to a **virtual condition-source identity**, rather than allocating a permanent Property per condition. You may provide an explicit `owner` referring to an existing property if the effect should depend on that property's activation. For default virtual owners, use constants or explicit field references rather than `self` property-field expressions.
+
+The registry stores condition instances and duration state; the character engine owns registration/unregistration through its existing modifier, activation and handler systems. Removing the last condition leaves no active temporary registrations. In-flight operations preserve their execution cursors when a target group changes.
+
 ### API summary
 
 | Engine method | Purpose |
@@ -102,7 +125,7 @@ The registry is persisted with \`engine.exportCharacter()\` and \`engine.exportG
 - Merging avoids repeated processing of many identical source handlers: register one *effective* response handler that reads the merged output field.
 - Suppressed conditions continue their timers, by the current rule. This can be extended with per-condition expiration policies.
 - Only **binary Potency stacking** is implemented in this module. The generic architecture can support other strategies in the future.
-- This first condition runtime handles merge contributions and tick-based expiration. It does **not** yet automatically own arbitrary temporary modifiers, suppressions or operation handlers. Those are future extensions—do not treat it as a complete condition-effects subsystem.
+- This condition runtime now supports condition-owned temporary **modifiers**, **property suppressions**, and **operation response handlers**, as well as merged contributions and tick-based expiration. It does **not** yet implement general reapplication/stacking policies, conditional-duration clocks, simultaneous multi-character transactions, or arbitrary future effect types.
 - Public registry Maps are private to reduce the chance of bypassing bookkeeping; all engine mutations should use documented methods.
 
 See [the full API guide](API.md) and [the roadmap](../ROADMAP.md).

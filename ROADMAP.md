@@ -107,3 +107,8 @@ Implemented: `Engine.coordinate()` joins the existing per-engine undo journals f
 ## v0.11 status: unified Encounter operation dispatch and modular filters
 
 Character-originated `Command.operation` events now submit to their attached Encounter scheduler, and local Engine operation execution is disallowed while attached. New `queueWhen` predicates, queue-wide filters and a configurable waiting policy supplement Speed/creation ordering. Ineligible work remains queued; predicate evaluation is repeated as necessary without losing operation cursors. Policies participate in session restore validation. The action handler's entire declarative effect list is a scheduling step; changing priorities mid-effect does not interrupt it. Still outstanding: full multi-stage action atomicity, concurrent decision ownership/permissions, queue-filter indexing for heavily blocked workloads, fully generalized world event scheduling and production replay/invariant verification.
+
+
+## v0.11 nested-operation ancestry
+
+An Encounter operation now records `parentId` and `depth` for child operations created during an existing operation effect or character event. The configurable `maxOperationDepth` bounds runaway nested creation and is persisted/validated in Encounter session snapshots. This is a recursion guard, not a complete cycle-detection algorithm for arbitrary event loops. A configured scheduler step budget still bounds total execution.

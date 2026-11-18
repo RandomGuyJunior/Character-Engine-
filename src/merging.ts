@@ -119,6 +119,7 @@ export class MergeRuntime{
   }
   return expired;
  }
+ definition(id:string):ConditionDefinition|undefined{const d=this.definitions.get(id);return d?structuredClone(d):undefined;}
  getCondition(id:string):ConditionInstance|undefined{const c=this.conditions.get(id);return c?{...c}:undefined;}
  getContribution(id:string):MergeContribution|undefined{const c=this.contributions.get(id);return c?{...c}:undefined;}
  snapshot():MergeSnapshot{return{version:1,groups:[...this.groups.values()].map(g=>({...g.definition})),

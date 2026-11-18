@@ -5,7 +5,7 @@
 import {Engine} from './engine.js';
 import type {QueueOrderRule} from './engine.js';
 import {BinaryHeap} from './heap.js';
-import {validateEffects,validatePayload} from './validate.js';
+import {validateEffects,validatePayload,validateExpr} from './validate.js';
 import type {Expr,Effect,Json,FieldType,Operation,OperationInput,HandlerRuntime} from './types.js';
 
 const isRecord=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Array.isArray(x);
@@ -20,13 +20,15 @@ export type EncounterAction={id:string;targets:TargetSlot[];stages:EncounterStag
   /** Default: target eligibility is validated when the action is submitted, not again mid-resolution. */
   targetValidation?:'on-submit'|'per-step';
   payloadSchema?:Record<string,FieldType>;
+  /** Optional scheduler eligibility predicate over source/selected target/payload. */
+  queueWhen?:Expr;
 };
 export type EncounterInput={definition:string;source:string;targets:Record<string,string[]>;speed:number;payload:Record<string,Json>;id?:string};
 export type EncounterDecision={prompt:string;choices:string[];effects:Record<string,Effect[]>;remaining:Effect[];owner:string;actorId:string};
 export type EncounterOperation={id:string;definition:string;sequence:number;source:string;targets:Record<string,string[]>;
   speed:number;payload:Record<string,Json>;state:'setup'|'ready'|'suspended'|'executing'|'waiting'|'completed'|'cancelled'|'failed';
   stageIndex:number;targetIndex:number;handlerIndex:number;plan?:readonly string[];applied?:boolean;waiting?:EncounterDecision;};
-export type EncounterResult={status:'idle'|'setup'|'waiting'|'limit'|'error';steps:number;operation?:EncounterOperation;error?:string};
+export type EncounterResult={status:'idle'|'setup'|'waiting'|'blocked'|'limit'|'error';steps:number;operation?:EncounterOperation;error?:string};
 export type EncounterSnapshot={version:1;id:string;roster:string[];groups:Record<string,string[]>;queueOrder:QueueOrderRule[];
   actionSignatures:Record<string,string>;opSequence:number;operations:Array<Omit<EncounterOperation,'plan'> & {plan?:string[]}>};
 export type EncounterOptions={retainCompletedOperations?:boolean;maxLog?:number;queueOrder?:readonly QueueOrderRule[];maxPendingOperations?:number};
@@ -56,6 +58,7 @@ function validateAction(def:EncounterAction){
     if(stage.targetKey!==undefined)name(stage.targetKey,'response target key');
     validateEffects(stage.effects??[]);
   }
+  if(def.queueWhen!==undefined)validateExpr(def.queueWhen);
   if(def.payloadSchema)for(const type of Object.values(def.payloadSchema))if(!['number','string','boolean','json'].includes(type))throw Error('Unknown payload schema type');
 }
 /** Registry and one Speed queue for all actors in the encounter. Does not own character properties. */
@@ -262,6 +265,36 @@ export class Encounter {
       throw error;
     }
   }
+  /** An action-specific scheduler filter. A false filter keeps the operation queued. */
+  private queueEligible(op:EncounterOperation):boolean{
+    const def=this.action(op.definition);
+    if(!def.queueWhen)return true;
+    const primary=def.targets.flatMap(slot=>op.targets[slot.id]??[])[0]??op.source;
+    return Boolean(this.evaluate(def.queueWhen,op,primary,''));
+  }
+  private takeEligible():{op?:EncounterOperation;blocked:boolean;failed?:EncounterOperation;error?:string}{
+    const skipped:EncounterOperation[]=[];
+    let chosen:EncounterOperation|undefined,failed:EncounterOperation|undefined,error:string|undefined;
+    while(this.queue.size){
+      const candidate=this.queue.pop()!;
+      if(candidate.state!=='ready'&&candidate.state!=='suspended')continue;
+      try{
+        if(this.queueEligible(candidate)){chosen=candidate;break;}
+        skipped.push(candidate);
+      }catch(caught){
+        candidate.state='failed';failed=candidate;error=String(caught);
+        this.trace(`Failed eligibility ${candidate.id}: ${error}`);break;
+      }
+    }
+    for(const pending of skipped)this.queue.push(pending);
+    return {op:chosen,blocked:skipped.length>0,failed,error};
+  }
+  private higherEligible(op:EncounterOperation):boolean{
+    const next=this.takeEligible();
+    if(next.failed)throw Error('Eligibility failed for '+next.failed.id+': '+next.error);
+    if(next.op)this.queue.push(next.op);
+    return Boolean(next.op&&this.above(next.op,op));
+  }
   private plan(op:EncounterOperation,stage:EncounterStage,targetId:string):readonly string[]{const engine=this.actor(targetId);
     if(stage.group)return engine.handlerPlan(stage.targetKey??actorKey,{group:stage.group});
     if(stage.property)return engine.handlerPlan(stage.targetKey??actorKey,{property:stage.property});
@@ -275,9 +308,13 @@ export class Encounter {
     try{
       while(steps<maxSteps){
         if(this.setupCount)return {status:'setup',steps};
-        const op=this.queue.pop();
-        if(!op){const waiting=[...this.operations.values()].find(x=>x.state==='waiting');return {status:waiting?'waiting':'idle',operation:waiting,steps};}
-        if(op.state!=='ready'&&op.state!=='suspended')continue;
+        const next=this.takeEligible();
+        if(next.failed)return {status:'error',operation:next.failed,error:next.error,steps};
+        const op=next.op;
+        if(!op){
+          const waiting=[...this.operations.values()].find(x=>x.state==='waiting');
+          return {status:waiting?'waiting':next.blocked?'blocked':'idle',operation:waiting,steps};
+        }
         op.state='executing';const action=this.action(op.definition);let preempt=false;
         while(steps<maxSteps&&op.state==='executing'&&!preempt){
           const checkpoint={stageIndex:op.stageIndex,targetIndex:op.targetIndex,handlerIndex:op.handlerIndex,
@@ -307,7 +344,7 @@ export class Encounter {
           }
           if((op.state as EncounterOperation['state'])==='waiting')return {status:'waiting',operation:op,steps};
           if((op.state as EncounterOperation['state'])==='cancelled'){if(!this.keepCompleted)this.operations.delete(op.id);break;}
-          if(this.sequence!==checkpoint.sequence&&this.queue.peek()&&this.above(this.queue.peek()!,op))preempt=true;
+          if(this.sequence!==checkpoint.sequence&&this.higherEligible(op))preempt=true;
         }
         if(op.state==='executing'){op.state='suspended';this.queue.push(op);}
       }

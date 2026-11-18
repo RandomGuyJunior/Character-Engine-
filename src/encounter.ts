@@ -6,7 +6,7 @@ import {Engine} from './engine.js';
 import type {QueueOrderRule} from './engine.js';
 import {BinaryHeap} from './heap.js';
 import {validateEffects,validatePayload} from './validate.js';
-import type {Expr,Effect,Json,FieldType,Operation,HandlerRuntime} from './types.js';
+import type {Expr,Effect,Json,FieldType,Operation,OperationInput,HandlerRuntime} from './types.js';
 
 const isRecord=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Array.isArray(x);
 const name=(x:unknown,label:string):string=>{if(typeof x!=='string'||!x)throw Error(`Invalid ${label}`);return x;};
@@ -74,6 +74,22 @@ export class Encounter {
   private setupCount=0;
   private liveCount=0;
   private running=false;
+  /** One operation submission bridge per character, detached on removal. */
+  private readonly detachCharacterQueue=new Map<string,()=>void>();
+  /** Translate a character-owned event's one-target command into an Encounter action.
+   * The source and destination are actor IDs, never implicit property IDs.
+   * The Encounter owns the only execution queue while actors are attached.
+   */
+  submitFromCharacter(actorId:string,input:OperationInput):EncounterOperation{
+    this.actor(actorId);
+    if(input.source!==actorId)throw Error('Character-originated operation source must match its actor ID');
+    const action=this.action(input.definition);
+    if(action.targets.length!==1)throw Error('Character operation command requires one target slot; use Encounter.submit for multi-target actions');
+    const slot=action.targets[0];
+    if(slot.min!==1||slot.max!==1)throw Error('Character operation command requires exactly one target');
+    return this.submit({definition:input.definition,source:actorId,
+      targets:{[slot.id]:[input.target]},speed:input.speed,payload:input.payload,id:input.id});
+  }
   constructor(readonly id:string,options:EncounterOptions={}){
     name(id,'encounter ID');
     this.order=structuredClone(options.queueOrder??[{key:'speed',direction:'desc'},{key:'sequence',direction:'asc'}]);
@@ -96,10 +112,16 @@ export class Encounter {
   }
   addCharacter(id:string,engine:Engine){name(id,'character ID');if(this.characters.has(id))throw Error(`Duplicate character ${id}`);
     if([...this.characters.values()].includes(engine))throw Error('An Engine can belong to only one actor in an Encounter');
-    this.characters.set(id,engine);
+    // Binding is strict: actor events and direct commands must not create local queued work.
+    const detach=engine.attachOperationQueue(input=>{
+      const op=this.submitFromCharacter(id,input);
+      return ()=>this.cancel(op.id);
+    });
+    this.characters.set(id,engine);this.detachCharacterQueue.set(id,detach);
   }
   removeCharacter(id:string){if([...this.operations.values()].some(o=>!['completed','cancelled'].includes(o.state)&&(o.source===id||Object.values(o.targets).some(ids=>ids.includes(id)))))
     throw Error(`Cannot remove character ${id} during a pending operation`);
+    const detach=this.detachCharacterQueue.get(id);detach?.();this.detachCharacterQueue.delete(id);
     this.characters.delete(id);for(const members of this.groups.values())members.delete(id);
   }
   join(group:string,actor:string){name(group,'group ID');this.actor(actor);

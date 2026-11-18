@@ -37,7 +37,16 @@ export class Engine {
   readonly fieldIndexes=new Map<string,Map<Scalar,Set<string>>>();
   private indexedFieldNames=new Set<string>();
   private fieldIndexValues=new Map<string,Scalar>();
-  private dirtyFieldIndexes=new Set<string>();
+  // Each indexed field has its own dirty bucket: querying `equipped` never scans
+  // pending updates to `health`, `duration`, or other unrelated fields.
+  private dirtyFieldIndexes=new Map<string,Set<string>>();
+  private markFieldIndexDirty(key:string):void{
+    const field=parts(key)[1];
+    if(!this.indexedFieldNames.has(field))return;
+    let dirty=this.dirtyFieldIndexes.get(field);
+    if(!dirty)this.dirtyFieldIndexes.set(field,dirty=new Set());
+    dirty.add(key);
+  }
   private selectorsByField=new Map<string,Set<string>>();
   // Red/green: only a change in the effective value bumps a field generation.
   private fieldGeneration=new Map<string,number>();
@@ -142,7 +151,7 @@ export class Engine {
       if(p&&field in p.fields){
         if(!this.pendingOld.has(current)&&p.last.has(field)&&!p.dirty.has(field))this.pendingOld.set(current,this.badFields.has(current)?undefined:p.last.get(field));
         p.dirty.add(field);
-        if(this.indexedFieldNames.has(field))this.dirtyFieldIndexes.add(current);
+        this.markFieldIndexDirty(current);
         if(source&&!this.pendingSource.has(current))this.pendingSource.set(current,source);
       }
       for(const dependent of this.reverse.get(current)??[])todo.push(dependent);
@@ -210,7 +219,7 @@ export class Engine {
       checkType(spec,value);p.last.set(field,value);p.dirty.delete(field);this.badFields.delete(key);
       if(wasBad||!hadValue||!equal(previous,value))this.fieldGeneration.set(key,++this.generation);
       this.calculatedGeneration.set(key,this.generation);
-      if(this.indexedFieldNames.has(field))this.dirtyFieldIndexes.add(key);
+      this.markFieldIndexDirty(key);
     }catch(error){p.dirty.delete(field);this.badFields.add(key);
       if(!wasBad)this.fieldGeneration.set(key,++this.generation);
       this.calculatedGeneration.set(key,this.generation);
@@ -265,7 +274,7 @@ export class Engine {
     const p=this.require(id),key=path(id,field);if(!p.fields[field])throw Error(`Missing field ${key}`);
     if(this.eventBindings.has(key))this.pendingOld.set(key,this.read(key));
     const original=structuredClone(p.fields[field]);this.recordUndo(()=>{if(!p.fields[field])this.addField(id,field,original);});
-    delete p.fields[field];this.dirtyFieldIndexes.add(key);p.dirty.delete(field);p.last.delete(field);this.badFields.delete(key);
+    delete p.fields[field];this.markFieldIndexDirty(key);p.dirty.delete(field);p.last.delete(field);this.badFields.delete(key);
     this.rebind(key);this.refreshSelectorsFor(id);this.reconsiderCycles();
     this.structural({kind:'structure',path:`@field:${key}`,property:id,field,value:'removed'});
   }
@@ -333,7 +342,7 @@ export class Engine {
   add(spec:PropertySpec):void{if(!this.transactionDepth&&!this.committing){this.transaction(()=>this.add(spec));return;}
     if(this.properties.has(spec.id))throw Error(`Duplicate property ${spec.id}`);if(spec.parent&&!this.properties.has(spec.parent))throw Error(`Unknown parent ${spec.parent}`);
     for(const field of Object.values(spec.fields))if(field.formula===undefined&&field.value!==undefined)checkType(field,field.value);
-    const p:Property={...spec,fields:Object.fromEntries(Object.entries(spec.fields).map(([name,field])=>[name,{...field}])),metadata:{...spec.metadata},enabled:spec.enabled??true,suppressions:new Set(),last:new Map(),dirty:new Set(Object.keys(spec.fields)),children:new Set()};
+    const p:Property={...spec,fields:structuredClone(spec.fields),metadata:{...spec.metadata},enabled:spec.enabled??true,suppressions:new Set(),last:new Map(),dirty:new Set(Object.keys(spec.fields)),children:new Set()};
     this.properties.set(p.id,p);if(p.parent)this.properties.get(p.parent)!.children.add(p.id);this.indexProperty(p);
     this.recordUndo(()=>{if(this.properties.has(p.id))this.remove(p.id);});
     for(const field of Object.keys(p.fields)){const key=path(p.id,field);if(this.eventBindings.has(key))this.pendingOld.set(key,undefined);}
@@ -342,10 +351,29 @@ export class Engine {
     if(Object.keys(p.fields).some(f=>(this.reverse.get(path(p.id,f))?.size??0)>0))this.reconsiderCycles(p.id);
     this.structural({kind:'structure',path:`@property:${p.id}`,property:p.id,value:'added'});
   }
-  addMany(specs:PropertySpec[]){const ids=new Set<string>();for(const spec of specs){if(this.properties.has(spec.id)||ids.has(spec.id))throw Error(`Duplicate property ${spec.id}`);ids.add(spec.id);}
-    for(const spec of specs)if(spec.parent&&!ids.has(spec.parent)&&!this.properties.has(spec.parent))throw Error(`Unknown parent ${spec.parent}`);
-    // Topologically insert hierarchy, not its computational dependency graph.
-    this.transaction(()=>{const rest=new Map(specs.map(s=>[s.id,s]));while(rest.size){let progress=false;for(const [id,s] of [...rest])if(!s.parent||this.properties.has(s.parent)){this.add(s);rest.delete(id);progress=true;}if(!progress)throw Error('Cycle in property parent hierarchy');}});
+  addMany(specs:PropertySpec[]){
+    const ids=new Set<string>();
+    for(const spec of specs){if(this.properties.has(spec.id)||ids.has(spec.id))throw Error(`Duplicate property ${spec.id}`);ids.add(spec.id);}
+    // One topological sort of hierarchy edges, O(properties + parent links),
+    // rather than repeatedly rescanning everything for newly available parents.
+    // Computational dependencies are separate and may have another ordering.
+    const children=new Map<string,PropertySpec[]>(),ready:PropertySpec[]=[];
+    for(const spec of specs){
+      if(!spec.parent||this.properties.has(spec.parent))ready.push(spec);
+      else{
+        if(!ids.has(spec.parent))throw Error(`Unknown parent ${spec.parent}`);
+        let list=children.get(spec.parent);
+        if(!list)children.set(spec.parent,list=[]);
+        list.push(spec);
+      }
+    }
+    const ordered:PropertySpec[]=[];
+    for(let index=0;index<ready.length;index++){
+      const spec=ready[index];ordered.push(spec);
+      for(const child of children.get(spec.id)??[])ready.push(child);
+    }
+    if(ordered.length!==specs.length)throw Error('Cycle in property parent hierarchy');
+    this.transaction(()=>{for(const spec of ordered)this.add(spec);});
   }
   move(id:string,parent?:string){const p=this.require(id);if(parent)this.require(parent);if(id===parent)throw Error('Cannot parent property to itself');
     for(let cursor=parent;cursor;cursor=this.require(cursor).parent)if(cursor===id)throw Error('Parent cycle');
@@ -359,19 +387,30 @@ export class Engine {
     this.transaction(()=>{for(const hid of [...this.ownerHandlers.get(id)??[]])this.unregisterHandler(hid);
       for(const h of [...this.eventHandlers.values()])if(h.owner===id)this.unregisterEventHandler(h.id);
       for(const [mid,m]of [...this.modifiers])if(m.source===id)this.removeModifier(mid);
+      // Journal the removed node *after* unregistering its handlers/modifiers.
+      // On rollback it is restored first, so the earlier undo steps can safely
+      // re-register rules owned by this property.
+      this.recordUndo(()=>{
+        this.properties.set(id,p);
+        if(p.parent)this.properties.get(p.parent)?.children.add(id);
+        this.indexProperty(p);
+        for(const field of Object.keys(p.fields))this.rebind(path(id,field));
+        this.refreshSelectorsFor(id);
+        this.reconsiderCycles();
+      });
       if(p.parent)this.require(p.parent).children.delete(id);this.unindexProperty(p);this.properties.delete(id);
       for(const field of Object.keys(p.fields)){const key=path(id,field),refs=this.forward.get(key);if(refs)for(const ref of refs)this.reverse.get(ref)?.delete(key);this.forward.delete(key);this.invalidate(key);}
       this.refreshSelectorsFor(id);this.reconsiderCycles();this.structural({kind:'structure',path:`@property:${id}`,property:id,value:'removed'});
     });
   }
   removeSubtree(id:string){const visit=(p:string)=>{for(const child of [...this.require(p).children])visit(child);this.remove(p);};this.transaction(()=>visit(id));}
-  private indexProperty(p:Property){for(const field of Object.keys(p.fields))if(this.indexedFieldNames.has(field))this.dirtyFieldIndexes.add(path(p.id,field));for(const [field,value]of Object.entries(p.metadata??{})){let map=this.indexes.get(field);if(!map)this.indexes.set(field,map=new Map());let set=map.get(value);if(!set)map.set(value,set=new Set());set.add(p.id);}}
-  private unindexProperty(p:Property){for(const field of Object.keys(p.fields)){const key=path(p.id,field);this.dirtyFieldIndexes.add(key);}for(const [field,value]of Object.entries(p.metadata??{})){const set=this.indexes.get(field)?.get(value);set?.delete(p.id);}}
+  private indexProperty(p:Property){for(const field of Object.keys(p.fields))if(this.indexedFieldNames.has(field))this.markFieldIndexDirty(path(p.id,field));for(const [field,value]of Object.entries(p.metadata??{})){let map=this.indexes.get(field);if(!map)this.indexes.set(field,map=new Map());let set=map.get(value);if(!set)map.set(value,set=new Set());set.add(p.id);}}
+  private unindexProperty(p:Property){for(const field of Object.keys(p.fields)){const key=path(p.id,field);this.markFieldIndexDirty(key);}for(const [field,value]of Object.entries(p.metadata??{})){const set=this.indexes.get(field)?.get(value);set?.delete(p.id);}}
   // The first query for a field costs O(properties); subsequent queries use inverted indexes.
   private ensureFieldIndex(field:string){
     if(this.indexedFieldNames.has(field))return;
     this.indexedFieldNames.add(field);this.fieldIndexes.set(field,new Map());
-    for(const p of this.properties.values())if(p.fields[field])this.dirtyFieldIndexes.add(path(p.id,field));
+    for(const p of this.properties.values())if(p.fields[field])this.markFieldIndexDirty(path(p.id,field));
   }
   private updateFieldIndex(key:string):void{
     const [id,field]=parts(key);
@@ -388,10 +427,10 @@ export class Engine {
     }
   }
   private flushFieldIndex(field:string){
-    for(const key of [...this.dirtyFieldIndexes]){
-      if(parts(key)[1]!==field)continue;
-      this.dirtyFieldIndexes.delete(key);this.updateFieldIndex(key);
-    }
+    const dirty=this.dirtyFieldIndexes.get(field);
+    if(!dirty?.size)return;
+    this.dirtyFieldIndexes.delete(field);
+    for(const key of dirty)this.updateFieldIndex(key);
   }
   select(selector:Selector):string[]{
     const lists:Set<string>[]=[];
@@ -476,7 +515,7 @@ export class Engine {
   }
   // Definition library and choices are character-independent until instantiated.
   instantiate(definition:string,instance:string,parent?:string){const specs=this.library.prepare(definition,instance,parent);for(const spec of specs)if(this.properties.has(spec.id))throw Error(`Duplicate instance ${spec.id}`);this.addMany(specs);return specs.map(s=>s.id);}
-  registerChoice(choice:ChoiceSpec){if(this.choices.has(choice.id))throw Error(`Duplicate choice ${choice.id}`);this.choices.set(choice.id,structuredClone(choice));}
+  registerChoice(choice:ChoiceSpec){if(this.choices.has(choice.id))throw Error(`Duplicate choice ${choice.id}`);this.choices.set(choice.id,structuredClone(choice));this.recordUndo(()=>this.choices.delete(choice.id));}
   optionsForChoice(id:string):string[]{const choice=this.choices.get(id);if(!choice)throw Error(`Unknown choice ${id}`);const eligible=choice.eligibility?new Set(this.library.select(choice.eligibility)):undefined;
     return (choice.options??[...this.library.definitions.keys()]).filter(id=>!eligible||eligible.has(id));}
   choose(choiceId:string,definitions:string[],instanceIds:string[],sourceParent?:string,chosenParent?:string):string[]{const choice=this.choices.get(choiceId);if(!choice)throw Error(`Unknown choice ${choiceId}`);
@@ -498,8 +537,11 @@ export class Engine {
       let s=this.eventBindings.get(t.path);if(!s)this.eventBindings.set(t.path,s=new Set());s.add(event.id);
     }
   }
-  registerEventHandler(h:EventHandlerSpec){if(this.eventHandlers.has(h.id))throw Error(`Duplicate event handler ${h.id}`);this.require(h.owner);if(!this.events.has(h.event))throw Error(`Unknown event ${h.event}`);this.eventHandlers.set(h.id,structuredClone(h));const before=this.handlersByEvent.get(h.event)??[];this.handlersByEvent.set(h.event,Object.freeze([...before,h.id].sort((a,b)=>(this.eventHandlers.get(a)?.order??0)-(this.eventHandlers.get(b)?.order??0)||a.localeCompare(b))));}
+  registerEventHandler(h:EventHandlerSpec){if(this.eventHandlers.has(h.id))throw Error(`Duplicate event handler ${h.id}`);this.require(h.owner);if(!this.events.has(h.event))throw Error(`Unknown event ${h.event}`);this.eventHandlers.set(h.id,structuredClone(h));const before=this.handlersByEvent.get(h.event)??[];this.handlersByEvent.set(h.event,Object.freeze([...before,h.id].sort((a,b)=>(this.eventHandlers.get(a)?.order??0)-(this.eventHandlers.get(b)?.order??0)||a.localeCompare(b))));
+    this.recordUndo(()=>this.unregisterEventHandler(h.id));
+  }
   unregisterEventHandler(id:string){const h=this.eventHandlers.get(id);if(!h)return;
+    this.recordUndo(()=>this.registerEventHandler(h));
     this.eventHandlers.delete(id);this.handlersByEvent.set(h.event,Object.freeze((this.handlersByEvent.get(h.event)??[]).filter(x=>x!==id)));
   }
   private processEvent(id:string,change:Change){const event=this.events.get(id)!;const state=this.eventCounters.get(id)!;const policy=event.policy??{kind:'every'};
@@ -543,7 +585,20 @@ export class Engine {
   private handlerCompare(a:string,b:string){const x=this.handlers.get(a)!,y=this.handlers.get(b)!;return x.order-y.order||x.registration-y.registration;}
   private updateRegistration(target:string,group:string,id:string,add:boolean){let map=this.groups.get(target);if(!map)this.groups.set(target,map=new Map());const previous=map.get(group)??[];
     const next=add?[...previous,id]:previous.filter(x=>x!==id);next.sort((a,b)=>this.handlerCompare(a,b));map.set(group,Object.freeze(next));}
-  unregisterHandler(id:string){const h=this.handlers.get(id);if(!h)return;this.updateRegistration(h.target,h.group,id,false);
+  unregisterHandler(id:string){const h=this.handlers.get(id);if(!h)return;
+    // Restore the exact registration sequence rather than assigning a new one;
+    // equal-priority handlers must keep deterministic order after rollback.
+    this.recordUndo(()=>{
+      this.handlers.set(h.id,h);
+      let owners=this.ownerHandlers.get(h.owner);
+      if(!owners)this.ownerHandlers.set(h.owner,owners=new Set());owners.add(h.id);
+      this.updateRegistration(h.target,h.group,h.id,true);
+      let direct=this.directHandlers.get(h.target);
+      if(!direct)this.directHandlers.set(h.target,direct=new Map());
+      const previous=direct.get(h.owner)??[];
+      direct.set(h.owner,Object.freeze([...previous,h.id].sort((a,b)=>this.handlerCompare(a,b))));
+    });
+    this.updateRegistration(h.target,h.group,id,false);
     const direct=this.directHandlers.get(h.target);const before=direct?.get(h.owner)??[];
     direct?.set(h.owner,Object.freeze(before.filter(x=>x!==id)));
     this.ownerHandlers.get(h.owner)?.delete(id);this.handlers.delete(id);
@@ -559,12 +614,12 @@ export class Engine {
   }
   /** Setup barrier: no operation runs until EVERY outstanding setup operation has been sealed. */
   sealOperation(id:string){const op=this.operations.get(id);if(!op||op.state!=='setup')throw Error(`Operation not in setup: ${id}`);
-    this.recordUndo(()=>{op.state='setup';this.setupCount++;});
+    this.recordUndo(()=>{this.ready.remove(op);op.state='setup';this.setupCount++;});
     op.state='ready';this.setupCount--;this.ready.push(op);this.trace(`Queued ${op.definition} ${op.id} speed ${op.speed}`);return op;
   }
   submit(input:OperationInput){const op=this.beginOperation(input);return this.sealOperation(op.id);}
   cancelOperation(id:string){const op=this.operations.get(id);if(!op)return;if(op.state==='completed'||op.state==='cancelled')return;
-    if(op.state==='setup')this.setupCount--;op.state='cancelled';this.trace(`Cancelled ${op.id}`);if(!this.options.retainCompletedOperations)this.operations.delete(op.id);
+    if(op.state==='setup')this.setupCount--;else this.ready.remove(op);op.state='cancelled';this.trace(`Cancelled ${op.id}`);if(!this.options.retainCompletedOperations)this.operations.delete(op.id);
   }
   /** Evaluate one data-defined effect (no user code execution or eval). */
   private effects(op:Operation,owner:string,effects:readonly Effect[]):void{

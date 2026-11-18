@@ -1,3 +1,24 @@
+# v0.5 release notes — correctness, hierarchy imports, indexing and queue cleanup
+
+**Release scope:** targeted changes to v0.4, preserving the existing JSON-compatible property/operation/presentation concepts and external API. No hardcoded equipment, inventory, damage or saving throw rules were introduced.
+
+### Changes
+
+- Restorable property deletions and subtree rollbacks in the tested cases, including event handlers, target-owned operation handlers and modifier relationships.
+- Undo for event-handler removals, handler removals and newly added character choices; tied-priority operation handlers restore their original registration order.
+- Field-specific dirty index buckets for fast indexed selector queries on unrelated changing fields.
+- Linear-time topological sorting of a property hierarchy supplied in any order; cyclic parent declarations are rejected before mutation.
+- Immediate removal of cancelled and rolled-back queued operations, avoiding retained heap tombstones.
+- Deep-copy initial property field schemas and formulas to protect runtime graph structure from accidental external mutation.
+- Ten new regression tests, including a deterministic independently evaluated mathematical DAG; the total test count is **68**.
+- Two new standalone, bounded benchmark commands, documented in `PERFORMANCE.md`.
+
+### Limitations
+
+The calculation graph still propagates invalidations across reachable dependents even when red-green evaluation later avoids their recalculation. Expression compilation, full session snapshot/rehydration, schema migration, all-structure transaction fuzzing, cross-character transaction isolation, and browser e2e tests remain unimplemented. See `ROADMAP.md`.
+
+---
+
 # Ajourney Character Engine v0.4 — release notes
 
 **Status:** tested reference implementation, not production-certified.

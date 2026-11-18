@@ -151,3 +151,8 @@ See `PERFORMANCE.md` for concrete measurements and `ROADMAP.md` for intentionall
 **Queue ordering:** new JSON-compatible `queueOrder` rules can sort by Speed, creation sequence, or a declared operation payload field. The default order is Speed descending and sequence ascending. Custom eligibility filters and queued-state mutation policy are not complete.
 
 **Self-references:** `{self:'potency'}` and similar expression nodes now register graph edges to the owning property field for formulas and modifiers. This was previously a dependency-tracking gap.
+
+
+## v0.5 engineering decisions
+
+Index dirty fields by field name; do not scan unrelated field updates during narrow selectors. Batch imported parent/child properties using a linear topological hierarchy order, independent of the computational dependency graph. Roll back removed property registration state in reverse journal order: restore the property node before undoing removals of its owned modifiers/handlers. Keep immutable sorted target group arrays and restore original handler registration sequence. Remove cancelled operations from the heap on rare cancellation paths, without adding per-entry overhead to ordinary queue operations. These are implementation details: the character UI stays an independent presentation model, and equipment and inventory remain ordinary user-defined subvalues.

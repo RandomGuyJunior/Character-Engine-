@@ -1,4 +1,4 @@
-# Ajourney Character Engine — v0.4
+# Ajourney Character Engine — v0.5
 
 An executable, framework-independent TypeScript foundation for a configurable, incremental RPG character engine and an **independent presentation layer**. It implements the architecture developed through the Ajourney character-engine design conversation.
 
@@ -9,16 +9,29 @@ An executable, framework-independent TypeScript foundation for a configurable, i
 Requirements: **Node.js 20+** and **TypeScript (`tsc`)** available on `PATH` (tested with Node 22).
 
 ```bash
-npm test           # compile and run 58 automated tests
+npm test           # compile and run 68 automated tests
 npm run demo       # Fire Strike / Counter Strike / Heat Resistance example
 npm run benchmark  # bounded property/index/UI benchmark
 npm run benchmark:math # red-green formula propagation benchmark
+npm run benchmark:index # incremental per-field selector index benchmark
+npm run benchmark:hierarchy # reverse-ordered 4,000-node hierarchy import
 npm run web        # browser demo at http://localhost:4173
 ```
 
 `npm run web` binds only to **127.0.0.1**. The browser demo uses no external services and makes no network requests to external systems.
 
-The archive also includes `dist/` so you can launch the demo directly with `node web/serve.mjs` without rebuilding. TypeScript sources are in `src/`, not the compiled `dist/` files.
+The **GitHub repository intentionally excludes generated `dist/` artifacts**. Run `npm run build` before launching the compiled demo directly using `node web/serve.mjs`. The optional downloadable ZIP includes compiled artifacts.
+
+## Changes in v0.5
+
+- Failed property/subtree removals restore the property, parent links, modifier registrations, operation-group handlers, and event handlers during rollback. Newly registered choices and event handlers also participate in savepoint rollback.
+- Indexed subvalues use **per-field dirty buckets**. Querying `equipped` no longer scans dirty fields such as `weight` or `container`.
+- Batch property imports use an **O(N + parent-links)** topological hierarchy sort, rather than repeatedly rescanning not-yet-inserted children.
+- Cancelling or rolling back a queued operation removes it from the heap instead of keeping stale queue entries around until the next scheduler run.
+- Newly registered property field definitions are deeply cloned to prevent external edits to their expression trees from silently altering installed dependencies.
+- Added independent randomized DAG correctness tests, cancellation tests, and targeted performance benchmarks. **68 tests pass** as of this version.
+
+These changes do not change the meaning of any game-specific field. `equipped` remains an ordinary configurable boolean, not a hardcoded game mechanic. See `RELEASE_NOTES.md` and `PERFORMANCE.md`.
 
 ## Core design in one sentence
 

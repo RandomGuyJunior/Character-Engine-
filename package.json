@@ -1,6 +1,6 @@
 {
   "name": "@ajourney/character-engine",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -12,6 +12,8 @@
     "demo": "npm run build && node dist/examples/fire-strike.js",
     "benchmark": "npm run build && node --expose-gc dist/examples/benchmark.js",
     "web": "npm run build && node web/serve.mjs",
-    "benchmark:math": "npm run build && node dist/examples/benchmark-math.js"
+    "benchmark:math": "npm run build && node dist/examples/benchmark-math.js",
+    "benchmark:index": "npm run build && node dist/examples/benchmark-index.js",
+    "benchmark:hierarchy": "npm run build && node dist/examples/benchmark-hierarchy.js"
   }
 }

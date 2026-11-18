@@ -1,5 +1,13 @@
 # Production-hardening roadmap and explicit limitations
 
+## Status after v0.5
+
+The current release builds on v0.4 with correct rollback for property and subtree deletion in the tested common registration cases; rollback-aware operation and event-handler unregistration; reversible choice registration; per-field dirty index buckets; linear hierarchy ordering; heap cancellation cleanup; and deep cloning of initial formula configurations. The test suite now has **68 tests** including an independently evaluated randomized formula DAG.
+
+**Remaining risks:** the transaction journal has not been exhaustively proven atomic for every combination of structural and event mutations; mutable public maps still allow callers to bypass engine invariants; the full operation/session state cannot yet be saved and resumed across process restarts; dynamic dependency branches are still conservatively indexed; expressions are not precompiled; and large multi-actor/browser workloads need more coverage.
+
+In particular, source field invalidation still walks the transitive reverse graph; the unchanged-value early cutoff saves expression evaluations but not the invalidation traversal. This remains a main next target.
+
 ## Status after v0.4
 
 Implemented since v0.3: red-green expression cutoff (not graph-traversal cutoff); subvalue selectors and their UI/ongoing-modifier tracking; nested savepoint rollback for common mutations, event-caused field effects and operation field effects; retryable failed operations; selectable queue ordering; targeted UI index maintenance; and example drag/drop item containers. Automated tests increased to **58**.

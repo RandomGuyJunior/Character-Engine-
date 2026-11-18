@@ -1,4 +1,32 @@
-# Performance: Ajourney Engine v0.4
+# Performance: Ajourney Engine v0.5
+
+## New v0.5 microbenchmarks (Node.js 22.16.0, this container)
+
+Comparisons used identical standalone workloads against each version's compiled sources. Each result is one run rather than a statistically controlled distribution; JIT, GC, CPU load and timing overhead can change results significantly. These numbers do **not** establish general engine speed.
+
+| Targeted workload | v0.4 | v0.5 | Explanation |
+| --- | ---: | ---: | --- |
+| 2,500 changes to `weight`, each followed by an indexed `equipped` query | 306.17 ms | 54.75 ms | Per-field dirty buckets avoid scanning unrelated pending dirty field keys |
+| Insert 4,000 reverse-ordered parent-linked properties | 570.23 ms | 58.33 ms | Linear topological hierarchy ordering avoids repeated full scans |
+
+A separate invocation of v0.5's packaged index benchmark measured **38.95 ms** and its hierarchy benchmark **41.39 ms**, illustrating normal run-to-run variation. All results were run in this same container; not cross-hardware comparisons. The older v0.4 version used the original `addMany` and monolithic dirty index set. Both cases were checked for correct results.
+
+Reproduce current release workloads:
+
+```bash
+npm run benchmark:index -- 2500
+npm run benchmark:hierarchy -- 4000
+npm run benchmark:math -- 2000
+npm run benchmark
+```
+
+Operation cancellation now searches the heap to remove an existing operation in **O(R)**, then repairs the heap in **O(log R)**. This is intentionally optimized for low-overhead normal scheduling rather than the rare cancellation path. Existing push/pop costs remain O(log R). Snapshot/transaction rollback work remains proportional to the changes made and their dependencies.
+
+The randomized math DAG regression test checks 250 sequences of updates against independent numeric evaluation to detect stale cached results. It is a correctness test, not a performance benchmark.
+
+---
+
+## Historical v0.4 measurements
 
 ## v0.4 measured comparison (Node.js 22.16.0, this container)
 

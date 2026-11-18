@@ -30,8 +30,15 @@ export type EncounterOperation={id:string;definition:string;sequence:number;sour
   stageIndex:number;targetIndex:number;handlerIndex:number;plan?:readonly string[];applied?:boolean;waiting?:EncounterDecision;};
 export type EncounterResult={status:'idle'|'setup'|'waiting'|'blocked'|'limit'|'error';steps:number;operation?:EncounterOperation;error?:string};
 export type EncounterSnapshot={version:1;id:string;roster:string[];groups:Record<string,string[]>;queueOrder:QueueOrderRule[];
-  actionSignatures:Record<string,string>;opSequence:number;operations:Array<Omit<EncounterOperation,'plan'> & {plan?:string[]}>};
-export type EncounterOptions={retainCompletedOperations?:boolean;maxLog?:number;queueOrder?:readonly QueueOrderRule[];maxPendingOperations?:number};
+  actionSignatures:Record<string,string>;opSequence:number;operations:Array<Omit<EncounterOperation,'plan'> & {plan?:string[]}>;
+  queueFilters?:QueueFilter[];waitingPolicy?:'halt'|'continue';
+};
+export type QueueFilter={id:string;when:Expr};
+export type EncounterOptions={retainCompletedOperations?:boolean;maxLog?:number;queueOrder?:readonly QueueOrderRule[];
+  maxPendingOperations?:number;queueFilters?:readonly QueueFilter[];
+  /** Halt the scheduler for input or continue resolving unrelated operations. */
+  waitingPolicy?:'halt'|'continue';
+};
 
 // Compact non-cryptographic rule fingerprint: stored sessions refer to shared definitions.
 function ruleFingerprint(rule:EncounterAction):string{const s=JSON.stringify(rule);let hash=0xcbf29ce484222325n;
@@ -73,6 +80,8 @@ export class Encounter {
   private readonly keepCompleted:boolean;
   private readonly maxLog:number;
   private readonly maxPending:number;
+  private readonly waitingPolicy:'halt'|'continue';
+  private readonly queueFilters=new Map<string,Expr>();
   private sequence=0;
   private setupCount=0;
   private liveCount=0;
@@ -102,8 +111,24 @@ export class Encounter {
     this.keepCompleted=options.retainCompletedOperations??false;
     this.maxLog=options.maxLog??1000;
     this.maxPending=options.maxPendingOperations??10000;
+    this.waitingPolicy=options.waitingPolicy??'halt';
+    if(!['halt','continue'].includes(this.waitingPolicy))throw Error('Invalid encounter waiting policy');
+    for(const filter of options.queueFilters??[])this.registerQueueFilter(filter);
     if(!Number.isSafeInteger(this.maxPending)||this.maxPending<1)throw Error('Invalid pending operation limit');
   }
+  /** Queue-wide, data-defined eligibility rules independent of priority ordering. */
+  registerQueueFilter(spec:QueueFilter):void{
+    if(this.running)throw Error('Cannot edit queue filters during execution');
+    name(spec.id,'queue filter ID');
+    if(this.queueFilters.has(spec.id))throw Error('Duplicate queue filter '+spec.id);
+    validateExpr(spec.when);
+    this.queueFilters.set(spec.id,structuredClone(spec.when));
+  }
+  unregisterQueueFilter(id:string):void{
+    if(this.running)throw Error('Cannot edit queue filters during execution');
+    this.queueFilters.delete(id);
+  }
+  listQueueFilters():QueueFilter[]{return [...this.queueFilters].map(([id,when])=>({id,when:structuredClone(when)}));}
   private trace(value:string){if(this.maxLog===0)return;this.log.push(value);if(this.log.length>this.maxLog)this.log.splice(0,this.log.length-this.maxLog);}
   private above(a:EncounterOperation,b:EncounterOperation){
     for(const rule of this.order){const x=rule.key==='speed'?a.speed:rule.key==='sequence'?a.sequence:a.payload[rule.field!];
@@ -268,9 +293,12 @@ export class Encounter {
   /** An action-specific scheduler filter. A false filter keeps the operation queued. */
   private queueEligible(op:EncounterOperation):boolean{
     const def=this.action(op.definition);
-    if(!def.queueWhen)return true;
-    const primary=def.targets.flatMap(slot=>op.targets[slot.id]??[])[0]??op.source;
-    return Boolean(this.evaluate(def.queueWhen,op,primary,''));
+    if(!def.queueWhen&&!this.queueFilters.size)return true;
+    let primary=op.source;
+    for(const slot of def.targets){const found=op.targets[slot.id]?.[0];if(found){primary=found;break;}}
+    if(def.queueWhen&&!this.evaluate(def.queueWhen,op,primary,''))return false;
+    for(const predicate of this.queueFilters.values())if(!this.evaluate(predicate,op,primary,''))return false;
+    return true;
   }
   private takeEligible():{op?:EncounterOperation;blocked:boolean;failed?:EncounterOperation;error?:string}{
     const skipped:EncounterOperation[]=[];
@@ -343,7 +371,7 @@ export class Encounter {
             op.state='failed';this.trace(`Failed ${op.id}: ${String(error)}`);
             return {status:'error',operation:op,steps,error:String(error)};
           }
-          if((op.state as EncounterOperation['state'])==='waiting')return {status:'waiting',operation:op,steps};
+          if((op.state as EncounterOperation['state'])==='waiting'&&this.waitingPolicy==='halt')return {status:'waiting',operation:op,steps};
           if((op.state as EncounterOperation['state'])==='cancelled'){if(!this.keepCompleted)this.operations.delete(op.id);break;}
           if((this.sequence!==checkpoint.sequence||blockedObserved)&&this.higherEligible(op))preempt=true;
         }
@@ -371,6 +399,7 @@ export class Encounter {
     return {version:1,id:this.id,roster:[...this.characters.keys()],
       groups:Object.fromEntries([...this.groups].map(([id,members])=>[id,[...members]])),queueOrder:structuredClone(this.order) as QueueOrderRule[],
       actionSignatures:Object.fromEntries([...this.actions].map(([id,def])=>[id,ruleFingerprint(def)])),
+      queueFilters:this.listQueueFilters(),waitingPolicy:this.waitingPolicy,
       opSequence:this.sequence,operations:[...this.operations.values()].filter(x=>!['completed','cancelled'].includes(x.state))
         .map(x=>({...structuredClone(x),plan:x.plan?[...x.plan]:undefined}))};
   }
@@ -381,6 +410,8 @@ export class Encounter {
     if(JSON.stringify(snapshot.roster)!==JSON.stringify([...this.characters.keys()]))throw Error('Encounter roster changed');
     if(JSON.stringify(snapshot.groups)!==JSON.stringify(Object.fromEntries([...this.groups].map(([id,m])=>[id,[...m]]))))throw Error('Encounter groups changed');
     if(JSON.stringify(snapshot.queueOrder)!==JSON.stringify(this.order))throw Error('Encounter scheduling policy changed');
+    if((snapshot.waitingPolicy??'halt')!==this.waitingPolicy)throw Error('Encounter waiting policy changed');
+    if(JSON.stringify(snapshot.queueFilters??[])!==JSON.stringify(this.listQueueFilters()))throw Error('Encounter queue filters changed');
     if(JSON.stringify(snapshot.actionSignatures)!==JSON.stringify(Object.fromEntries([...this.actions].map(([id,a])=>[id,ruleFingerprint(a)]))))throw Error('Encounter action definitions changed');
     if(!Array.isArray(snapshot.operations)||snapshot.operations.length>this.maxPending)throw Error('Invalid encounter operations');
     const prepared:EncounterOperation[]=[],ids=new Set<string>(),sequences=new Set<number>();let maximum=0;

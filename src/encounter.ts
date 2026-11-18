@@ -234,7 +234,7 @@ export class Encounter {
     };
     // Start savepoints on the two actors participating in this step. This avoids
     // copying whole character sheets or touching unrelated actors during an action.
-    try{const transact=(n:number):void=>{if(n===actors.length){apply();return;}actors[n].transaction(()=>transact(n+1));};transact(0);}
+    try{Engine.coordinate(actors,apply);}
     catch(error){op.payload=originalPayload;op.waiting=originalWaiting;op.state=originalState;
       for(const child of [...this.operations.values()])if(child.sequence>sequenceBefore)this.cancel(child.id);
       throw error;

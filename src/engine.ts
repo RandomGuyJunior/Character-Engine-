@@ -397,6 +397,7 @@ export class Engine {
     this.structural({kind:'name',path:`@name:${id}`,property:id,old,value:name});
   }
   setFormula(key:string,formula?:Expr):void{
+    if(this.mergeOutputs.has(key))throw Error('Cannot set formula on merge output: '+key);
     if(!this.transactionDepth&&!this.committing){this.transaction(()=>this.setFormula(key,formula));return;}
     const [id,field]=parts(key),p=this.require(id),spec=p.fields[field];if(!spec)throw Error(`Missing field ${key}`);
     if(formula)validateExpr(formula);
@@ -499,6 +500,14 @@ export class Engine {
   }
   remove(id:string){const p=this.require(id);if(p.children.size)throw Error('Remove children first or call removeSubtree');
     for(const field of Object.keys(p.fields))if(this.mergeOutputs.has(path(id,field)))throw Error('Cannot remove merge output');
+    // An active condition cannot retain a modifier/handler/suppression pointing at a removed property.
+    // Deleting properties is structural/rare, so inspect only active condition instances here.
+    for(const condition of this.merging.snapshot().conditions){
+      const def=this.merging.definition(condition.definition);
+      if((def?.effects??[]).some(effect=>effect.kind==='suppress'?effect.property===id:
+          effect.kind==='modifier'?effect.owner===id||effect.target.startsWith(id+'.'):
+          effect.owner===id||effect.target===id))this.removeCondition(condition.id);
+    }
     for(const field of Object.keys(p.fields)){const key=path(id,field);if(this.eventBindings.has(key))this.pendingOld.set(key,this.read(key));}
     this.transaction(()=>{for(const hid of [...this.ownerHandlers.get(id)??[]])this.unregisterHandler(hid);
       for(const h of [...this.eventHandlers.values()])if(h.owner===id)this.unregisterEventHandler(h.id);
@@ -598,7 +607,8 @@ export class Engine {
       this.setTargetMembership(mid,path(id,m.field),matches);
     }return changedSources;
   }
-  private setTargetMembership(mid:string,target:string,add:boolean){let targets=this.modifierTargets.get(mid);if(!targets)this.modifierTargets.set(mid,targets=new Set());
+  private setTargetMembership(mid:string,target:string,add:boolean){
+    if(add&&this.mergeOutputs.has(target))throw Error('Cannot modify merge output through a modifier: '+target);let targets=this.modifierTargets.get(mid);if(!targets)this.modifierTargets.set(mid,targets=new Set());
     const has=targets.has(target);if(has===add)return;if(add)targets.add(target);else targets.delete(target);
     let list=this.modifiersByTarget.get(target);if(!list)this.modifiersByTarget.set(target,list=new Set());
     if(add)list.add(mid);else list.delete(mid);

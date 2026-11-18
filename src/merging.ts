@@ -1,7 +1,15 @@
 /** Incremental source-preserving binary stacking for properties and conditions. */
 export type MergeGroupDefinition = {id:string;output:string;strategy:'binary';maxPotency?:number};
 export type MergeContribution = {id:string;source:string;group:string;potency:number;active:boolean};
-export type ConditionDefinition = {id:string;contributions:readonly {group:string;potency:number}[];duration?:{event:string;ticks:number}};
+import type {Expr,Effect,Modifier} from './types.js';
+/** Optional temporary registrations; owners are existing character properties.
+ * No synthetic property is allocated for a condition instance. */
+export type ConditionEffect =
+ | {kind:'modifier';owner:string;target:string;mode:Modifier['mode'];amount:Expr;order?:number}
+ | {kind:'suppress';property:string}
+ | {kind:'handler';owner:string;target:string;group:string;order:number;when?:Expr;effects:Effect[]};
+export type ConditionDefinition = {id:string;contributions:readonly {group:string;potency:number}[];
+ effects?:readonly ConditionEffect[];duration?:{event:string;ticks:number}};
 export type ConditionInstance = {id:string;definition:string;source:string;remaining?:number;active:boolean};
 export type MergeSnapshot = {version:1;groups:MergeGroupDefinition[];contributions:MergeContribution[];definitions:ConditionDefinition[];conditions:ConditionInstance[]};
 type Aggregate={definition:MergeGroupDefinition;total:number|bigint;effective:number;members:Set<string>};

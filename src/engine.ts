@@ -498,7 +498,7 @@ export class Engine {
     if(p.parent)this.require(p.parent).children.delete(id);p.parent=parent;if(parent)this.require(parent).children.add(id);
     this.structural({kind:'parent',path:`@parent:${id}`,property:id,value:parent??null});
   }
-  remove(id:string){const p=this.require(id);if(p.children.size)throw Error('Remove children first or call removeSubtree');
+  remove(id:string){if(!this.transactionDepth&&!this.committing){this.transaction(()=>this.remove(id));return;}const p=this.require(id);if(p.children.size)throw Error('Remove children first or call removeSubtree');
     for(const field of Object.keys(p.fields))if(this.mergeOutputs.has(path(id,field)))throw Error('Cannot remove merge output');
     // An active condition cannot retain a modifier/handler/suppression pointing at a removed property.
     // Deleting properties is structural/rare, so inspect only active condition instances here.

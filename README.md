@@ -1,4 +1,4 @@
-# Ajourney Character Engine — v0.10
+# Ajourney Character Engine — v0.11
 
 An executable, framework-independent TypeScript foundation for a configurable, incremental RPG character engine and an **independent presentation layer**. It implements the architecture developed through the Ajourney character-engine design conversation.
 
@@ -6,6 +6,8 @@ An executable, framework-independent TypeScript foundation for a configurable, i
 
 
 ## Documentation
+
+**Operation queue and scheduling:** [Named Actions and Shared Operation Scheduler](docs/OPERATIONS.md) — Speed ordering, counterattack preemption, setup barriers, event-generated operations, configurable eligibility filters, player decisions and save/resume.
 
 **Design coverage and outstanding work:** [Requirements and acceptance matrix](docs/REQUIREMENTS.md) — per-subsystem implementation status, evidence, and tests still required.
 
@@ -15,7 +17,19 @@ An executable, framework-independent TypeScript foundation for a configurable, i
 
 **For contributors:** [Documentation maintenance checklist](docs/CONTRIBUTING.md) — update examples, tests, and docs in the same change. A CI docs check catches broken relative links and missing core method signatures.
 
-The API reference tracks the **current v0.10 GitHub codebase**. The older standalone v0.3 ZIP is not the source of truth for this repository.
+The API reference tracks the **current v0.11 GitHub codebase**. The older standalone v0.3 ZIP is not the source of truth for this repository.
+
+## NEW in v0.11: shared operation dispatch and modular scheduling
+
+- Character-originated `Command.operation` events now submit through their attached **Encounter's one shared operation queue**.
+- Attached characters cannot quietly initiate a separate local operation runner. Removing the character safely unbinds the dispatcher.
+- Both action-specific `queueWhen` expressions and **queue-wide, data-defined eligibility filters** control when an operation may run. Blocked work remains queued.
+- The scheduler reconsiders newly eligible higher-Speed operations at a safe handler boundary, preserving the parent operation cursor.
+- Optional `waitingPolicy:'continue'` allows unrelated operations to resolve while a particular reaction awaits player input. `'halt'` is the default.
+- Queue filter definitions and waiting policy are recorded in session snapshots, with mismatch detection on restoration.
+- New integration tests cover queue routing, rollback, setup barriers, filtering, priority reevaluation and pause/resume.
+
+See [Operations guide](docs/OPERATIONS.md). This is not yet fully production-hard: action-level transaction atomicity, arbitrary concurrent players, and priority-aware suspension inside individual handler effect lists remain future work.
 
 ## NEW in v0.10: coordinated Encounter effect commits
 

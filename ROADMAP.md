@@ -97,3 +97,8 @@ Incremental binary Potency merging, independent property/condition source contri
 Implemented: temporary condition-owned modifier contributions, independent suppression reasons, target-owned operation-handler registration, activation/deactivation cleanup, expiration cleanup, snapshot restoration, protected merge outputs, and randomized source-contribution tests. Conditions use lightweight virtual owner IDs by default.
 
 Still missing: arbitrary reapplication policies (refresh, strongest, replace, extend, accumulate), generic condition duration policies, complete multi-actor transactional atomicity, unified world-level operation dispatch, strict encapsulation of all public maps, dynamic graph branch pruning, full UI visual-effects runtime, browser/mobile end-to-end verification and migration across ruleset schema revisions. Earlier historical roadmap entries may be superseded by these implementation notes.
+
+
+## v0.10 status: coordinated multi-character effect steps
+
+Implemented: `Engine.coordinate()` joins the existing per-engine undo journals for a single logical step. The Encounter executor uses it to stage actor mutations, propagate their events, and only then publish observer changes. If any participating actor fails during a step, all participating actor states are rolled back; tests exercise failure on the actor committed second. Full action-level atomicity across sequential stages/targets, concurrent actor isolation, world-level scheduling and external I/O rollback remain outstanding.

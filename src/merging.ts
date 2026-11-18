@@ -5,9 +5,9 @@ import type {Expr,Effect,Modifier} from './types.js';
 /** Optional temporary registrations; owners are existing character properties.
  * No synthetic property is allocated for a condition instance. */
 export type ConditionEffect =
- | {kind:'modifier';owner:string;target:string;mode:Modifier['mode'];amount:Expr;order?:number}
+ | {kind:'modifier';owner?:string;target:string;mode:Modifier['mode'];amount:Expr;order?:number}
  | {kind:'suppress';property:string}
- | {kind:'handler';owner:string;target:string;group:string;order:number;when?:Expr;effects:Effect[]};
+ | {kind:'handler';owner?:string;target:string;group:string;order:number;when?:Expr;effects:Effect[]};
 export type ConditionDefinition = {id:string;contributions:readonly {group:string;potency:number}[];
  effects?:readonly ConditionEffect[];duration?:{event:string;ticks:number}};
 export type ConditionInstance = {id:string;definition:string;source:string;remaining?:number;active:boolean};

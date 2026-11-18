@@ -21,10 +21,10 @@ test('nested operation IDs preserve causal ancestry and bounded depth',()=>{
  assert.equal(e.run(1).status,'limit');
  const child=[...e.operations.values()].find(x=>x.parentId===root.id);
  assert.ok(child);
- assert.equal(child.depth,1);
+ assert.equal(child?.depth,1);
  const result=e.run();
  assert.equal(result.status,'error');
- assert.match(result.error??'',/ancestry depth limit/);
+ assert.ok((result.error??'').includes('ancestry depth limit'));
  assert.equal(result.operation?.depth,2);
  assert.ok(e.operations.size<=3);
 });

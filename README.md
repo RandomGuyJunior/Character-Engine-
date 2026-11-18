@@ -1,4 +1,4 @@
-# Ajourney Character Engine — v0.8
+# Ajourney Character Engine — v0.9
 
 An executable, framework-independent TypeScript foundation for a configurable, incremental RPG character engine and an **independent presentation layer**. It implements the architecture developed through the Ajourney character-engine design conversation.
 
@@ -13,7 +13,18 @@ An executable, framework-independent TypeScript foundation for a configurable, i
 
 **For contributors:** [Documentation maintenance checklist](docs/CONTRIBUTING.md) — update examples, tests, and docs in the same change. A CI docs check catches broken relative links and missing core method signatures.
 
-The API reference tracks the **current v0.8 GitHub codebase**. The older standalone v0.3 ZIP is not the source of truth for this repository.
+The API reference tracks the **current v0.9 GitHub codebase**. The older standalone v0.3 ZIP is not the source of truth for this repository.
+
+## NEW in v0.9: condition-owned effects and stronger lifecycle integrity
+
+- Lightweight condition instances now own temporary **modifiers, property suppressions, and target-owned operation handlers**, in addition to merged contributions. No full property is allocated for each instance.
+- Conditions can be deactivated, reactivated or expired: registrations are installed/removed by unique condition-source IDs and cleanup is performed within an engine transaction.
+- Save/load restores condition-owned registrations once from the shared condition definitions, without duplicating them in the permanent modifier/handler lists.
+- Merge output fields reject direct writes, formula replacement and modifier targeting; removal of a property referenced by active conditions cleans up affected conditions.
+- Added deterministic condition lifecycle and randomized contribution tests (see `test/condition-effects.test.ts`).
+
+Read [Merging and Conditions](docs/MERGING.md) and [API Reference](docs/API.md).
+**Not yet complete:** multi-actor distributed-atomic commits, all condition reapplication/stacking policies, arbitrary duration policies, and the new interactive visual-effects UI. Treat this as a verified engineering milestone only after CI passes.
 
 ## NEW in v0.8: source-preserving binary merging and lightweight conditions
 

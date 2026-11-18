@@ -59,6 +59,8 @@ export type Effect =
   | {kind:'submit';definition:string;source:Expr;target:Expr;speed:Expr;payload:Record<string,Expr>}
   | {kind:'submitTargets';definition:string;source:Expr;targets:Record<string,Expr[]>;speed:Expr;payload:Record<string,Expr>}
   | {kind:'decision';prompt:string;choices:string[];onChoice:Record<string,Effect[]>}
+  | {kind:'applyCondition';definition:string;id:Expr;source?:Expr;actor?:'source'|'target'}
+  | {kind:'tickConditions';event:Expr;actor?:'source'|'target'}
   | {kind:'cancel'};
 export type HandlerSpec = {
   id:string;owner:string;target:string;group:string;order:number;

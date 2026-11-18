@@ -113,6 +113,18 @@ export class Engine {
   private readonly queueOrder:readonly QueueOrderRule[];
   private setupCount=0;
   private running=false;
+  /** An attached Encounter owns scheduling. Character events submit commands through this bridge. */
+  private encounterOperationDispatcher?: (input:OperationInput)=>()=>void;
+  attachOperationQueue(dispatch:(input:OperationInput)=>()=>void):()=>void{
+    if(this.encounterOperationDispatcher)throw Error('Character already attached to an operation queue');
+    if(this.operations.size||this.ready.size||this.setupCount||this.running)
+      throw Error('Cannot attach character with local unfinished operations');
+    this.encounterOperationDispatcher=dispatch;
+    return ()=>{
+      if(this.encounterOperationDispatcher!==dispatch)throw Error('Operation queue binding changed');
+      this.encounterOperationDispatcher=undefined;
+    };
+  }
   private readonly options:Required<Pick<EngineOptions,'maxEventFirings'|'maxLog'|'retainCompletedOperations'>>;
   constructor(options:EngineOptions={}){
     this.options={maxEventFirings:options.maxEventFirings??2000,maxLog:options.maxLog??1000,retainCompletedOperations:options.retainCompletedOperations??false};
@@ -735,7 +747,13 @@ export class Engine {
     case'activate':this.activate(action.property,action.active,action.reason);break;
     case'event':this.fireEvent(action.id);break;
     case'instantiate':this.instantiate(action.definition,action.instance,action.parent);break;
-    case'operation':this.submit(action.input);break;
+    case'operation':{
+      if(this.encounterOperationDispatcher){
+        const cancel=this.encounterOperationDispatcher(action.input);
+        this.recordUndo(cancel);
+      }else this.submit(action.input);
+      break;
+    }
     case'selectSet':case'selectAdd':this.transaction(()=>{const operand=this.eval(action.value);if(operand===undefined)throw Error('Selector operation missing value');for(const id of this.select(action.selector)){const p=this.require(id),field=p.fields[action.field];if(!field||field.formula)continue;const dest=path(id,action.field);const v=action.kind==='selectAdd'?number(this.read(dest))+number(operand):operand;this.set(dest,v);}});break;
   }}
   // Each operation is action-specific. Handler registrations live in TARGET-side indexes only.
@@ -778,7 +796,9 @@ export class Engine {
     direct?.set(h.owner,Object.freeze(before.filter(x=>x!==id)));
     this.ownerHandlers.get(h.owner)?.delete(id);this.handlers.delete(id);
   }
-  beginOperation(input:OperationInput):Operation{const definition=this.definitions.get(input.definition);if(!definition)throw Error(`Unknown operation definition ${input.definition}`);
+  beginOperation(input:OperationInput):Operation{
+    if(this.encounterOperationDispatcher)throw Error('Attached character must submit operations through Encounter');
+    const definition=this.definitions.get(input.definition);if(!definition)throw Error(`Unknown operation definition ${input.definition}`);
     validatePayload(input.payload);
     if(!isNumber(input.speed))throw Error('Operation Speed must be a finite number');
     const sequence=++this.opSequence,id=input.id??`op_${sequence}`;if(this.operations.has(id))throw Error(`Duplicate operation ${id}`);
@@ -861,6 +881,7 @@ export class Engine {
   /** Continue an operation through consecutive handlers without needless heap churn.
    * Reconsider priorities immediately when a handler submits a new operation. */
   run(maxSteps=10000):RunResult{
+    if(this.encounterOperationDispatcher)throw Error('Attached character uses Encounter.run(), not Engine.run()');
     if(this.running)throw Error('Scheduler reentry');
     if(this.setupCount)return {status:'setup',steps:0};
     this.running=true;let steps=0;

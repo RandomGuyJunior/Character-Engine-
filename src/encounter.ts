@@ -1,0 +1,348 @@
+/** A shared, data-driven action scheduler spanning independent character Engines.
+ * Character groups select candidates; response groups belong to each target Engine.
+ * Neither character state nor UI layouts are duplicated into operations or groups.
+ */
+import {Engine} from './engine.js';
+import type {QueueOrderRule} from './engine.js';
+import {BinaryHeap} from './heap.js';
+import {validateEffects,validatePayload} from './validate.js';
+import type {Expr,Effect,Json,FieldType,Operation,HandlerRuntime} from './types.js';
+
+const isRecord=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Array.isArray(x);
+const name=(x:unknown,label:string):string=>{if(typeof x!=='string'||!x)throw Error(`Invalid ${label}`);return x;};
+const numeric=(x:unknown,label:string):number=>{if(typeof x!=='number'||!Number.isFinite(x))throw Error(`Invalid ${label}: expected a finite number`);return x;};
+const actorKey='@character';
+export type TargetSlot={id:string;min:number;max:number;group?:string;excludeSource?:boolean};
+export type EncounterStage={slot:string;group?:string;property?:string;targetKey?:string;effects?:Effect[]};
+export type EncounterAction={id:string;targets:TargetSlot[];stages:EncounterStage[];
+  /** Same character may occupy different named roles, when explicitly permitted. */
+  allowSharedTargets?:boolean;
+  /** Default: target eligibility is validated when the action is submitted, not again mid-resolution. */
+  targetValidation?:'on-submit'|'per-step';
+  payloadSchema?:Record<string,FieldType>;
+};
+export type EncounterInput={definition:string;source:string;targets:Record<string,string[]>;speed:number;payload:Record<string,Json>;id?:string};
+export type EncounterDecision={prompt:string;choices:string[];effects:Record<string,Effect[]>;remaining:Effect[];owner:string;actorId:string};
+export type EncounterOperation={id:string;definition:string;sequence:number;source:string;targets:Record<string,string[]>;
+  speed:number;payload:Record<string,Json>;state:'setup'|'ready'|'suspended'|'executing'|'waiting'|'completed'|'cancelled'|'failed';
+  stageIndex:number;targetIndex:number;handlerIndex:number;plan?:readonly string[];applied?:boolean;waiting?:EncounterDecision;};
+export type EncounterResult={status:'idle'|'setup'|'waiting'|'limit'|'error';steps:number;operation?:EncounterOperation;error?:string};
+export type EncounterSnapshot={version:1;id:string;roster:string[];groups:Record<string,string[]>;queueOrder:QueueOrderRule[];
+  actionSignatures:Record<string,string>;opSequence:number;operations:Array<Omit<EncounterOperation,'plan'> & {plan?:string[]}>};
+export type EncounterOptions={retainCompletedOperations?:boolean;maxLog?:number;queueOrder?:readonly QueueOrderRule[];maxPendingOperations?:number};
+
+// Compact non-cryptographic rule fingerprint: stored sessions refer to shared definitions.
+function ruleFingerprint(rule:EncounterAction):string{const s=JSON.stringify(rule);let hash=0xcbf29ce484222325n;
+  for(let i=0;i<s.length;i++){hash^=BigInt(s.charCodeAt(i));hash=BigInt.asUintN(64,hash*0x100000001b3n);}
+  return `fnv64:${hash.toString(16).padStart(16,'0')}`;
+}
+
+function validateAction(def:EncounterAction){
+  name(def?.id,'action ID');if(!Array.isArray(def.targets)||!Array.isArray(def.stages))throw Error('Action needs target slots and stages');
+  if(!def.targets.length||def.targets.length>32||def.stages.length>256)throw Error('Invalid number of target slots or stages');
+  const slotIds=new Set<string>();
+  for(const slot of def.targets){name(slot?.id,'target slot ID');if(slotIds.has(slot.id))throw Error(`Duplicate target slot: ${slot.id}`);
+    slotIds.add(slot.id);
+    if(!Number.isSafeInteger(slot.min)||!Number.isSafeInteger(slot.max)||slot.min<0||slot.max<slot.min||slot.max>10000)
+      throw Error(`Invalid target count in slot ${slot.id}`);
+    if(slot.group!==undefined)name(slot.group,'character group');
+    if(slot.excludeSource!==undefined&&typeof slot.excludeSource!=='boolean')throw Error('Invalid source exclusion');
+  }
+  if(def.targetValidation!==undefined&&!['on-submit','per-step'].includes(def.targetValidation))throw Error('Invalid target validation policy');
+  if(def.allowSharedTargets!==undefined&&typeof def.allowSharedTargets!=='boolean')throw Error('Invalid target sharing policy');
+  for(const stage of def.stages){if(!slotIds.has(stage.slot))throw Error(`Unknown stage target slot ${stage.slot}`);
+    if(Boolean(stage.group)===Boolean(stage.property) && (stage.group!==undefined||stage.property!==undefined))throw Error('Stage needs at most one response group or property');
+    if(stage.group!==undefined)name(stage.group,'response group');if(stage.property!==undefined)name(stage.property,'response property');
+    if(stage.targetKey!==undefined)name(stage.targetKey,'response target key');
+    validateEffects(stage.effects??[]);
+  }
+  if(def.payloadSchema)for(const type of Object.values(def.payloadSchema))if(!['number','string','boolean','json'].includes(type))throw Error('Unknown payload schema type');
+}
+/** Registry and one Speed queue for all actors in the encounter. Does not own character properties. */
+export class Encounter {
+  readonly characters=new Map<string,Engine>();
+  readonly groups=new Map<string,Set<string>>();
+  readonly actions=new Map<string,EncounterAction>();
+  readonly operations=new Map<string,EncounterOperation>();
+  readonly log:string[]=[];
+  private readonly queue:BinaryHeap<EncounterOperation>;
+  private readonly order:readonly QueueOrderRule[];
+  private readonly keepCompleted:boolean;
+  private readonly maxLog:number;
+  private readonly maxPending:number;
+  private sequence=0;
+  private setupCount=0;
+  private liveCount=0;
+  private running=false;
+  constructor(readonly id:string,options:EncounterOptions={}){
+    name(id,'encounter ID');
+    this.order=structuredClone(options.queueOrder??[{key:'speed',direction:'desc'},{key:'sequence',direction:'asc'}]);
+    if(!this.order.length)throw Error('Encounter requires queue ordering');
+    for(const rule of this.order)if(!['speed','sequence','payload'].includes(rule.key)||!['asc','desc'].includes(rule.direction)||rule.key==='payload'&&!rule.field)throw Error('Invalid encounter queue rule');
+    this.queue=new BinaryHeap((a,b)=>this.above(a,b));
+    this.keepCompleted=options.retainCompletedOperations??false;
+    this.maxLog=options.maxLog??1000;
+    this.maxPending=options.maxPendingOperations??10000;
+    if(!Number.isSafeInteger(this.maxPending)||this.maxPending<1)throw Error('Invalid pending operation limit');
+  }
+  private trace(value:string){if(this.maxLog===0)return;this.log.push(value);if(this.log.length>this.maxLog)this.log.splice(0,this.log.length-this.maxLog);}
+  private above(a:EncounterOperation,b:EncounterOperation){
+    for(const rule of this.order){const x=rule.key==='speed'?a.speed:rule.key==='sequence'?a.sequence:a.payload[rule.field!];
+      const y=rule.key==='speed'?b.speed:rule.key==='sequence'?b.sequence:b.payload[rule.field!];
+      if(Object.is(x,y))continue;if(x===null||x===undefined)return false;if(y===null||y===undefined)return true;
+      const cmp=typeof x==='number'&&typeof y==='number'?(x<y?-1:1):String(x)<String(y)?-1:1;
+      return rule.direction==='desc'?cmp>0:cmp<0;
+    }return a.sequence<b.sequence;
+  }
+  addCharacter(id:string,engine:Engine){name(id,'character ID');if(this.characters.has(id))throw Error(`Duplicate character ${id}`);
+    if([...this.characters.values()].includes(engine))throw Error('An Engine can belong to only one actor in an Encounter');
+    this.characters.set(id,engine);
+  }
+  removeCharacter(id:string){if([...this.operations.values()].some(o=>!['completed','cancelled'].includes(o.state)&&(o.source===id||Object.values(o.targets).some(ids=>ids.includes(id)))))
+    throw Error(`Cannot remove character ${id} during a pending operation`);
+    this.characters.delete(id);for(const members of this.groups.values())members.delete(id);
+  }
+  join(group:string,actor:string){name(group,'group ID');this.actor(actor);
+    let members=this.groups.get(group);if(!members)this.groups.set(group,members=new Set());members.add(actor);
+  }
+  leave(group:string,actor:string){this.groups.get(group)?.delete(actor);}
+  members(group:string):string[]{return [...this.groups.get(group)??[]];}
+  actor(id:string):Engine{const engine=this.characters.get(id);if(!engine)throw Error(`Character not in encounter: ${id}`);return engine;}
+  registerAction(input:EncounterAction){validateAction(input);if(this.actions.has(input.id))throw Error(`Duplicate action definition ${input.id}`);
+    this.actions.set(input.id,structuredClone(input));}
+  eligible(actionId:string,slotId:string,source:string):string[]{const action=this.action(actionId);this.actor(source);
+    const slot=action.targets.find(s=>s.id===slotId);if(!slot)throw Error(`Unknown target slot ${slotId}`);
+    const candidates=slot.group?this.members(slot.group):[...this.characters.keys()];
+    return candidates.filter(id=>this.characters.has(id)&&(!slot.excludeSource||id!==source));
+  }
+  /** Indexed group membership validation. Called again per step only when configured. */
+  validateTargets(action:EncounterAction,source:string,targets:Record<string,string[]>){this.actor(source);
+    if(!isRecord(targets))throw Error('Target selections must be an object');
+    const declared=new Set(action.targets.map(s=>s.id));for(const key of Object.keys(targets))if(!declared.has(key))throw Error(`Unknown target selection: ${key}`);
+    const overall=new Set<string>();
+    for(const slot of action.targets){const entries=targets[slot.id]??[];
+      if(!Array.isArray(entries)||entries.length<slot.min||entries.length>slot.max)throw Error(`Invalid target count for ${slot.id}`);
+      const within=new Set<string>();
+      for(const id of entries){name(id,'target character ID');this.actor(id);
+        if(within.has(id))throw Error(`Duplicate target in slot ${slot.id}: ${id}`);within.add(id);
+        if(slot.excludeSource&&id===source)throw Error(`Source not eligible for slot ${slot.id}`);
+        if(slot.group&&!this.groups.get(slot.group)?.has(id))throw Error(`Target ${id} is not in group ${slot.group}`);
+        if(!action.allowSharedTargets&&overall.has(id))throw Error(`Character ${id} is selected in multiple slots`);
+        overall.add(id);
+      }
+    }
+  }
+  private action(id:string){const action=this.actions.get(id);if(!action)throw Error(`Unknown encounter action: ${id}`);return action;}
+  begin(input:EncounterInput):EncounterOperation{
+    this.action(input.definition);this.actor(input.source);numeric(input.speed,'Speed');validatePayload(input.payload);
+    if(this.liveCount>=this.maxPending)throw Error('Encounter pending operation limit reached');
+    // Partial setup can fill required targets and payload before seal().
+    const sequence=++this.sequence,id=input.id??`enc_op_${sequence}`;
+    if(this.operations.has(id))throw Error(`Duplicate encounter operation ${id}`);
+    const op:EncounterOperation={id,definition:input.definition,sequence,source:input.source,targets:structuredClone(input.targets),
+      speed:input.speed,payload:structuredClone(input.payload),state:'setup',stageIndex:0,targetIndex:0,handlerIndex:0};
+    this.operations.set(id,op);this.setupCount++;this.liveCount++;return op;
+  }
+  seal(id:string){const op=this.operations.get(id);if(!op||op.state!=='setup')throw Error(`Operation not in setup: ${id}`);
+    const def=this.action(op.definition);this.validateTargets(def,op.source,op.targets);validatePayload(op.payload,def.payloadSchema);
+    this.setupCount--;op.state='ready';this.queue.push(op);this.trace(`Queued ${def.id} ${op.id} speed ${op.speed}`);return op;
+  }
+  submit(input:EncounterInput){const op=this.begin(input);try{return this.seal(op.id);}catch(e){this.cancel(op.id);throw e;}}
+  cancel(id:string){const op=this.operations.get(id);if(!op||['completed','cancelled'].includes(op.state))return;
+    if(op.state==='setup')this.setupCount--;else this.queue.remove(op);
+    op.state='cancelled';this.liveCount--;this.trace(`Cancelled ${id}`);if(!this.keepCompleted)this.operations.delete(id);
+  }
+  /** Rebuild the heap on mutation of any priority key, rather than corrupting its order. */
+  revise(id:string,change:{speed?:number;payload?:Record<string,Json>}){
+    if(this.running)throw Error('Cannot revise priority during scheduler execution');
+    const op=this.operations.get(id);if(!op||!['ready','suspended','setup'].includes(op.state))throw Error('Only queued/setup operations can be revised');
+    const speed=change.speed===undefined?op.speed:numeric(change.speed,'Speed');
+    const payload=change.payload?{...op.payload,...structuredClone(change.payload)}:op.payload;
+    validatePayload(payload,op.state==='setup'?undefined:this.action(op.definition).payloadSchema);
+    const queued=op.state!=='setup';if(queued)this.queue.remove(op);op.speed=speed;op.payload=payload;if(queued)this.queue.push(op);
+  }
+  private evaluate(expr:Expr,op:EncounterOperation,targetId:string,owner:string):Json|undefined{
+    const target=this.actor(targetId),source=this.actor(op.source);
+    const context={op:{source:op.source,target:targetId,payload:op.payload,targets:op.targets} as Operation,self:owner,
+      resolve:(kind:'ref'|'self'|'source'|'target',field:string):Json|undefined=>{
+        if(kind==='source')return source.read(field);
+        if(kind==='self')return target.read(`${owner}.${field}`);
+        return target.read(field);
+      }};
+    return target.eval(expr,context);
+  }
+  private fieldPath(value:Json|undefined):string{if(typeof value!=='string'||!value.includes('.'))throw Error('Effect path must resolve to property.field');return value;}
+  private actorFromEffect(kind:'source'|'target'|undefined,op:EncounterOperation,targetId:string){return this.actor(kind==='source'?op.source:targetId);}
+  /** Handler effect list is transactional within each character engine. Cross-engine
+   * commit-time event failures are not yet guaranteed distributed-atomic (documented).
+   */
+  private execute(op:EncounterOperation,targetId:string,owner:string,effects:readonly Effect[]):void{
+    const originalPayload=structuredClone(op.payload),originalWaiting=op.waiting,originalState=op.state;
+    const sequenceBefore=this.sequence;
+    const read=(expr:Expr)=>this.evaluate(expr,op,targetId,owner);
+    const actors=[this.actor(targetId)];if(op.source!==targetId)actors.push(this.actor(op.source));
+    const apply=()=>{
+      for(let i=0;i<effects.length;i++){
+        const effect=effects[i];
+        switch(effect.kind){
+          case'payloadSet':{const v=read(effect.value);if(v===undefined)throw Error(`Missing payload value ${effect.key}`);
+            op.payload[effect.key]=structuredClone(v);break;}
+          case'fieldSet':case'fieldAdd':{const engine=this.actorFromEffect(effect.actor,op,targetId),key=this.fieldPath(read(effect.path));
+            const value=read(effect.value);if(value===undefined)throw Error('Missing field effect value');
+            if(effect.kind==='fieldSet')engine.set(key,value,op.id);
+            else engine.set(key,numeric(engine.read(key),'current field')+numeric(value,'field delta'),op.id);
+            break;}
+          case'activate':{const engine=this.actorFromEffect(effect.actor,op,targetId),property=read(effect.property);
+            if(typeof property!=='string')throw Error('Activation property must resolve to a string');
+            engine.activate(property,effect.active,effect.reason);break;}
+          case'submit':{
+            const child=this.action(effect.definition);
+            if(child.targets.length!==1)throw Error(`Legacy submit requires one target slot: ${effect.definition}`);
+            const src=read(effect.source),dest=read(effect.target),speed=read(effect.speed);
+            if(typeof src!=='string'||typeof dest!=='string')throw Error('Submitted source and target must be character IDs');
+            const payload:Record<string,Json>={};for(const [key,expr] of Object.entries(effect.payload)){const v=read(expr);if(v===undefined)throw Error(`Missing submitted payload ${key}`);payload[key]=v;}
+            this.submit({definition:effect.definition,source:src,targets:{[child.targets[0].id]:[dest]},speed:numeric(speed,'submitted Speed'),payload});break;
+          }
+          case'submitTargets':{
+            const src=read(effect.source),speed=read(effect.speed);if(typeof src!=='string')throw Error('Submitted source must be a character ID');
+            const selections:Record<string,string[]>={};
+            for(const [slot,exprs] of Object.entries(effect.targets)){const values=exprs.map(x=>read(x));
+              if(values.some(v=>typeof v!=='string'))throw Error('Submitted targets must resolve to character IDs');
+              selections[slot]=values as string[];
+            }
+            const payload:Record<string,Json>={};for(const [key,expr] of Object.entries(effect.payload)){const v=read(expr);if(v===undefined)throw Error(`Missing submitted payload ${key}`);payload[key]=v;}
+            this.submit({definition:effect.definition,source:src,targets:selections,speed:numeric(speed,'submitted Speed'),payload});break;
+          }
+          case'decision':{
+            op.waiting={prompt:effect.prompt,choices:[...effect.choices],effects:structuredClone(effect.onChoice),
+              remaining:structuredClone(effects.slice(i+1)),owner,actorId:targetId};op.state='waiting';
+            this.trace(`${op.id} waiting: ${effect.prompt}`);return;
+          }
+          case'cancel':op.state='cancelled';return;
+        }
+      }
+    };
+    // Start savepoints on the two actors participating in this step. This avoids
+    // copying whole character sheets or touching unrelated actors during an action.
+    try{const transact=(n:number):void=>{if(n===actors.length){apply();return;}actors[n].transaction(()=>transact(n+1));};transact(0);}
+    catch(error){op.payload=originalPayload;op.waiting=originalWaiting;op.state=originalState;
+      for(const child of [...this.operations.values()])if(child.sequence>sequenceBefore)this.cancel(child.id);
+      throw error;
+    }
+  }
+  private plan(op:EncounterOperation,stage:EncounterStage,targetId:string):readonly string[]{const engine=this.actor(targetId);
+    if(stage.group)return engine.handlerPlan(stage.targetKey??actorKey,{group:stage.group});
+    if(stage.property)return engine.handlerPlan(stage.targetKey??actorKey,{property:stage.property});
+    return [];
+  }
+  run(maxSteps=10000):EncounterResult{
+    if(this.running)throw Error('Encounter scheduler reentry');
+    if(!Number.isSafeInteger(maxSteps)||maxSteps<1)throw Error('Invalid step budget');
+    if(this.setupCount)return {status:'setup',steps:0};
+    let steps=0;this.running=true;
+    try{
+      while(steps<maxSteps){
+        if(this.setupCount)return {status:'setup',steps};
+        const op=this.queue.pop();
+        if(!op){const waiting=[...this.operations.values()].find(x=>x.state==='waiting');return {status:waiting?'waiting':'idle',operation:waiting,steps};}
+        if(op.state!=='ready'&&op.state!=='suspended')continue;
+        op.state='executing';const action=this.action(op.definition);let preempt=false;
+        while(steps<maxSteps&&op.state==='executing'&&!preempt){
+          const checkpoint={stageIndex:op.stageIndex,targetIndex:op.targetIndex,handlerIndex:op.handlerIndex,
+            plan:op.plan,applied:op.applied,waiting:op.waiting,sequence:this.sequence};
+          try{
+            if(op.stageIndex>=action.stages.length){op.state='completed';this.liveCount--;this.trace(`Completed ${action.id} ${op.id}`);
+              if(!this.keepCompleted)this.operations.delete(op.id);
+            }else{
+              const stage=action.stages[op.stageIndex],selected=op.targets[stage.slot]??[];
+              if(op.targetIndex>=selected.length){op.stageIndex++;op.targetIndex=0;op.handlerIndex=0;op.applied=false;op.plan=undefined;}
+              else{
+                const targetId=selected[op.targetIndex],engine=this.actor(targetId);
+                if(action.targetValidation==='per-step')this.validateTargets(action,op.source,op.targets);
+                if(!op.plan){op.plan=this.plan(op,stage,targetId);op.handlerIndex=0;}
+                if(op.handlerIndex<op.plan.length){const hid=op.plan[op.handlerIndex++],handler:HandlerRuntime|undefined=engine.handlers.get(hid);
+                  if(handler&&engine.active(handler.owner)&&(!handler.when||Boolean(this.evaluate(handler.when,op,targetId,handler.owner))))
+                    this.execute(op,targetId,handler.owner,handler.effects);
+                }else if(!op.applied){this.execute(op,targetId,'',stage.effects??[]);op.applied=true;}
+                else{op.targetIndex++;op.handlerIndex=0;op.plan=undefined;op.applied=false;}
+              }
+            }
+            steps++;
+          }catch(error){op.stageIndex=checkpoint.stageIndex;op.targetIndex=checkpoint.targetIndex;
+            op.handlerIndex=checkpoint.handlerIndex;op.plan=checkpoint.plan;op.applied=checkpoint.applied;op.waiting=checkpoint.waiting;
+            op.state='failed';this.trace(`Failed ${op.id}: ${String(error)}`);
+            return {status:'error',operation:op,steps,error:String(error)};
+          }
+          if((op.state as EncounterOperation['state'])==='waiting')return {status:'waiting',operation:op,steps};
+          if((op.state as EncounterOperation['state'])==='cancelled'){if(!this.keepCompleted)this.operations.delete(op.id);break;}
+          if(this.sequence!==checkpoint.sequence&&this.queue.peek()&&this.above(this.queue.peek()!,op))preempt=true;
+        }
+        if(op.state==='executing'){op.state='suspended';this.queue.push(op);}
+      }
+      return {status:'limit',steps};
+    }finally{this.running=false;}
+  }
+  decide(operationId:string,choice:string){const op=this.operations.get(operationId);
+    if(!op||op.state!=='waiting'||!op.waiting)throw Error(`Operation not waiting: ${operationId}`);
+    const waiting=op.waiting;if(!waiting.choices.includes(choice))throw Error(`Invalid choice: ${choice}`);
+    op.waiting=undefined;op.state='executing';
+    try{
+      this.execute(op,waiting.actorId,waiting.owner,waiting.effects[choice]??[]);
+      if((op.state as EncounterOperation['state'])==='waiting'){op.waiting!.remaining.push(...waiting.remaining);return;}
+      if(op.state==='executing')this.execute(op,waiting.actorId,waiting.owner,waiting.remaining);
+    }catch(e){op.state='waiting';op.waiting=waiting;throw e;}
+    if(op.state==='executing'){op.state='suspended';this.queue.push(op);}
+    else if(op.state==='cancelled'&&!this.keepCompleted)this.operations.delete(op.id);
+  }
+  retry(id:string){const op=this.operations.get(id);if(!op||op.state!=='failed')throw Error(`Operation not failed: ${id}`);
+    op.state='suspended';this.queue.push(op);
+  }
+  exportSession():EncounterSnapshot{if(this.running)throw Error('Cannot save an executing encounter');
+    return {version:1,id:this.id,roster:[...this.characters.keys()],
+      groups:Object.fromEntries([...this.groups].map(([id,members])=>[id,[...members]])),queueOrder:structuredClone(this.order) as QueueOrderRule[],
+      actionSignatures:Object.fromEntries([...this.actions].map(([id,def])=>[id,ruleFingerprint(def)])),
+      opSequence:this.sequence,operations:[...this.operations.values()].filter(x=>!['completed','cancelled'].includes(x.state))
+        .map(x=>({...structuredClone(x),plan:x.plan?[...x.plan]:undefined}))};
+  }
+  /** Restore only lightweight encounter execution state. Character engines must be loaded separately. */
+  restoreSession(snapshot:EncounterSnapshot){
+    if(this.running||this.operations.size)throw Error('Restore requires an empty idle encounter');
+    if(snapshot?.version!==1||snapshot.id!==this.id||!Number.isSafeInteger(snapshot.opSequence)||snapshot.opSequence<0)throw Error('Invalid encounter snapshot');
+    if(JSON.stringify(snapshot.roster)!==JSON.stringify([...this.characters.keys()]))throw Error('Encounter roster changed');
+    if(JSON.stringify(snapshot.groups)!==JSON.stringify(Object.fromEntries([...this.groups].map(([id,m])=>[id,[...m]]))))throw Error('Encounter groups changed');
+    if(JSON.stringify(snapshot.queueOrder)!==JSON.stringify(this.order))throw Error('Encounter scheduling policy changed');
+    if(JSON.stringify(snapshot.actionSignatures)!==JSON.stringify(Object.fromEntries([...this.actions].map(([id,a])=>[id,ruleFingerprint(a)]))))throw Error('Encounter action definitions changed');
+    if(!Array.isArray(snapshot.operations)||snapshot.operations.length>this.maxPending)throw Error('Invalid encounter operations');
+    const prepared:EncounterOperation[]=[],ids=new Set<string>(),sequences=new Set<number>();let maximum=0;
+    for(const original of snapshot.operations){const op=structuredClone(original);
+      if(!isRecord(op)||typeof op.id!=='string'||!op.id||ids.has(op.id)||!Number.isSafeInteger(op.sequence)||op.sequence<1||sequences.has(op.sequence)||
+        !Number.isFinite(op.speed)||!['setup','ready','suspended','waiting','failed'].includes(op.state)||
+        !Number.isSafeInteger(op.stageIndex)||op.stageIndex<0||!Number.isSafeInteger(op.targetIndex)||op.targetIndex<0||
+        !Number.isSafeInteger(op.handlerIndex)||op.handlerIndex<0)throw Error('Invalid stored encounter operation');
+      ids.add(op.id);sequences.add(op.sequence);maximum=Math.max(maximum,op.sequence);
+      const action=this.action(op.definition);this.validateTargets(action,op.source,op.targets);validatePayload(op.payload,op.state==='setup'?undefined:action.payloadSchema);
+      if(op.stageIndex>action.stages.length)throw Error('Invalid stored stage cursor');
+      if(op.stageIndex<action.stages.length&&op.targetIndex>(op.targets[action.stages[op.stageIndex].slot]?.length??0))throw Error('Invalid stored target cursor');
+      if(op.stageIndex===action.stages.length&&(op.handlerIndex!==0||op.plan))throw Error('Invalid final stage cursor');
+      if(op.plan){const stage=action.stages[op.stageIndex],targetId=op.targets[stage.slot]?.[op.targetIndex];
+        if(!targetId||op.handlerIndex>op.plan.length||JSON.stringify(op.plan)!==JSON.stringify(this.plan(op,stage,targetId)))
+          throw Error('Encounter handler plan changed; refusing unsafe resume');
+      }else if(op.handlerIndex!==0)throw Error('Handler cursor missing plan');
+      if(op.state==='waiting'){
+        const w=op.waiting;if(!w||typeof w.prompt!=='string'||typeof w.owner!=='string'||!Array.isArray(w.choices)||!w.choices.length||
+          w.choices.some(x=>typeof x!=='string'||!x)||new Set(w.choices).size!==w.choices.length||
+          !isRecord(w.effects)||w.choices.some(x=>!Array.isArray(w.effects[x]))||!Array.isArray(w.remaining)||
+          !this.characters.has(w.actorId))throw Error('Invalid pending encounter choice');
+        for(const e of Object.values(w.effects))validateEffects(e);
+        validateEffects(w.remaining);
+      }else if(op.waiting)throw Error('Unexpected decision in encounter snapshot');
+      if(op.plan)op.plan=[...op.plan];prepared.push(op);
+    }
+    if(maximum>snapshot.opSequence)throw Error('Operation counter behind stored operations');
+    // All input is validated before mutating the live queue.
+    this.sequence=snapshot.opSequence;this.liveCount=prepared.length;for(const op of prepared){this.operations.set(op.id,op);
+      if(op.state==='setup')this.setupCount++;
+      else if(op.state==='ready'||op.state==='suspended')this.queue.push(op);
+    }
+  }
+}

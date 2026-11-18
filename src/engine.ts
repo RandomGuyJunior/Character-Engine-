@@ -234,14 +234,15 @@ export class Engine {
       this.diagnostics.push({code:'calculation_error',property:p.id,path:key,message:String(error)});
     }finally{this.forcedDirty.delete(key);}
   }
-  eval(expr:Expr,ctx?:{op?:Operation;self?:string},cachedOnly=false):Json|undefined{
+  eval(expr:Expr,ctx?:{op?:Operation;self?:string;resolve?:(kind:'ref'|'self'|'source'|'target',field:string)=>Json|undefined},cachedOnly=false):Json|undefined{
     if('const'in expr)return expr.const;
-    if('ref'in expr)return cachedOnly?this.cached(expr.ref):this.read(expr.ref);
+    if('ref'in expr)return ctx?.resolve?ctx.resolve('ref',expr.ref):cachedOnly?this.cached(expr.ref):this.read(expr.ref);
     if('payload'in expr)return ctx?.op?.payload[expr.payload];
     if('actor'in expr)return ctx?.op?.[expr.actor];
-    if('self'in expr)return ctx?.self?(cachedOnly?this.cached(path(ctx.self,expr.self)):this.read(path(ctx.self,expr.self))):undefined;
-    if('source'in expr)return ctx?.op?(cachedOnly?this.cached(path(ctx.op.source,expr.source)):this.read(path(ctx.op.source,expr.source))):undefined;
-    if('target'in expr)return ctx?.op?(cachedOnly?this.cached(path(ctx.op.target,expr.target)):this.read(path(ctx.op.target,expr.target))):undefined;
+    if('selection'in expr)return ctx?.op?.targets?.[expr.selection.slot]?.[expr.selection.index??0];
+    if('self'in expr)return ctx?.resolve?ctx.resolve('self',expr.self):ctx?.self?(cachedOnly?this.cached(path(ctx.self,expr.self)):this.read(path(ctx.self,expr.self))):undefined;
+    if('source'in expr)return ctx?.resolve?ctx.resolve('source',expr.source):ctx?.op?(cachedOnly?this.cached(path(ctx.op.source,expr.source)):this.read(path(ctx.op.source,expr.source))):undefined;
+    if('target'in expr)return ctx?.resolve?ctx.resolve('target',expr.target):ctx?.op?(cachedOnly?this.cached(path(ctx.op.target,expr.target)):this.read(path(ctx.op.target,expr.target))):undefined;
     const op=expr.op,args=expr.args;
     // Short circuit avoids evaluating invalid/unneeded branches.
     if(op==='if')return this.eval(args[0],ctx,cachedOnly)?this.eval(args[1],ctx,cachedOnly):this.eval(args[2],ctx,cachedOnly);
@@ -602,6 +603,11 @@ export class Engine {
     const prior=direct.get(handler.owner)??[];
     direct.set(handler.owner,Object.freeze([...prior,handler.id].sort((a,b)=>this.handlerCompare(a,b))));
   }
+  /** Immutable target-owned response plan; used by the legacy scheduler and Encounter. */
+  handlerPlan(target:string, trigger:{group:string;property?:never}|{property:string;group?:never}):readonly string[]{
+    return 'group' in trigger&&trigger.group!==undefined?this.groups.get(target)?.get(trigger.group)??[]:
+      this.directHandlers.get(target)?.get((trigger as {property:string}).property)??[];
+  }
   private handlerCompare(a:string,b:string){const x=this.handlers.get(a)!,y=this.handlers.get(b)!;return x.order-y.order||x.registration-y.registration;}
   private updateRegistration(target:string,group:string,id:string,add:boolean){let map=this.groups.get(target);if(!map)this.groups.set(target,map=new Map());const previous=map.get(group)??[];
     const next=add?[...previous,id]:previous.filter(x=>x!==id);next.sort((a,b)=>this.handlerCompare(a,b));map.set(group,Object.freeze(next));}
@@ -691,6 +697,7 @@ export class Engine {
         }
         case'decision':{if(!step.choices.length)throw Error('Decision has no choices');op.waiting={prompt:step.prompt,choices:Object.freeze([...step.choices]),effects:step.onChoice,handlerOwner:owner,remaining:effects.slice(i+1)};
           op.state='waiting';this.trace(`${op.id} waiting: ${step.prompt}`);return;}
+        case'submitTargets':throw Error('Multi-target submissions require the Encounter scheduler');
         case'cancel':op.state='cancelled';return;
       }
     }

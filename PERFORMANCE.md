@@ -148,3 +148,12 @@ Run one large benchmark at a time. Do not treat a single JIT-warmed runtime or o
 - Operations: sparse vs dense target groups, nested higher/lower/equal-Speed operations, sustained queue load, player decisions.
 - UI: 100/1k/10k mounted elements, indirect bindings, hidden conditional fields, large dynamic collections, theme switches.
 - Storage: canonical JSON load/export, indexed handles vs strings, gzip compression, heap allocation and GC frequency.
+
+
+## v0.7 encounter benchmark (2026-11-18)
+
+Synthetic, deterministic workload: 200 independent character Engines (100 allies and 100 enemies), two-role transfer action, 1,600 queued operations, each selected one enemy and one ally. The benchmark verifies exact total resource transfer, no retained pending operations, and the serialized encounter-only snapshot size. Run `npm run benchmark:encounter` on the target device; timings are environment dependent.
+
+First run in this container: construction ~7.51 ms, 1,600 submissions ~15.25 ms, resolution ~60.64 ms, session JSON ~381,658 bytes (~239 bytes per pending operation plus roster/definitions signatures). This serialization does not include the 200 characters' fields, properties, calculations, or UI layouts. Snapshot size depends on payloads, decision branches, and target list lengths.
+
+No claims are made that a separate Engine per character is globally optimal for thousands of actors. Future benchmarks should compare actor-per-engine overhead with a densely packed world property store, object allocations, and UI subscriptions under real load.

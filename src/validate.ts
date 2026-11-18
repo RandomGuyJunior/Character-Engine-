@@ -32,10 +32,11 @@ export function validateExpr(value:unknown):asserts value is Expr {
   while(stack.length){const [node,depth]=stack.pop()!;
     if(++nodes>4096||depth>128)throw Error('Expression exceeds complexity limit');
     if(!object(node))throw Error('Expression must be an object');
-    const kinds=['const','ref','payload','actor','self','source','target','op'].filter(k=>has(node,k));
+    const kinds=['const','ref','payload','actor','self','source','target','selection','op'].filter(k=>has(node,k));
     if(kinds.length!==1)throw Error('Expression needs exactly one expression kind');
     switch(kinds[0]){
       case'const':validateJson(node.const,'Expression constant');break;
+      case'selection':{const q=node.selection;if(!object(q)||!nonempty(q.slot)||(q.index!==undefined&&(!Number.isSafeInteger(q.index)||(q.index as number)<0)))throw Error('Invalid selected target reference');break;}
       case'actor':if(node.actor!=='source'&&node.actor!=='target')throw Error('Invalid actor reference');break;
       case'ref':case'payload':case'self':case'source':case'target':
         if(!nonempty(node[kinds[0]]))throw Error(`Invalid ${kinds[0]} reference`);break;
@@ -66,14 +67,20 @@ export function validateEffects(effects:unknown,depth=0):asserts effects is Effe
     if(!object(effect))throw Error('Effect must be an object');
     switch(effect.kind){
       case'payloadSet':if(!nonempty(effect.key))throw Error('PayloadSet needs a key');validateExpr(effect.value);break;
-      case'fieldSet':case'fieldAdd':validateExpr(effect.path);validateExpr(effect.value);break;
-      case'activate':validateExpr(effect.property);if(typeof effect.active!=='boolean')throw Error('Activation needs a boolean');break;
+      case'fieldSet':case'fieldAdd':validateExpr(effect.path);validateExpr(effect.value);if(effect.actor!==undefined&&effect.actor!=='source'&&effect.actor!=='target')throw Error('Invalid effect actor');break;
+      case'activate':validateExpr(effect.property);if(typeof effect.active!=='boolean'||(effect.actor!==undefined&&effect.actor!=='source'&&effect.actor!=='target'))throw Error('Invalid activation effect');break;
       case'submit':{
         if(!nonempty(effect.definition))throw Error('Submission needs a definition');
         validateExpr(effect.source);validateExpr(effect.target);validateExpr(effect.speed);
         if(!object(effect.payload))throw Error('Submission needs a payload');
         for(const x of Object.values(effect.payload))validateExpr(x);
         break;
+      }
+      case'submitTargets':{
+        if(!nonempty(effect.definition)||!object(effect.targets)||!object(effect.payload))throw Error('Invalid multi-target submission');
+        validateExpr(effect.source);validateExpr(effect.speed);
+        for(const entries of Object.values(effect.targets)){if(!Array.isArray(entries))throw Error('Submission targets must be arrays');for(const value of entries)validateExpr(value);}
+        for(const value of Object.values(effect.payload))validateExpr(value);break;
       }
       case'decision':{
         if(!nonempty(effect.prompt)||!Array.isArray(effect.choices)||!effect.choices.length||!effect.choices.every(nonempty)||new Set(effect.choices).size!==effect.choices.length)throw Error('Invalid decision choices');

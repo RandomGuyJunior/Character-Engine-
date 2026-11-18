@@ -1,8 +1,83 @@
-# Ajourney Character Engine — v0.6
+# Ajourney Character Engine — v0.7
 
 An executable, framework-independent TypeScript foundation for a configurable, incremental RPG character engine and an **independent presentation layer**. It implements the architecture developed through the Ajourney character-engine design conversation.
 
 **Status:** functional architecture prototype / engineering baseline. It is NOT yet a production-complete, formally verified, maximally optimized engine. See `ROADMAP.md` for important gaps and risks.
+
+
+## NEW in v0.7: one action, multiple character targets
+
+`Encounter` is a separate, shared Speed scheduler built *around* existing `Engine` instances.
+A character ID is **not** a sheet ID or property ID. Encounter groups store only character IDs;
+actor properties, modifiers, and UI bindings stay in their individual `Engine` and `Presentation` objects.
+
+```ts
+const encounter = new Encounter('ruins');
+encounter.addCharacter('mage', mageEngine);
+encounter.addCharacter('goblin', goblinEngine);
+encounter.addCharacter('knight', knightEngine);
+encounter.join('enemies', 'goblin');
+encounter.join('allies', 'mage');
+encounter.join('allies', 'knight');
+
+encounter.registerAction({
+  id: 'life_siphon',
+  targets: [
+    {id: 'victim', group: 'enemies', min: 1, max: 1},
+    {id: 'recipient', group: 'allies', min: 1, max: 1}
+  ],
+  stages: [
+    {slot: 'victim', group: 'damage', effects: [
+      {kind: 'fieldAdd', path: {const: 'stats.hp'}, value: {op: 'neg', args: [{payload: 'amount'}]}}
+    ]},
+    {slot: 'recipient', group: 'healing', effects: [
+      {kind: 'fieldAdd', path: {const: 'stats.hp'}, value: {payload: 'amount'}}
+    ]}
+  ]
+});
+
+const op = encounter.submit({
+  definition: 'life_siphon', source: 'mage', speed: 5,
+  targets: {victim: ['goblin'], recipient: ['knight']},
+  payload: {amount: 10}
+});
+encounter.run();
+```
+
+An action defines **named target slots**, their `min`/`max` counts, optional character-group
+restrictions, and ordered effects. Multiple selections may be made in the same slot. Target
+availability is validated by the runtime, not just a UI. `allowSharedTargets` explicitly opts
+into selecting one character in more than one role. `targetValidation: 'per-step'`
+rechecks eligibility while resolving; the default validates at submission.
+
+The **character group** named `enemies` is entirely different from a **response-handler group**
+named `damage`. To register a target-owned response in an actor's own engine:
+
+```ts
+goblinEngine.registerHandler({
+  id: 'resistance', owner: 'resistance_property',
+  target: '@character', group: 'damage', order: 20,
+  effects: [{kind: 'payloadSet', key: 'amount', value: {const: 5}}]
+});
+```
+
+The shared scheduler resumes at the saved handler/target/step after any faster reaction.
+Per-character `Engine` operations from older releases remain supported independently; to
+participate in the multi-character shared Speed queue, **submit through `Encounter`**.
+
+Run the new example: `npm run demo:encounter`. Run the benchmark: `npm run benchmark:encounter`.
+The browser demo is at `http://localhost:4173/web/encounter.html` after `npm run web`.
+
+**Saving:** `encounter.exportSession()` saves only the roster, group references, compact rule
+fingerprints, operation target IDs, payloads, queue order, and unfinished cursors/decisions.
+Each actor's `engine.exportGame()` is stored separately by the application. To restore, load
+actor engines and their handlers, attach them to an Encounter, register the same actions and
+groups, then call `encounter.restoreSession(snapshot)`.
+
+**Current limits:** stage effects resolve in declared order, not atomically for an entire
+multicharacter action. Per-handler effects use actor-level savepoints, but commit-time event
+errors are not yet guaranteed distributed-atomic across actors. No full-screen responsive
+character-sheet/encounter editor has been built; the browser example is illustrative.
 
 ## Quick start
 
@@ -24,7 +99,7 @@ npm run web        # browser demo at http://localhost:4173
 
 The **GitHub repository intentionally excludes generated `dist/` artifacts**. Run `npm run build` before launching the compiled demo directly using `node web/serve.mjs`. The optional downloadable ZIP includes compiled artifacts.
 
-## Changes in v0.6
+## Changes in v0.7
 
 - **Portable game snapshot:** `engine.exportGame()` and `Engine.fromGame(snapshot)` now serialize and restore character data, shared library/operation definitions, event counters and unfinished operations. The independent UI sheet still uses `presentation.exportLayout()`. Save files can be round-tripped with ordinary `JSON.stringify` / `JSON.parse`.
 - **Safe interruption restore:** the operation state includes player decisions, cursor position, pending children, immutable target-handler plan, Speed/creation sequence and setup barriers. Restoring a snapshot against different handler registrations is rejected rather than silently resuming the wrong ability.

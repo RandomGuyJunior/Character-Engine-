@@ -1,3 +1,18 @@
+# v0.7 release — action-owned targeting and shared encounters
+
+- One shared encounter scheduler routes a single action to several **independent character Engines**.
+- Named slots (`victim`, `recipient`, or anything else) specify group eligibility, min/max targets, source exclusion, target sharing and validation policy.
+- Character candidate groups and property response-handler groups remain completely distinct.
+- Target-owned reactions (legacy Engine registrations) interrupt the encounter using Speed and resume exactly at the next handler.
+- Expressions can reference source or selected target fields, as well as a selected character ID. Effects can submit additional multi-target operations.
+- Save and restore encounter-only execution state without duplicating character sheets or definitions; small rule fingerprints and handler-plan integrity checks protect resume.
+- A sample Life Siphon encounter, a web target picker, regression tests, and a 200-character/1,600-operation benchmark are included.
+- Compatibility: the existing single-Engine scheduler, character layout, and tests remain intact.
+
+**Not yet guaranteed:** distributed-atomic effects after independent actors start emitting commit-time events; simultaneous effects across multiple roles; cross-encounter authorization; complete browser end-to-end automation.
+
+---
+
 # v0.6 release notes — resumable game saves, rule validation and independent UI editing
 
 - Added versioned `exportSession`, `restoreSession`, `exportGame` and `Engine.fromGame`. Saves preserve queued/suspended/setup/waiting/failed operations, their cursors, player choices, Speed order and event firing counters separately from the character sheet layout.

@@ -1,6 +1,6 @@
 {
   "name": "@ajourney/character-engine",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -15,7 +15,9 @@
     "benchmark:math": "npm run build && node dist/examples/benchmark-math.js",
     "benchmark:index": "npm run build && node dist/examples/benchmark-index.js",
     "benchmark:hierarchy": "npm run build && node dist/examples/benchmark-hierarchy.js",
-    "benchmark:scenario": "npm run build && node dist/examples/stress-rpg.js"
+    "benchmark:scenario": "npm run build && node dist/examples/stress-rpg.js",
+    "demo:encounter": "npm run build && node dist/examples/encounter-life-siphon.js",
+    "benchmark:encounter": "npm run build && node dist/examples/benchmark-encounter.js"
   },
   "devDependencies": {
     "typescript": "5.8.3"

@@ -171,3 +171,16 @@ Index dirty fields by field name; do not scan unrelated field updates during nar
 **Independent UI editing:** `Presentation.addElement/moveElement/removeElement` and `subscribeLayout` permit layout editing without changing character state. Layout coordinates, tabs, fixed text, dynamic references, conditional display and inventory containers continue to belong to the presentation layer.
 
 **Scope limitation:** These changes do not implement dynamic dependency pruning, compile expression ASTs into opcodes, guarantee every combination of structural rollback, or provide a production browser designer. In-flight snapshot compatibility across changed handler/rule definitions is intentionally conservative: reject mismatches rather than guessing.
+
+
+## v0.7: Multi-character encounter and action-owned target slots
+
+- **Identity:** a character ID identifies one independently loaded `Engine`; a UI sheet ID identifies its presentation; an encounter ID identifies a group of actors and one operation queue. No character properties are copied into an encounter.
+- **Candidate indexing:** each character-group `Set` stores actor IDs. `eligible(action, slot, source)` resolves the action's optional group restriction without scanning character properties. Groups such as `allies` or `enemies` are user data, not reserved categories.
+- **Action-owned targeting:** `EncounterAction.targets` contains named roles, min/max cardinalities, optional group constraints and source exclusion. The same action may require one victim and one recipient (or a range of several targets in any slot). `allowSharedTargets` controls whether an actor may fill two slots.
+- **Action operation:** a single `EncounterOperation` contains `targets: Record<slotId, characterId[]>`. It does not create separate operations for each selected target. Its cursor tracks stage, target within the stage, and handler within the actor-owned response plan.
+- **Handler routing:** each target actor's *own Engine* stores response registrations (e.g. `@character` / `damage`); a stage's `group` is independent of the candidate `group` on a target slot.
+- **Shared Speed queue:** nested cross-character reactions queue against the same encounter. Higher Speed preempts; a slower/equal child does not automatically preempt the parent. The original action resumes at the next handler, next target, or next stage.
+- **Effects:** existing declarative expression AST is reused; `source: 'stats.hp'` reads the source actor's Engine, `target: 'stats.hp'` reads the current target actor's Engine, and `{selection:{slot:'recipient'}}` resolves a selected actor ID. `submitTargets` can spawn a multi-role child action.
+- **Snapshots:** the encounter session stores only references and unfinished execution data; the individual character engines remain separately saved. Rule and handler-plan identity checks reject unsafe resume.
+- **Limits:** the current encounter evaluator has one current target at a time, so stages resolve sequentially by explicit action configuration. Whole-action simultaneity, large-area geometry checks, full distributed ACID commits, actor permissions, and automated visual editor remain future work.

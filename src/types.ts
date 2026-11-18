@@ -7,6 +7,7 @@ export type Expr =
   | {ref: string}
   | {payload: string}
   | {actor: 'source'|'target'}
+  | {selection: {slot:string; index?:number}}
   | {self: string}
   | {source: string}
   | {target: string}
@@ -46,16 +47,17 @@ export type OperationDefinition = {id:string;triggers:OperationTarget[];apply:Ef
 export type OperationInput = {definition:string;source:string;target:string;speed:number;payload:Record<string,Json>;id?:string};
 export type OpState = 'setup'|'ready'|'executing'|'suspended'|'waiting'|'completed'|'cancelled'|'failed';
 export type Operation = {
-  id:string;definition:string;source:string;target:string;speed:number;
+  id:string;definition:string;source:string;target:string;targets?:Record<string,string[]>;speed:number;
   sequence:number;payload:Record<string,Json>;state:OpState;
   triggerIndex:number;handlerIndex:number;plan?:readonly string[];applied?:boolean;
   waiting?:{prompt:string;choices:readonly string[];effects:Record<string,Effect[]>;handlerOwner:string;remaining:Effect[]};
 };
 export type Effect =
   | {kind:'payloadSet';key:string;value:Expr}
-  | {kind:'fieldSet'|'fieldAdd';path:Expr;value:Expr}
-  | {kind:'activate';property:Expr;active:boolean;reason?:string}
+  | {kind:'fieldSet'|'fieldAdd';path:Expr;value:Expr;actor?:'source'|'target'}
+  | {kind:'activate';property:Expr;active:boolean;reason?:string;actor?:'source'|'target'}
   | {kind:'submit';definition:string;source:Expr;target:Expr;speed:Expr;payload:Record<string,Expr>}
+  | {kind:'submitTargets';definition:string;source:Expr;targets:Record<string,Expr[]>;speed:Expr;payload:Record<string,Expr>}
   | {kind:'decision';prompt:string;choices:string[];onChoice:Record<string,Effect[]>}
   | {kind:'cancel'};
 export type HandlerSpec = {

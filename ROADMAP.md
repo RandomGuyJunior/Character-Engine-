@@ -1,3 +1,13 @@
+# v0.7 status — multi-character targeting implemented
+
+Implemented in this release: separate actor engines joined by a shared Encounter; actor groups; configurable named action target slots with 0..N counts; target validation; source exclusion; sharing policy; optional per-step revalidation; cross-character response routing; reaction preemption and exact cursor resumes; single-action multi-target effects; declarative multi-role child submissions; compact encounter-only sessions; replay validation; a simple target-picker web demo; regression tests and scenario benchmark.
+
+Remaining: robust distributed-atomic cross-character effects under commit-time event failures; action-level simultaneous execution; actor ownership/permissions; geometry/visibility/candidate predicate plugins; process-wide immutable definition catalogs; a full visual encounter editor; huge-scale/real browser workloads; full fuzz/property-based tests; hardened public mutable maps.
+
+For legacy solo Engine operations, use `Engine.submit()`; the new shared queue is invoked through `Encounter.submit()` and does not automatically absorb operations submitted to individual actor engines. Integrating all operation submission through one world-level command dispatcher remains future work.
+
+---
+
 # Production-hardening roadmap and explicit limitations
 
 ## Status after v0.6 (current)

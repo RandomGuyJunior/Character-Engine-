@@ -14,7 +14,7 @@ for(const file of docs) {
   }
 }
 const methods={
-'src/engine.ts':['addMany','setFormula','addModifier','registerEventHandler','registerOperationDefinition','registerHandler','handlerPlan','beginOperation','sealOperation','submit','reviseOperation','run','decide','retryOperation','exportCharacter','exportSession','exportGame','restoreSession','fromGame','choose','registerMergeGroup','addMergeContribution','removeMergeContribution','registerCondition','applyCondition','removeCondition','setConditionActive','advanceConditions'],
+'src/engine.ts':['addMany','setFormula','addModifier','registerEventHandler','registerOperationDefinition','registerHandler','handlerPlan','beginOperation','sealOperation','submit','reviseOperation','run','decide','retryOperation','exportCharacter','exportSession','exportGame','restoreSession','fromGame','choose','coordinate','registerMergeGroup','addMergeContribution','removeMergeContribution','registerCondition','applyCondition','removeCondition','setConditionActive','advanceConditions'],
 'src/encounter.ts':['addCharacter','join','registerAction','eligible','begin','seal','submit','run','decide','exportSession','restoreSession'],
 'src/presentation.ts':['view','addElement','moveElement','removeElement','dispatch','exportLayout','dispose'],
 'src/library.ts':['prepare','select','add']

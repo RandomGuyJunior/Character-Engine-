@@ -28,6 +28,7 @@ The API reference tracks the **current v0.11 GitHub codebase**. The older standa
 - Optional `waitingPolicy:'continue'` allows unrelated operations to resolve while a particular reaction awaits player input. `'halt'` is the default.
 - Queue filter definitions and waiting policy are recorded in session snapshots, with mismatch detection on restoration.
 - New integration tests cover queue routing, rollback, setup barriers, filtering, priority reevaluation and pause/resume.
+- Nested operations now retain causal parent IDs and depth, with a configurable recursion bound and save/restore validation.
 
 See [Operations guide](docs/OPERATIONS.md). This is not yet fully production-hard: action-level transaction atomicity, arbitrary concurrent players, and priority-aware suspension inside individual handler effect lists remain future work.
 

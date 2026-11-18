@@ -90,3 +90,10 @@ Treat v0.4 as **the working reference implementation**, not the last word on spe
 ## v0.8: merging and conditions
 
 Incremental binary Potency merging, independent property/condition source contributions, event-ticked condition expiration, and operation-driven condition application are implemented. Future work: condition-owned arbitrary modifiers, property suppression, operation handlers, configurable duration pausing, structural transaction hardening, and broader merge strategies.
+
+
+## v0.9 status: condition-owned effects
+
+Implemented: temporary condition-owned modifier contributions, independent suppression reasons, target-owned operation-handler registration, activation/deactivation cleanup, expiration cleanup, snapshot restoration, protected merge outputs, and randomized source-contribution tests. Conditions use lightweight virtual owner IDs by default.
+
+Still missing: arbitrary reapplication policies (refresh, strongest, replace, extend, accumulate), generic condition duration policies, complete multi-actor transactional atomicity, unified world-level operation dispatch, strict encapsulation of all public maps, dynamic graph branch pruning, full UI visual-effects runtime, browser/mobile end-to-end verification and migration across ruleset schema revisions. Earlier historical roadmap entries may be superseded by these implementation notes.

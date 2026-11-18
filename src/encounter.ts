@@ -304,11 +304,12 @@ export class Encounter {
     if(this.running)throw Error('Encounter scheduler reentry');
     if(!Number.isSafeInteger(maxSteps)||maxSteps<1)throw Error('Invalid step budget');
     if(this.setupCount)return {status:'setup',steps:0};
-    let steps=0;this.running=true;
+    let steps=0;let blockedObserved=false;this.running=true;
     try{
       while(steps<maxSteps){
         if(this.setupCount)return {status:'setup',steps};
         const next=this.takeEligible();
+        blockedObserved=blockedObserved||next.blocked;
         if(next.failed)return {status:'error',operation:next.failed,error:next.error,steps};
         const op=next.op;
         if(!op){
@@ -344,7 +345,7 @@ export class Encounter {
           }
           if((op.state as EncounterOperation['state'])==='waiting')return {status:'waiting',operation:op,steps};
           if((op.state as EncounterOperation['state'])==='cancelled'){if(!this.keepCompleted)this.operations.delete(op.id);break;}
-          if(this.sequence!==checkpoint.sequence&&this.higherEligible(op))preempt=true;
+          if((this.sequence!==checkpoint.sequence||blockedObserved)&&this.higherEligible(op))preempt=true;
         }
         if(op.state==='executing'){op.state='suspended';this.queue.push(op);}
       }

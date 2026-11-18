@@ -1,4 +1,4 @@
-# Design requirements and acceptance matrix (v0.10)
+# Design requirements and acceptance matrix (v0.11)
 
 Source of truth: our Ajourney character-engine design decisions, plus the actual current code. **Implemented** does not mean formally verified; verification status is tracked separately. The current GitHub Actions regression suite passed **134 of 134 automated tests**, and the documentation check passed, for the coordinated-transaction milestone (2026-11-18).
 
@@ -17,12 +17,12 @@ Status definitions: **Implemented** = code exists for the agreed central behavio
 | Data-defined choices with parent placement | Partial | Metadata eligibility, selection count, placement | Dynamic prerequisites and source lifecycle |
 | Named action-specific operations | Implemented | No hardcoded \`damage\` operation; custom payload, triggers | Fire Strike + save + counterattack |
 | Target-owned group handlers and direct property targets | Implemented | Operation has cursor, not source-owned handler list | Group edits during interruption |
-| Speed-descending, creation-order queue | Implemented | Binary heap with configurable comparator fields | Independent stable-sorting oracle |
-| Setup barriers, pauses, reactions and resumption | Partial | One waiting decision per operation; policy limits | Nested waiting, cancellation, concurrent choices |
+| Speed-descending, creation-order queue | Implemented | Binary heap, queue-wide filters, action-specific eligibility, blocked state, configurable waiting policy | Independent stable-sorting oracle and blocked-operation reactivation tests |
+| Setup barriers, pauses, reactions and resumption | Partial | Global setup barrier, preserved cursor, optional waiting-policy continuation; multi-user coordination pending | Nested waiting, cancellation, concurrent choices |
 | Multi-actor Encounter roles and target validation | Implemented | Multi-target stages and shared scheduler | Randomized actor selection and priority |
 | Atomic changes across actors in one effect step | Implemented | \`Engine.coordinate\` defers notifications and rolls back all actor journals; v0.10 | Late failure on second actor leaves both unchanged |
 | Atomicity across an entire multi-stage action | Not implemented | Each stage/target is still a commit boundary | Failure in last stage restores *all* prior stages |
-| One universal world queue including Engine events | Not implemented | Engine-local and Encounter queues remain distinct | Any event submits to correct world scheduler |
+| One shared Encounter queue including attached character events | Implemented | Actor `Command.operation` routes through Encounter; standalone Engine remains available only when unattached | Event-triggered reaction preempts parent and rollback cancels child |
 | Condition instances separate from Properties | Implemented | Virtual condition-source IDs, no synthetic property per condition | Apply/remove thousands without orphan registrations |
 | Condition-owned temporary modifiers/suppressions/handlers | Implemented | Registration lifetime tied to condition instance | Two independent suppressions, expiry, rollback, restore |
 | Condition duration | Partial | Named-event tick counters only | Duration from operation completion, save result, clock policy |
@@ -42,6 +42,14 @@ Status definitions: **Implemented** = code exists for the agreed central behavio
 
 - **v0.9**: Condition-owned modifiers, suppressions and target-side handlers; virtual condition sources; persistence; protected merge outputs; seeded binary aggregation oracle. GitHub Actions: **132/132 tests passed**.
 - **v0.10**: Coordinated actor transaction per effect step; no partial notifications when a later actor fails. GitHub Actions: **134/134 tests passed**. Both documentation workflows passed.
+
+## v0.11 scheduler implementation
+
+- Character operation commands route into Encounter and cannot use separate actor-local queues while attached.
+- Action-owned `queueWhen` expressions and queue-wide declarative filters allow eligibility changes independent from Speed.
+- Previously blocked high-Speed operations may preempt lower-Speed work when they become eligible at a handler boundary.
+- Waiting policy can halt or continue independent work; policies are persisted and validated.
+- See [OPERATIONS.md](OPERATIONS.md) for operational contracts and the three new scheduler test suites.
 
 ## Priority and delivery gates
 

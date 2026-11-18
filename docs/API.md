@@ -1,0 +1,213 @@
+# Developer API reference (v0.7)
+
+This guide documents the **current repository source**, not the older v0.3 release ZIP. All named methods below are implemented in `src/engine.ts`, `src/encounter.ts`, `src/presentation.ts`, or `src/library.ts`. The complete data contracts are in [`src/types.ts`](../src/types.ts).
+
+> Status: engineering prototype. See [`ROADMAP.md`](../ROADMAP.md) for known limitations. Prefer documented methods over mutating public Maps: direct mutation can bypass indexes, transactions, and event propagation.
+
+## Install and run
+
+Requirements: Node.js 20+.
+
+```sh
+npm install
+npm test
+npm run demo
+npm run demo:encounter
+npm run web
+```
+
+The package is private and is not an npm-published dependency. Import from source in your TypeScript project, or run `npm run build` and import the compiled files from `dist/`.
+
+```ts
+import {Engine,C,R,E} from './src/engine.js';
+const e = new Engine();
+e.add({id:'might',fields:{value:{type:'number',value:14}}});
+e.add({id:'modifier',fields:{value:{type:'number',formula:
+  E('floor', E('div',E('sub',R('might.value'),C(10)),C(2)))
+}}});
+console.log(e.read('modifier.value')); // 2
+e.set('might.value',16);
+console.log(e.read('modifier.value')); // 3
+```
+
+## 1. Engine: properties and calculation
+
+| Method | Purpose |
+| --- | --- |
+| `new Engine(options?)` | Create a character engine. Options include bounded event/log limits, completed-op retention and queue ordering. |
+| `add(spec)` / `addMany(specs)` | Create one or many properties (the latter supports loading a hierarchy). |
+| `require(id)` | Get an existing property or throw. **Do not directly mutate** the returned record. |
+| `read('id.field')` | Return the effective calculated value; inactive or missing data returns `undefined`. |
+| `inspect('id.field')` | Inspect visibility, last value and suppression reasons, including inactive state. |
+| `set('id.field', value, source?)` | Update a stored value and propagate dependent changes. |
+| `addField(id, field, spec)` / `removeField(id, field)` | Change schema dynamically. |
+| `setFormula('id.field', expr?)` | Replace or remove a formula. |
+| `rename(id, name)` / `move(id, parent?)` | Rename or reparent. |
+| `remove(id)` / `removeSubtree(id)` | Remove one leaf / an entire hierarchy. |
+| `setMetadata(id, key, value)` | Update indexed metadata. |
+| `select(selector)` | Indexed selection by metadata and optional fields. |
+| `active(id)` / `activate(id, enabled, reason?)` | Check effective activation; toggle manually or add/remove a suppression reason. |
+| `transaction(() => { ... })` | Batch writes with savepoint/rollback handling for supported mutations. |
+| `subscribeChanges(callback)` | Observe committed changes. Returns an unsubscribe function. |
+
+`FieldSpec` supports `number`, `string`, `boolean`, and `json`, plus a stored `value` or formula AST. Property names, metadata, hierarchy and fields are application-defined, not Ajourney-hardcoded.
+
+Example of a selector:
+
+```ts
+e.add({id:'armor1',fields:{defense:{type:'number',value:5}},metadata:{category:'armor'}});
+const armorIds = e.select({where:{category:'armor'}});
+```
+
+An inactive property remains inspectable but is absent from effective calculations. Never use `engine.properties.get(id).fields.x.value = ...` to update state; use `set`.
+
+### Expression helpers
+
+`C(value)` creates a constant, `R('id.field')` references a property field, `P('key')` accesses an operation payload field, `S('field')` references the current property field, and `E(op, ...args)` creates an operation expression. The AST is JSON-safe and is *not* JavaScript code.
+
+Supported expression operations (from `src/types.ts`): `add`, `sub`, `mul`, `div`, `floor`, `ceil`, `min`, `max`, `eq`, `ne`, `lt`, `lte`, `gt`, `gte`, `and`, `or`, `not`, `if`, `coalesce`, `abs`, `neg`, `concat`. Full expression shapes also allow actor and target references.
+
+## 2. Modifiers, events and choices
+
+| Method | Purpose |
+| --- | --- |
+| `addModifier(mod)` / `removeModifier(id)` | Add/remove additive, replacement, minimum or maximum contributions. |
+| `registerEvent(spec)` / `fireEvent(id, change?)` | Configure and fire events. |
+| `registerEventHandler(spec)` / `unregisterEventHandler(id)` | Connect persistent property-owned event actions. |
+| `command(action)` | Execute a declarative command. |
+| `engine.library.add(def)` / `engine.library.select(selector)` / `engine.library.get(id)` | Reusable definition library with indexed selection. |
+| `instantiate(definition, instance, parent?)` | Materialize a library definition's tree. |
+| `registerChoice(choice)` / `optionsForChoice(id)` / `choose(choiceId, definitions, instanceIds, sourceParent?, chosenParent?)` | Data-defined selectable definition pools and instance creation. |
+
+`Selector` is `{where:{...metadata}, fields?:{...values}, activeOnly?:boolean}`. Modifiers target either a direct `property.field` or a selector plus a field. Event triggers support field change/direction/threshold and manual firing; policies include every, every-N, magnitude, and rearming. See `src/types.ts` for the exact discriminated unions and `test/` for behavior.
+
+## 3. Named operations on one character engine
+
+**Operations represent actions** (e.g. `fire_strike`)—**not** generic damage operations. The operation definition specifies target-owned groups, such as `damage`. Handlers are registered on the target's Engine; operations contain only identifiers, payload, cursor and scheduling state.
+
+| Method | Purpose |
+| --- | --- |
+| `registerOperationDefinition(def)` | Define action triggers, final effects and optional payload schema. |
+| `registerHandler(spec)` / `unregisterHandler(id)` | Maintain target-owned, ordered response registrations. |
+| `handlerPlan(target, trigger)` | Read the handler plan for a target group or direct property. |
+| `beginOperation(input)` | Start setup; not yet runnable. |
+| `sealOperation(opId)` | Validate/finish setup and make eligible for queue ordering. |
+| `submit(input)` | Convenience: begin + seal. |
+| `reviseOperation(id,{speed?,payload?})` | Reprioritize or update a pending operation, including heap repair. |
+| `run(maxSteps?)` | Execute until idle, setup barrier, waiting decision, error or step limit. |
+| `decide(opId, choice)` | Resolve a waiting decision, then call `run` again. |
+| `retryOperation(id)` / `cancelOperation(id)` | Retry a failed operation or cancel an unfinished one. |
+
+```ts
+e.add({id:'defender', fields:{hp:{type:'number',value:30}}});
+e.registerOperationDefinition({
+  id:'fire_strike',
+  triggers:[{on:'target',group:'damage'}],
+  apply:[{kind:'fieldAdd',path:P('hpPath'),value:E('neg',P('amount'))}]
+});
+e.submit({
+  definition:'fire_strike',source:'attacker',target:'defender',speed:5,
+  payload:{amount:10,hpPath:'defender.hp',type:'heat',potency:1}
+});
+e.run();
+console.log(e.read('defender.hp')); // 20, if no response handler modifies damage
+```
+
+A handler uses `{id,owner,target,group,order,when?,effects}`. Its owner must be an existing property. Its target is the property whose group is activated (or `'@character'` for character-wide handlers). A reaction can submit another named operation, which enters the same Speed-ordered queue. When a faster child completes, the parent continues at its saved handler cursor. During setup, the scheduler cannot execute that incomplete operation.
+
+**Important:** in the single-Engine example, the `source` string need not be a separate actor Engine, but multi-character scheduling should be done through `Encounter` below.
+
+The complete interruption example is in [`examples/fire-strike.ts`](../examples/fire-strike.ts).
+
+## 4. Encounter: multi-character shared Speed scheduler
+
+Each actor owns its own Engine. `Encounter` coordinates temporary operations across them without combining their character state.
+
+| Method | Purpose |
+| --- | --- |
+| `new Encounter(id, options?)` | Create shared queue with configurable ordering, logs and pending bound. |
+| `addCharacter(actorId, engine)` / `removeCharacter(actorId)` | Attach/detach actor engines. |
+| `join(group, actorId)` / `leave(group, actorId)` / `members(group)` | Manage encounter-side target-selection groups. |
+| `actor(id)` | Get an actor's Engine. |
+| `registerAction(action)` | Register an action with target slots and ordered stages. |
+| `eligible(actionId, slotId, sourceId)` | Determine legal target actor IDs. |
+| `begin(input)` / `seal(opId)` / `submit(input)` | Prepare and enqueue a multi-actor action. |
+| `run(maxSteps?)` / `decide(opId, choice)` / `retry(id)` | Execute, resume a decision or retry failure. |
+| `revise(id,{speed?,payload?})` / `cancel(id)` | Reprioritize, modify or cancel. |
+| `exportSession()` / `restoreSession(snapshot)` | Save and resume the encounter queue. |
+
+```ts
+import {Encounter} from './src/encounter.js';
+const encounter = new Encounter('ruins');
+encounter.addCharacter('mage',mageEngine);
+encounter.addCharacter('goblin',goblinEngine);
+encounter.join('enemies','goblin');
+encounter.registerAction({
+  id:'strike',targets:[{id:'victim',group:'enemies',min:1,max:1}],
+  stages:[{slot:'victim',group:'damage',effects:[
+    {kind:'fieldAdd',path:C('stats.hp'),value:E('neg',P('amount'))}
+  ]}]
+});
+encounter.submit({definition:'strike',source:'mage',targets:{victim:['goblin']},
+  speed:5,payload:{amount:10}});
+encounter.run();
+```
+
+This example assumes `goblinEngine` already contains a `stats.hp` field. Character *selection* groups such as `enemies` are distinct from actor-owned *response* groups such as `damage`. For a complete example see [`examples/encounter-life-siphon.ts`](../examples/encounter-life-siphon.ts).
+
+## 5. Presentation layer
+
+The independent `Presentation` binds UI elements to engine properties; UI parentage is unrelated to property hierarchy.
+
+| Method | Purpose |
+| --- | --- |
+| `new Presentation(engine, sheetSpec, theme)` | Construct a sheet view model. |
+| `view(elementId)` | Get the current render-ready view. |
+| `expanded(id)` / `setExpanded(id, enabled)` | Read/set expansion state. |
+| `addElement(element, tabId, index?)` | Add a visual element. |
+| `updateElement(element)` / `moveElement(id, tabId, index)` / `removeElement(id)` | Edit sheet layout independently. |
+| `dispatch(id, action)` | Invoke an element action. |
+| `takeDirty()` | Retrieve dirty view IDs for selective redraws. |
+| `setTheme(theme)` | Change theme without recomputing character formulas. |
+| `exportLayout()` | Serialize the sheet layout. |
+| `dispose()` | Release subscriptions and resources. |
+
+See [`src/presentation.ts`](../src/presentation.ts) for the subscription callbacks, element unions and theme contracts. Run `npm run web` to interact with the demo sheet.
+
+## 6. Saving, restoring and lifecycle
+
+| Method | Data |
+| --- | --- |
+| `engine.exportCharacter()` / `Engine.fromCharacter(snapshot)` | Character state/rules without the live queue. |
+| `engine.exportSession()` / `engine.restoreSession(snapshot)` | Queue/session state; restore after matching definitions and handlers. |
+| `engine.exportGame()` / `Engine.fromGame(snapshot)` | Combined character and current game state. |
+| `presentation.exportLayout()` | Independent visual layout. |
+| `encounter.exportSession()` / `encounter.restoreSession(snapshot)` | Multi-actor queue state; attach the actors and matching rules first. |
+
+```ts
+const saved = JSON.stringify(e.exportGame());
+const restored = Engine.fromGame(JSON.parse(saved));
+const status = restored.run();
+if(status.status==='waiting' && status.operation) {
+  // Present status.operation.waiting to the player, then:
+  // restored.decide(status.operation.id, playerChoice);
+  // restored.run();
+}
+```
+
+A suspended operation must resume against compatible handler registrations. The restore API checks plan compatibility; it is not a general save-file migration facility. Only load saves from trusted sources until untrusted-input validation is hardened.
+
+## 7. Common errors and safe usage
+
+- **Inactive property evaluates as missing:** use `inspect` for display; effective `read` intentionally excludes suppressed properties.
+- **Operation never runs:** ensure its definition exists, setup is sealed and a matching target/group registration exists (if responses are expected).
+- **Reaction waits:** inspect `run().status`; call `decide(opId, choice)` then `run()`.
+- **Wrong queue ordering:** default is Speed descending, creation sequence ascending. Use declarative `queueOrder` when constructing Engine/Encounter.
+- **Changes invisible:** use API mutation methods; direct changes to exposed Maps bypass indexes/notifications.
+- **Saving fails during execution:** export only between scheduler runs, not inside an executing handler.
+- **Multi-actor action does not share Speed queue:** use `Encounter`, not independent `Engine.run()` calls.
+- **Unexpected rollback limits:** review [`ROADMAP.md`](../ROADMAP.md) for transaction/structural limitations.
+
+## Documentation maintenance
+
+When a public API or behavior changes, update this reference, a runnable example, and a regression test **in the same commit**. Also update the README and [`docs/CONTRIBUTING.md`](CONTRIBUTING.md) as needed. The repository's docs check verifies that API names in this reference still exist in source; it cannot prove that example semantics are correct, so tests remain authoritative.

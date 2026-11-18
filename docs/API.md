@@ -171,7 +171,7 @@ Direct `Engine.submit()`, `Engine.beginOperation()` and `Engine.run()` are disal
 
 **Queue scheduling policies:** `queueOrder` (priority), `EncounterAction.queueWhen` (per-action eligibility), `queueFilters` (queue-wide eligibility), and `waitingPolicy` (`halt` or `continue` while waiting for player input). `Encounter.registerQueueFilter(spec)`, `unregisterQueueFilter(id)`, and `listQueueFilters()` allow runtime editing of declarative queue filters outside scheduler execution. If no queued operation is currently eligible, `run()` returns `blocked`.
 
-The session snapshot saves and validates these policies; altered rules are rejected on restore. Queued records are not transferred into character Engine snapshots.
+The session snapshot saves and validates these policies; altered rules are rejected on restore. Nested operations carry `parentId` and `depth`; `EncounterOptions.maxOperationDepth` (default 64) bounds reaction recursion independently of the scheduler step budget. Queued records are not transferred into character Engine snapshots.
 
 ## 4. Encounter: multi-character shared Speed scheduler
 

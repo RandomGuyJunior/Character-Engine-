@@ -88,6 +88,18 @@ export function validateEffects(effects:unknown,depth=0):asserts effects is Effe
         for(const c of effect.choices){if(!has(effect.onChoice,c))throw Error(`Missing decision branch: ${c}`);validateEffects(effect.onChoice[c],depth+1);}
         break;
       }
+      case'applyCondition':{
+        if(!nonempty(effect.definition))throw Error('Condition effect needs a definition');
+        validateExpr(effect.id);
+        if(effect.source!==undefined)validateExpr(effect.source);
+        if(effect.actor!==undefined&&effect.actor!=='source'&&effect.actor!=='target')throw Error('Invalid condition actor');
+        break;
+      }
+      case'tickConditions':{
+        validateExpr(effect.event);
+        if(effect.actor!==undefined&&effect.actor!=='source'&&effect.actor!=='target')throw Error('Invalid condition clock actor');
+        break;
+      }
       case'cancel':break;
       default:throw Error(`Unknown operation effect: ${String(effect.kind)}`);
     }

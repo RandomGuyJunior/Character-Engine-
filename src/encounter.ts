@@ -26,18 +26,20 @@ export type EncounterAction={id:string;targets:TargetSlot[];stages:EncounterStag
 export type EncounterInput={definition:string;source:string;targets:Record<string,string[]>;speed:number;payload:Record<string,Json>;id?:string};
 export type EncounterDecision={prompt:string;choices:string[];effects:Record<string,Effect[]>;remaining:Effect[];owner:string;actorId:string};
 export type EncounterOperation={id:string;definition:string;sequence:number;source:string;targets:Record<string,string[]>;
-  speed:number;payload:Record<string,Json>;state:'setup'|'ready'|'suspended'|'executing'|'waiting'|'completed'|'cancelled'|'failed';
+  speed:number;payload:Record<string,Json>;parentId?:string;depth?:number;state:'setup'|'ready'|'suspended'|'executing'|'waiting'|'completed'|'cancelled'|'failed';
   stageIndex:number;targetIndex:number;handlerIndex:number;plan?:readonly string[];applied?:boolean;waiting?:EncounterDecision;};
 export type EncounterResult={status:'idle'|'setup'|'waiting'|'blocked'|'limit'|'error';steps:number;operation?:EncounterOperation;error?:string};
 export type EncounterSnapshot={version:1;id:string;roster:string[];groups:Record<string,string[]>;queueOrder:QueueOrderRule[];
   actionSignatures:Record<string,string>;opSequence:number;operations:Array<Omit<EncounterOperation,'plan'> & {plan?:string[]}>;
-  queueFilters?:QueueFilter[];waitingPolicy?:'halt'|'continue';
+  queueFilters?:QueueFilter[];waitingPolicy?:'halt'|'continue';maxOperationDepth?:number;
 };
 export type QueueFilter={id:string;when:Expr};
 export type EncounterOptions={retainCompletedOperations?:boolean;maxLog?:number;queueOrder?:readonly QueueOrderRule[];
   maxPendingOperations?:number;queueFilters?:readonly QueueFilter[];
   /** Halt the scheduler for input or continue resolving unrelated operations. */
   waitingPolicy?:'halt'|'continue';
+  /** Maximum nested operation ancestry; root operations have depth 0. */
+  maxOperationDepth?:number;
 };
 
 // Compact non-cryptographic rule fingerprint: stored sessions refer to shared definitions.
@@ -81,6 +83,8 @@ export class Encounter {
   private readonly maxLog:number;
   private readonly maxPending:number;
   private readonly waitingPolicy:'halt'|'continue';
+  private readonly maxOperationDepth:number;
+  private executingCause?:EncounterOperation;
   private readonly queueFilters=new Map<string,Expr>();
   private sequence=0;
   private setupCount=0;
@@ -112,6 +116,9 @@ export class Encounter {
     this.maxLog=options.maxLog??1000;
     this.maxPending=options.maxPendingOperations??10000;
     this.waitingPolicy=options.waitingPolicy??'halt';
+    this.maxOperationDepth=options.maxOperationDepth??64;
+    if(!Number.isSafeInteger(this.maxOperationDepth)||this.maxOperationDepth<0)
+      throw Error('Invalid maximum operation ancestry depth');
     if(!['halt','continue'].includes(this.waitingPolicy))throw Error('Invalid encounter waiting policy');
     for(const filter of options.queueFilters??[])this.registerQueueFilter(filter);
     if(!Number.isSafeInteger(this.maxPending)||this.maxPending<1)throw Error('Invalid pending operation limit');
@@ -186,11 +193,15 @@ export class Encounter {
   begin(input:EncounterInput):EncounterOperation{
     this.action(input.definition);this.actor(input.source);numeric(input.speed,'Speed');validatePayload(input.payload);
     if(this.liveCount>=this.maxPending)throw Error('Encounter pending operation limit reached');
+    // A nested operation remembers its causal origin without depending on a retained parent object.
+    const parent=this.executingCause,depth=(parent?.depth??-1)+1;
+    if(depth>this.maxOperationDepth)
+      throw Error(`Operation ancestry depth limit exceeded: ${parent?.id??'root'} at depth ${depth}`);
     // Partial setup can fill required targets and payload before seal().
     const sequence=++this.sequence,id=input.id??`enc_op_${sequence}`;
     if(this.operations.has(id))throw Error(`Duplicate encounter operation ${id}`);
     const op:EncounterOperation={id,definition:input.definition,sequence,source:input.source,targets:structuredClone(input.targets),
-      speed:input.speed,payload:structuredClone(input.payload),state:'setup',stageIndex:0,targetIndex:0,handlerIndex:0};
+      speed:input.speed,payload:structuredClone(input.payload),parentId:parent?.id,depth,state:'setup',stageIndex:0,targetIndex:0,handlerIndex:0};
     this.operations.set(id,op);this.setupCount++;this.liveCount++;return op;
   }
   seal(id:string){const op=this.operations.get(id);if(!op||op.state!=='setup')throw Error(`Operation not in setup: ${id}`);
@@ -284,11 +295,12 @@ export class Encounter {
     };
     // Start savepoints on the two actors participating in this step. This avoids
     // copying whole character sheets or touching unrelated actors during an action.
+    const preceding=this.executingCause;this.executingCause=op;
     try{Engine.coordinate(actors,apply);}
     catch(error){op.payload=originalPayload;op.waiting=originalWaiting;op.state=originalState;
       for(const child of [...this.operations.values()])if(child.sequence>sequenceBefore)this.cancel(child.id);
       throw error;
-    }
+    }finally{this.executingCause=preceding;}
   }
   /** An action-specific scheduler filter. A false filter keeps the operation queued. */
   private queueEligible(op:EncounterOperation):boolean{
@@ -399,7 +411,7 @@ export class Encounter {
     return {version:1,id:this.id,roster:[...this.characters.keys()],
       groups:Object.fromEntries([...this.groups].map(([id,members])=>[id,[...members]])),queueOrder:structuredClone(this.order) as QueueOrderRule[],
       actionSignatures:Object.fromEntries([...this.actions].map(([id,def])=>[id,ruleFingerprint(def)])),
-      queueFilters:this.listQueueFilters(),waitingPolicy:this.waitingPolicy,
+      queueFilters:this.listQueueFilters(),waitingPolicy:this.waitingPolicy,maxOperationDepth:this.maxOperationDepth,
       opSequence:this.sequence,operations:[...this.operations.values()].filter(x=>!['completed','cancelled'].includes(x.state))
         .map(x=>({...structuredClone(x),plan:x.plan?[...x.plan]:undefined}))};
   }
@@ -411,13 +423,17 @@ export class Encounter {
     if(JSON.stringify(snapshot.groups)!==JSON.stringify(Object.fromEntries([...this.groups].map(([id,m])=>[id,[...m]]))))throw Error('Encounter groups changed');
     if(JSON.stringify(snapshot.queueOrder)!==JSON.stringify(this.order))throw Error('Encounter scheduling policy changed');
     if((snapshot.waitingPolicy??'halt')!==this.waitingPolicy)throw Error('Encounter waiting policy changed');
+    if(snapshot.maxOperationDepth!==undefined&&snapshot.maxOperationDepth!==this.maxOperationDepth)
+      throw Error('Encounter operation ancestry limit changed');
     if(JSON.stringify(snapshot.queueFilters??[])!==JSON.stringify(this.listQueueFilters()))throw Error('Encounter queue filters changed');
     if(JSON.stringify(snapshot.actionSignatures)!==JSON.stringify(Object.fromEntries([...this.actions].map(([id,a])=>[id,ruleFingerprint(a)]))))throw Error('Encounter action definitions changed');
     if(!Array.isArray(snapshot.operations)||snapshot.operations.length>this.maxPending)throw Error('Invalid encounter operations');
     const prepared:EncounterOperation[]=[],ids=new Set<string>(),sequences=new Set<number>();let maximum=0;
     for(const original of snapshot.operations){const op=structuredClone(original);
       if(!isRecord(op)||typeof op.id!=='string'||!op.id||ids.has(op.id)||!Number.isSafeInteger(op.sequence)||op.sequence<1||sequences.has(op.sequence)||
-        !Number.isFinite(op.speed)||!['setup','ready','suspended','waiting','failed'].includes(op.state)||
+        !Number.isFinite(op.speed)||!Number.isSafeInteger(op.depth??0)||(op.depth??0)<0||(op.depth??0)>this.maxOperationDepth||
+        (op.parentId!==undefined&&(typeof op.parentId!=='string'||!op.parentId))||
+        !['setup','ready','suspended','waiting','failed'].includes(op.state)||
         !Number.isSafeInteger(op.stageIndex)||op.stageIndex<0||!Number.isSafeInteger(op.targetIndex)||op.targetIndex<0||
         !Number.isSafeInteger(op.handlerIndex)||op.handlerIndex<0)throw Error('Invalid stored encounter operation');
       ids.add(op.id);sequences.add(op.sequence);maximum=Math.max(maximum,op.sequence);

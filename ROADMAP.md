@@ -1,5 +1,20 @@
 # Production-hardening roadmap and explicit limitations
 
+## Status after v0.6 (current)
+
+**Completed this release:** versioned full game/session JSON snapshot and restore, pending player decisions and operation cursors, event firing counters, setup barriers, handler-plan compatibility validation, typed payload schema validation, expression/effect validation at rule installation, transactional queue revision/cancel recovery, presentation layout editing primitives, and a synthetic 1,109-property / 400-operation scenario. **89 automated tests passed.**
+
+**Still missing or incomplete, ordered by risk:**
+
+1. **Prove complete transaction atomicity** across every combined property, graph, modifier, choice, event and operation mutation (the rollback journal is better but is not formally complete).
+2. **Improve incremental math** beyond red-green evaluation: reduce transitive invalidation traversal, benchmark dynamic dependency activation and compiled expressions, and measure typed-array/interned-ID alternatives.
+3. **Session integrity and migration:** formal schema validation for every snapshot field, explicit snapshots of multi-actor permissions and ruleset version identities, serialization consistency under concurrent actors, deterministic replay logs.
+4. **Complete scheduler policy and UI:** data-defined eligibility filters, recursive operation chain diagnostics, multiple player decisions, robust priorities under concurrent changes; user-editable responsive layouts, virtualization and accessible drag-and-drop.
+5. **Browser and mobile end-to-end tests:** our automated Node tests and HTTP/syntax checks pass, but a sandbox browser policy blocks visiting local pages, so interactive browser behavior was not verified here.
+6. **Property-based fuzzing and low-end hardware profiling**, with memory and worst-case latency benchmarks; exact production performance remains unproven.
+
+The lists below preserve the historical engineering plan. Earlier comments that session snapshots or rule validation are completely absent are superseded by this v0.6 status; the advanced versions remain future work.
+
 ## Status after v0.5
 
 The current release builds on v0.4 with correct rollback for property and subtree deletion in the tested common registration cases; rollback-aware operation and event-handler unregistration; reversible choice registration; per-field dirty index buckets; linear hierarchy ordering; heap cancellation cleanup; and deep cloning of initial formula configurations. The test suite now has **68 tests** including an independently evaluated randomized formula DAG.

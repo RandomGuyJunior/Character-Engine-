@@ -42,6 +42,7 @@ export class Presentation {
   readonly tabs=new Map<string,TabSpec>();
   readonly reverseBindings=new Map<string,Set<string>>();
   readonly listeners=new Map<string,Set<(change:UIChange)=>void>>();
+  private readonly layoutListeners=new Set<()=>void>();
   private elementDependencies=new Map<string,Set<string>>();
   private indirectSourceDependencies=new Map<string,Set<string>>();
   private parentsByChild=new Map<string,Set<string>>();
@@ -132,6 +133,8 @@ export class Presentation {
     this.view(id);let listeners=this.listeners.get(id);if(!listeners)this.listeners.set(id,listeners=new Set());listeners.add(callback);
     return ()=>{listeners!.delete(callback);if(!listeners!.size)this.listeners.delete(id);};
   }
+  subscribeLayout(fn:()=>void):()=>void{this.layoutListeners.add(fn);return ()=>this.layoutListeners.delete(fn);}
+  private layoutChanged(){for(const fn of [...this.layoutListeners])fn();}
   private notify(id:string,reason:UIChange['reason']){if(!this.elements.has(id))return;this.dirty.add(id);const subscribers=this.listeners.get(id);if(subscribers?.size){const change={id,reason,view:this.view(id)};for(const callback of [...subscribers])callback(change);}}
   private engineChanged(changes:readonly Change[]){if(!this.alive)return;const affected=new Set<string>();
     for(const change of changes){for(const id of this.reverseBindings.get(change.path)??[])affected.add(id);
@@ -173,6 +176,41 @@ export class Presentation {
       affected.add(former);for(const descendant of this.descendants(former))affected.add(descendant);
     }
     for(const child of affected)this.notify(child,'layout');
+    this.layoutChanged();
+  }
+  /** Sheet-editing commands modify presentation only; no property calculation or character revision. */
+  addElement(element:ElementSpec,tabId:string,index?:number):void{
+    const tab=this.tabs.get(tabId);if(!tab)throw Error(`Unknown UI tab ${tabId}`);
+    if(this.elements.has(element.id))throw Error(`Duplicate UI element ${element.id}`);
+    const cloned=structuredClone(element);
+    this.elements.set(element.id,cloned);const at=Math.max(0,Math.min(index??tab.elements.length,tab.elements.length));
+    tab.elements.splice(at,0,element.id);
+    try{this.validate();}catch(e){tab.elements.splice(at,1);this.elements.delete(element.id);this.validate();throw e;}
+    this.expand.set(element.id,element.expanded??true);
+    this.indexElement(element.id);
+    for(const child of element.children??[]){this.indexElement(child);this.notify(child,'layout');}
+    this.notify(element.id,'layout');this.layoutChanged();
+  }
+  /** Move a displayed element between tabs or reorder inside a tab. Its binding stays unchanged. */
+  moveElement(id:string,tabId:string,index:number):void{
+    if(!this.elements.has(id))throw Error(`Unknown UI element ${id}`);
+    const target=this.tabs.get(tabId);if(!target)throw Error(`Unknown UI tab ${tabId}`);
+    if(!Number.isSafeInteger(index))throw Error('Invalid UI position');
+    for(const tab of this.tabs.values())tab.elements=tab.elements.filter(element=>element!==id);
+    target.elements.splice(Math.max(0,Math.min(index,target.elements.length)),0,id);
+    this.notify(id,'layout');this.layoutChanged();
+  }
+  /** Remove a visual element without deleting the underlying character property. */
+  removeElement(id:string):void{
+    const element=this.elements.get(id);if(!element)throw Error(`Unknown UI element ${id}`);
+    const priorParents=[...this.parentsByChild.get(id)??[]];
+    for(const tab of this.tabs.values())tab.elements=tab.elements.filter(element=>element!==id);
+    for(const parent of priorParents){const node=this.elements.get(parent)!;node.children=node.children?.filter(child=>child!==id);}
+    const orphans=[...(element.children??[])];
+    this.deindexElement(id);this.elements.delete(id);this.expand.delete(id);this.listeners.delete(id);this.dirty.delete(id);
+    this.validate();
+    for(const target of new Set([...priorParents,...orphans])){this.indexElement(target);this.notify(target,'layout');}
+    this.layoutChanged();
   }
   /** UI click and commands are explicitly wired; an inactive property's actions do not execute. */
   dispatch(id:string,action:string):boolean{const element=this.elements.get(id);if(!element)throw Error(`Unknown UI element ${id}`);
@@ -182,5 +220,5 @@ export class Presentation {
   }
   exportLayout():SheetSpec{return {id:this.sheet.id,version:this.sheet.version??1,tabs:[...this.tabs.values()].map(t=>structuredClone(t)),
     elements:[...this.elements.values()].map(e=>({...structuredClone(e),expanded:this.expand.get(e.id)}))};}
-  dispose(){this.alive=false;this.off();this.listeners.clear();this.reverseBindings.clear();this.elementDependencies.clear();this.indirectSourceDependencies.clear();}
+  dispose(){this.alive=false;this.off();this.listeners.clear();this.layoutListeners.clear();this.reverseBindings.clear();this.elementDependencies.clear();this.indirectSourceDependencies.clear();}
 }

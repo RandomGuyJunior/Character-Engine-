@@ -1,3 +1,18 @@
+# v0.6 release notes — resumable game saves, rule validation and independent UI editing
+
+- Added versioned `exportSession`, `restoreSession`, `exportGame` and `Engine.fromGame`. Saves preserve queued/suspended/setup/waiting/failed operations, their cursors, player choices, Speed order and event firing counters separately from the character sheet layout.
+- Rehydration validates operation IDs, sequence counters, event registrations and saved handler-group ordering before changing a fresh engine. Incompatible handler plans are **rejected** rather than guessed.
+- Added static, declarative `validateExpr`, `validateEffects`, `validatePayload` and JSON field validation. Named operation definitions can opt into typed payload fields, enforced at the end of setup.
+- Safe `submit` cleanup if sealing fails; `reviseOperation` adjusts queued priority with heap repair and rollback; cancellation now participates in the transaction journal.
+- Added `Presentation.addElement`, `moveElement`, `removeElement`, `subscribeLayout`, with unchanged character state. Browser demo adds simple up/down editing controls, a game snapshot viewer, keyboard inventory selection and reduced-motion styling.
+- Removed temporary operand arrays in the expression interpreter; benchmark changes are small and not yet statistically validated.
+- Added the original, deterministic synthetic RPG stress scenario with 1,109 properties, 900 inventory items, 200 derived abilities and 400 operations, including mid-queue save/restore.
+- Added GitHub Actions CI with a pinned TypeScript development compiler. **89 Node.js automated tests passing locally.** Browser script syntax and local HTTP responses verified; Chromium local navigation was blocked by the environment, so no browser E2E claim.
+
+**Remaining:** complete ACID-style rollback across arbitrary structural edits, dynamic graph pruning, compiled expressions, full scheduling eligibility/filter policy, multi-actor session consistency, and a production visual character-sheet editor. Current release remains a tested reference implementation, not a fully production-ready engine.
+
+---
+
 # v0.5 release notes — correctness, hierarchy imports, indexing and queue cleanup
 
 **Release scope:** targeted changes to v0.4, preserving the existing JSON-compatible property/operation/presentation concepts and external API. No hardcoded equipment, inventory, damage or saving throw rules were introduced.

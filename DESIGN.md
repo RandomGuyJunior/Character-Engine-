@@ -156,3 +156,18 @@ See `PERFORMANCE.md` for concrete measurements and `ROADMAP.md` for intentionall
 ## v0.5 engineering decisions
 
 Index dirty fields by field name; do not scan unrelated field updates during narrow selectors. Batch imported parent/child properties using a linear topological hierarchy order, independent of the computational dependency graph. Roll back removed property registration state in reverse journal order: restore the property node before undoing removals of its owned modifiers/handlers. Keep immutable sorted target group arrays and restore original handler registration sequence. Remove cancelled operations from the heap on rare cancellation paths, without adding per-entry overhead to ordinary queue operations. These are implementation details: the character UI stays an independent presentation model, and equipment and inventory remain ordinary user-defined subvalues.
+
+
+## v0.6: resumable session and validation boundary
+
+**Persisted game bundle:** `exportGame()` includes character fields, modifiers, event handlers, operation handlers, reusable library definitions, named operation definitions, and `SessionSnapshot`. Presentation layout is deliberately excluded and remains separately exportable. `Engine.fromGame()` reconstructs registration indexes before restoring pending work.
+
+**Session snapshot (version 1):** stores operation creation-sequence counter, active (not completed) operations, Speed-queue policy, event policy counters and complete waiting decision data. The queue is reconstructed from operations marked `ready` or `suspended`; `setup` operations preserve the setup barrier, while `failed` and `waiting` operations remain inspectable/decidable. The suspended operation stores its handler *cursor and a frozen copy of the target's current registration IDs*, not handler implementations. Restore refuses mismatched registrations to prevent incorrect resumption; it does not attempt to migrate them.
+
+**Data validation:** Formula and modifier expression ASTs are checked for supported opcodes and arity when installed. Operation effect lists, decision branches and optional `OperationDefinition.payloadSchema` are checked before execution. The setup phase permits incomplete payloads and validates required typed fields when sealed. There is no `eval`, `Function`, arbitrary script execution or game-specific damage math in the engine.
+
+**Queue revision:** `reviseOperation` repairs the ready heap when Speed or fields used by custom queue ordering change; callers must use it rather than directly altering a queued operation's public `payload` or `speed` properties. Setup operations can be filled before sealing. Common cancel/rollback cases now restore queue entries.
+
+**Independent UI editing:** `Presentation.addElement/moveElement/removeElement` and `subscribeLayout` permit layout editing without changing character state. Layout coordinates, tabs, fixed text, dynamic references, conditional display and inventory containers continue to belong to the presentation layer.
+
+**Scope limitation:** These changes do not implement dynamic dependency pruning, compile expression ASTs into opcodes, guarantee every combination of structural rollback, or provide a production browser designer. In-flight snapshot compatibility across changed handler/rule definitions is intentionally conservative: reject mismatches rather than guessing.

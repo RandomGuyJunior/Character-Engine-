@@ -1,3 +1,26 @@
+# Performance: Ajourney Engine v0.6
+
+## New synthetic end-to-end benchmark
+
+`npm run benchmark:scenario` creates 6 ability scores (each with a calculated modifier), 900 inventory items (ordinary `equipped`, `container`, `damage`, `weight` fields), 200 formula-driven abilities, several other properties, one selector-based ongoing weapon modifier, a periodic damage event, a small UI presentation, and **400 named operations**. It executes part of the queue, saves the game, restores it into another Engine and resolves the remainder. It asserts the expected final health and event counts. All synthetic data are original test fixtures, not copied character sheets.
+
+Measured on this container with Node.js 22.16.0 (three separate process invocations, not statistical guarantees):
+
+| Phase | Three observations (ms) | Notes |
+| --- | --- | --- |
+| 1,109-property construction | 94.96, 83.42, 74.15 | Includes graph/index registration |
+| 100 changed equipment values + indexed selections | 4.63, 5.25, 4.21 | Shared field index and dynamic selector membership |
+| Submit 400 operations to the heap | 2.53, 2.82, 2.38 | No character calculation in queue insertion |
+| Partial resolve + JSON snapshot + restore + final resolve | 104.98, 128.48, 103.14 | **Not a pure scheduler latency benchmark** |
+
+All three runs ended at Health **600**, and the every-10-hits event fired **40** times. The saved snapshot was ~373 KiB as JSON (not compressed). These are single-device measurements and may vary considerably. The snapshot stores detailed property instances rather than definition-plus-delta compression; shrinking that remains a future optimization.
+
+## Expression evaluation allocation experiment
+
+v0.6's arithmetic interpreter evaluates each operand directly rather than allocating `args.map(...)` temporary arrays. In an informal warmed 150,000-iteration compound-expression comparison, v0.5 runs measured 44–64 ms and v0.6 measured 40–46 ms. This is a limited microbenchmark, **not conclusive evidence of general speed improvements**. The 2,000-node dependency-chain benchmark still has O(reachable) invalidation traversal; compiler and graph-pruning studies remain unfinished.
+
+---
+
 # Performance: Ajourney Engine v0.5
 
 ## New v0.5 microbenchmarks (Node.js 22.16.0, this container)

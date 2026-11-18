@@ -9,7 +9,7 @@
 <body>
 <div class="app" id="app">
   <header class="topbar">
-    <div class="brand"><span class="brand-symbol">A</span><div><strong>AJOURNEY</strong><small>CHARACTER ENGINE · v0.4</small></div></div>
+    <div class="brand"><span class="brand-symbol">A</span><div><strong>AJOURNEY</strong><small>CHARACTER ENGINE · v0.6</small></div></div>
     <div class="top-actions"><span class="pill" id="engine-pill">Engine online</span><button class="quiet" id="theme-toggle">☾ Dark mode</button></div>
   </header>
   <div class="shell">
@@ -17,7 +17,7 @@
       <div class="side-heading">CHARACTER SHEET</div>
       <h1>The Defender</h1>
       <p>A live example of an engine-driven sheet with independent layout and presentation.</p>
-      <div class="nav-title">LAYOUT TABS</div>
+      <div class="nav-title">LAYOUT TABS</div><button class="small layout-toggle" id="layout-mode">Edit layout</button>
       <nav id="tabs" class="tabs"></nav>
       <div class="sidebar-note"><span class="pulse-dot"></span>Changes to values update only subscribed elements. Tabs and visual elements never change the engine's property hierarchy.</div>
     </aside>
@@ -43,11 +43,12 @@
       <h3>Presentation only</h3>
       <div class="state-row"><label>Display theme</label><button class="small" id="alternate-theme">Toggle</button></div>
       <div class="state-row"><label>Layout export</label><button class="small" id="export-layout">Show JSON</button></div>
+      <div class="state-row"><label>Game snapshot</label><button class="small" id="export-game">Show JSON</button></div>
       <div class="hint">The presentation model can be saved independently of character data and operation history.</div>
     </aside>
   </div>
 </div>
-<dialog id="json-dialog"><div class="dialog-head"><h3>Independent sheet layout JSON</h3><button class="quiet" id="close-dialog">Close</button></div><pre id="layout-json"></pre></dialog>
+<dialog id="json-dialog"><div class="dialog-head"><h3 id="snapshot-title">Independent sheet layout JSON</h3><button class="quiet" id="close-dialog">Close</button></div><pre id="layout-json"></pre></dialog>
 <script type="module" src="./app.mjs"></script>
 </body>
 </html>

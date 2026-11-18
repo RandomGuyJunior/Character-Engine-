@@ -12,3 +12,7 @@
 .inventory-item{cursor:grab;user-select:none;border:1px solid var(--border);border-radius:10px;background:var(--panel);padding:13px 8px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:5px}
 .inventory-item:active{cursor:grabbing}.inventory-item:hover{border-color:var(--accent)}.item-icon{font-size:25px}.item-title{font-weight:700;font-size:12px}.inventory-item small{font-size:10px;color:var(--muted)}
 .inventory-container.drop-active{outline:2px solid var(--accent);outline-offset:3px}
+
+/* Presentation-only reorder controls: engine property state stays untouched. */
+.layout-toggle{margin-bottom:15px;width:100%}.layout-controls{display:flex;gap:6px;margin-top:7px}.layout-controls button{font-size:16px;padding:3px 12px}.inventory-item:focus-visible,.inventory-container:focus-visible,.layout-controls button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+@media(prefers-reduced-motion:reduce){.bar-value,.flash{animation:none!important;transition:none!important}}

@@ -1,4 +1,4 @@
-# Ajourney Character Engine — v0.5
+# Ajourney Character Engine — v0.6
 
 An executable, framework-independent TypeScript foundation for a configurable, incremental RPG character engine and an **independent presentation layer**. It implements the architecture developed through the Ajourney character-engine design conversation.
 
@@ -6,15 +6,17 @@ An executable, framework-independent TypeScript foundation for a configurable, i
 
 ## Quick start
 
-Requirements: **Node.js 20+** and **TypeScript (`tsc`)** available on `PATH` (tested with Node 22).
+Requirements: **Node.js 20+** (tested with Node 22). Run `npm install` to install the pinned TypeScript 5.8.3 development compiler.
 
 ```bash
-npm test           # compile and run 68 automated tests
+npm install        # install the pinned TypeScript compiler
+npm test           # compile and run 89 automated tests
 npm run demo       # Fire Strike / Counter Strike / Heat Resistance example
 npm run benchmark  # bounded property/index/UI benchmark
 npm run benchmark:math # red-green formula propagation benchmark
 npm run benchmark:index # incremental per-field selector index benchmark
 npm run benchmark:hierarchy # reverse-ordered 4,000-node hierarchy import
+npm run benchmark:scenario # 1,109 properties, equipment, 400 operations and save/resume
 npm run web        # browser demo at http://localhost:4173
 ```
 
@@ -22,16 +24,17 @@ npm run web        # browser demo at http://localhost:4173
 
 The **GitHub repository intentionally excludes generated `dist/` artifacts**. Run `npm run build` before launching the compiled demo directly using `node web/serve.mjs`. The optional downloadable ZIP includes compiled artifacts.
 
-## Changes in v0.5
+## Changes in v0.6
 
-- Failed property/subtree removals restore the property, parent links, modifier registrations, operation-group handlers, and event handlers during rollback. Newly registered choices and event handlers also participate in savepoint rollback.
-- Indexed subvalues use **per-field dirty buckets**. Querying `equipped` no longer scans dirty fields such as `weight` or `container`.
-- Batch property imports use an **O(N + parent-links)** topological hierarchy sort, rather than repeatedly rescanning not-yet-inserted children.
-- Cancelling or rolling back a queued operation removes it from the heap instead of keeping stale queue entries around until the next scheduler run.
-- Newly registered property field definitions are deeply cloned to prevent external edits to their expression trees from silently altering installed dependencies.
-- Added independent randomized DAG correctness tests, cancellation tests, and targeted performance benchmarks. **68 tests pass** as of this version.
+- **Portable game snapshot:** `engine.exportGame()` and `Engine.fromGame(snapshot)` now serialize and restore character data, shared library/operation definitions, event counters and unfinished operations. The independent UI sheet still uses `presentation.exportLayout()`. Save files can be round-tripped with ordinary `JSON.stringify` / `JSON.parse`.
+- **Safe interruption restore:** the operation state includes player decisions, cursor position, pending children, immutable target-handler plan, Speed/creation sequence and setup barriers. Restoring a snapshot against different handler registrations is rejected rather than silently resuming the wrong ability.
+- **Validated declarative rules:** new `src/validate.ts` checks expression operators, arity, finite JSON data, operation effects and optional payload types on registration. During setup, a payload can be built incrementally; its schema is enforced before sealing.
+- **Runtime queue changes:** `engine.reviseOperation(id,{speed,payload})` repairs the priority heap, validates values and supports transaction rollback. Cancelled queued operations are restored when a surrounding transaction fails.
+- **Presentation editor primitives:** `addElement`, `moveElement`, `removeElement`, `subscribeLayout`. Tabs and visual elements change without changing character properties. Browser demo has Edit Layout reorder controls, exports complete game JSON as well as layout JSON, and a keyboard-accessible inventory selection fallback.
+- **Expression hot path:** ordinary arithmetic no longer allocates a temporary operand array on every evaluation. A focused microbenchmark shows potential savings, but the dependency invalidation graph remains the major unresolved cost.
+- **Regression coverage:** 89 passing tests plus synthetic 1,109-property scenario with 400 operations, event counts, and mid-execution restore.
 
-These changes do not change the meaning of any game-specific field. `equipped` remains an ordinary configurable boolean, not a hardcoded game mechanic. See `RELEASE_NOTES.md` and `PERFORMANCE.md`.
+This is still an engineering prototype, **not a production-certified game engine**. Full rollback of all structural/event interactions, graph-pruning, a compiled expression representation, comprehensive session migration, an actual visual sheet designer and multi-actor isolation are not complete. See `ROADMAP.md`.
 
 ## Core design in one sentence
 
@@ -114,6 +117,38 @@ The **Inventory** tab now demonstrates moving an item between two UI containers.
 
 The UI also supports `text`, `textTemplate`, expand/collapse, conditional visibility, tabs, a fixed order, optional grid positions, shared light/dark themes, icons and animation preset IDs. Theme/interaction changes never cause character formula recalculation.
 
+## Save and resume a live game
+
+```ts
+// Save independently of the UI sheet:
+const save = JSON.stringify(engine.exportGame());
+const layout = JSON.stringify(presentation.exportLayout());
+
+// Later, including after a player was asked to respond to a reaction:
+const restored = Engine.fromGame(JSON.parse(save));
+// The restored queue preserves Speed and handler cursor ordering.
+const result = restored.run();
+if (result.status === 'waiting' && result.operation) {
+  restored.decide(result.operation.id, 'yes');
+  restored.run();
+}
+```
+
+`exportGame()` is only called while the engine is not running or committing. The target registrations must match the frozen handler plan saved with an interrupted operation. `restoreSession` validates all pending operations before changing an empty engine's execution state.
+
+To maintain custom queue ordering, use `Engine.fromGame()`; `Engine.fromCharacter()` alone only restores the persistent character and its rules, not pending operations.
+
+## Editing a presentation layout
+
+```ts
+presentation.addElement({id:'spellbook_label',type:'text',text:'My Spells'},'overview');
+presentation.moveElement('spellbook_label','combat',0);
+presentation.removeElement('spellbook_label');
+// Only presentation data changed; no character computations were triggered.
+```
+
+For the browser demonstration choose **Edit layout**, then use the arrow buttons to reorder cards. Export layout and game state separately from the sidebar.
+
 ## Example result
 
 Fire Strike deals 10 Heat damage of Potency I. Its target's first registered damage handler offers a reaction. Accepting queues Counter Strike at Speed 8. That deals 3 Health damage to the attacker; Fire Strike resumes at the next handler, Heat Resistance I, which halves 10 to 5; Fire Strike then deals 5 to the defender.
@@ -178,3 +213,7 @@ engine.transaction(()=>{
 ```
 
 **Important:** the supplied code is a reference implementation, not a validated high-load production service. See `PERFORMANCE.md` and `ROADMAP.md` for measured regressions and unfinished robustness work.
+
+## Continuous integration
+
+`.github/workflows/test.yml` runs the TypeScript build, Node regression tests, and synthetic RPG scenario on GitHub pushes and pull requests. This workflow is newly added; its first GitHub-hosted run has not yet been observed and should not be assumed successful until the Actions page reports it.

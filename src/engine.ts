@@ -1,7 +1,9 @@
+import {validateExpr,validateEffects,validatePayload,validateJson} from './validate.js';
 import {BinaryHeap} from './heap.js';
 import {Library} from './library.js';
 import type {Scalar,Json,Expr,FieldSpec,PropertySpec,Property,Selector,Modifier,Change,Diagnostic,ChangeTrigger,EventSpec,EventHandlerSpec,Command,Operation,OperationInput,OperationDefinition,HandlerSpec,HandlerRuntime,Effect,ChoiceSpec} from './types.js';
 export * from './types.js';
+export {validateExpr,validateEffects,validatePayload} from './validate.js';
 
 const path=(id:string,field:string)=>`${id}.${field}`;
 const parts=(key:string):[string,string]=>{const dot=key.lastIndexOf('.');if(dot<1||dot===key.length-1)throw Error(`Expected property.field: ${key}`);return [key.slice(0,dot),key.slice(dot+1)];};
@@ -14,7 +16,7 @@ function expressionRefs(e:Expr,found:Set<string>,self?:string){
   else if('self'in e&&self)found.add(path(self,e.self));
   else if('op'in e)for(const a of e.args)expressionRefs(a,found,self);
 }
-function checkType(field:FieldSpec,value:Json):void {if(value===null)return;if(field.type==='json')return;if(typeof value!==field.type||value instanceof Array)throw Error(`Type mismatch: expected ${field.type}`);if(typeof value==='number'&&!Number.isFinite(value))throw Error('Non-finite numeric value');}
+function checkType(field:FieldSpec,value:Json):void {if(field.type==='json'){validateJson(value,'Property field');return;}if(value===null)return;if(typeof value!==field.type||value instanceof Array)throw Error(`Type mismatch: expected ${field.type}`);if(typeof value==='number'&&!Number.isFinite(value))throw Error('Non-finite numeric value');}
 function matches(trigger:ChangeTrigger,change:Change){if(change.kind!=='value'||trigger.path!==change.path)return false;const a=change.old,b=change.value,v=trigger.value;switch(trigger.test){
   case'changed':return !equal(a,b);case'increased':return isNumber(a)&&isNumber(b)&&b>a;
   case'decreased':return isNumber(a)&&isNumber(b)&&b<a;case'becomes':return equal(b,v)&&!equal(a,b);
@@ -27,6 +29,12 @@ function matches(trigger:ChangeTrigger,change:Change){if(change.kind!=='value'||
 export type QueueOrderRule = {key:'speed'|'sequence'|'payload';field?:string;direction:'asc'|'desc'};
 export type EngineOptions = {maxEventFirings?:number;maxLog?:number;retainCompletedOperations?:boolean;queueOrder?:readonly QueueOrderRule[]};
 export type RunResult = {status:'idle'|'setup'|'waiting'|'limit'|'error';operation?:Operation;steps:number;error?:string};
+/** Session state is saved separately from character properties and from UI layouts. */
+export type SessionSnapshot = {
+  version:1;opSequence:number;queueOrder:QueueOrderRule[];
+  eventCounters:Record<string,{count:number;total:number;armed:boolean}>;
+  operations:Array<Omit<Operation,'plan'> & {plan?:string[]}>;
+};
 
 /** Framework-agnostic calculation, command, event and operation kernel. */
 export class Engine {
@@ -240,14 +248,23 @@ export class Engine {
     if(op==='coalesce'){for(const arg of args){const result=this.eval(arg,ctx,cachedOnly);if(result!==null&&result!==undefined)return result;}return null;}
     if(op==='and'){for(const arg of args)if(!this.eval(arg,ctx,cachedOnly))return false;return true;}
     if(op==='or'){for(const arg of args)if(this.eval(arg,ctx,cachedOnly))return true;return false;}
-    const values=args.map(arg=>this.eval(arg,ctx,cachedOnly));const v=values;
-    switch(op){case'add':return v.reduce<number>((acc,x)=>acc+number(x),0);case'sub':return number(v[0])-number(v[1]);
-      case'mul':return v.reduce<number>((acc,x)=>acc*number(x),1);case'div':{const denom=number(v[1]);if(denom===0)throw Error('Divide by zero');return number(v[0])/denom;}
-      case'floor':return Math.floor(number(v[0]));case'ceil':return Math.ceil(number(v[0]));case'abs':return Math.abs(number(v[0]));case'neg':return -number(v[0]);
-      case'min':return Math.min(...v.map(number));case'max':return Math.max(...v.map(number));
-      case'eq':return equal(v[0],v[1]);case'ne':return !equal(v[0],v[1]);case'lt':return number(v[0])<number(v[1]);
-      case'lte':return number(v[0])<=number(v[1]);case'gt':return number(v[0])>number(v[1]);case'gte':return number(v[0])>=number(v[1]);
-      case'not':return !v[0];case'concat':return v.map(x=>String(x??'')).join('');
+    // Hot path: evaluate operands directly without allocating an args.map array.
+    const v=(i:number)=>this.eval(args[i],ctx,cachedOnly);
+    switch(op){
+      case'add':{let result=0;for(const arg of args)result+=number(this.eval(arg,ctx,cachedOnly));return result;}
+      case'mul':{let result=1;for(const arg of args)result*=number(this.eval(arg,ctx,cachedOnly));return result;}
+      case'sub':return number(v(0))-number(v(1));
+      case'div':{const numerator=number(v(0)),denominator=number(v(1));if(denominator===0)throw Error('Divide by zero');return numerator/denominator;}
+      case'floor':return Math.floor(number(v(0)));case'ceil':return Math.ceil(number(v(0)));
+      case'abs':return Math.abs(number(v(0)));case'neg':return -number(v(0));
+      case'min':{let result=Infinity;for(const arg of args)result=Math.min(result,number(this.eval(arg,ctx,cachedOnly)));return result;}
+      case'max':{let result=-Infinity;for(const arg of args)result=Math.max(result,number(this.eval(arg,ctx,cachedOnly)));return result;}
+      case'eq':return equal(v(0),v(1));case'ne':return !equal(v(0),v(1));
+      case'lt':return number(v(0))<number(v(1));case'lte':return number(v(0))<=number(v(1));
+      case'gt':return number(v(0))>number(v(1));case'gte':return number(v(0))>=number(v(1));
+      case'not':return !v(0);
+      case'concat':{let result='';for(const arg of args)result+=String(this.eval(arg,ctx,cachedOnly)??'');return result;}
+      default:throw Error(`Unknown expression operator: ${String(op)}`);
     }
   }
   set(key:string,value:Json,source?:string):void{
@@ -263,7 +280,7 @@ export class Engine {
   }
   addField(id:string,field:string,config:FieldSpec):void{if(!this.transactionDepth&&!this.committing){this.transaction(()=>this.addField(id,field,config));return;}
     const p=this.require(id),key=path(id,field);if(p.fields[field])throw Error(`Duplicate field ${key}`);
-    if(config.value!==undefined)checkType(config,config.value);
+    if(config.formula)validateExpr(config.formula);else if(config.value!==undefined)checkType(config,config.value);
     this.recordUndo(()=>{if(p.fields[field])this.removeField(id,field);});
     p.fields[field]=structuredClone(config);p.dirty.add(field);
     if(this.eventBindings.has(key))this.pendingOld.set(key,undefined);
@@ -285,6 +302,7 @@ export class Engine {
   setFormula(key:string,formula?:Expr):void{
     if(!this.transactionDepth&&!this.committing){this.transaction(()=>this.setFormula(key,formula));return;}
     const [id,field]=parts(key),p=this.require(id),spec=p.fields[field];if(!spec)throw Error(`Missing field ${key}`);
+    if(formula)validateExpr(formula);
     const previous=spec.formula?structuredClone(spec.formula):undefined,revision=this.version;
     this.recordUndo(()=>{spec.formula=previous;this.rebind(key);this.reconsiderCycles();this.version=revision;});
     this.read(key);this.invalidate(key);spec.formula=formula?structuredClone(formula):undefined;this.rebind(key);this.reconsiderCycles(id);this.version++;
@@ -341,7 +359,7 @@ export class Engine {
   // Properties, hierarchy and indexed metadata
   add(spec:PropertySpec):void{if(!this.transactionDepth&&!this.committing){this.transaction(()=>this.add(spec));return;}
     if(this.properties.has(spec.id))throw Error(`Duplicate property ${spec.id}`);if(spec.parent&&!this.properties.has(spec.parent))throw Error(`Unknown parent ${spec.parent}`);
-    for(const field of Object.values(spec.fields))if(field.formula===undefined&&field.value!==undefined)checkType(field,field.value);
+    for(const field of Object.values(spec.fields)){if(field.formula)validateExpr(field.formula);else if(field.value!==undefined)checkType(field,field.value);}
     const p:Property={...spec,fields:structuredClone(spec.fields),metadata:{...spec.metadata},enabled:spec.enabled??true,suppressions:new Set(),last:new Map(),dirty:new Set(Object.keys(spec.fields)),children:new Set()};
     this.properties.set(p.id,p);if(p.parent)this.properties.get(p.parent)!.children.add(p.id);this.indexProperty(p);
     this.recordUndo(()=>{if(this.properties.has(p.id))this.remove(p.id);});
@@ -490,7 +508,7 @@ export class Engine {
   }
   addModifier(input:Modifier):void{
     if(!this.transactionDepth&&!this.committing){this.transaction(()=>this.addModifier(input));return;}
-    if(this.modifiers.has(input.id))throw Error(`Duplicate modifier ${input.id}`);this.require(input.source);
+    if(this.modifiers.has(input.id))throw Error(`Duplicate modifier ${input.id}`);validateExpr(input.amount);this.require(input.source);
     if('target'in input&&input.target){const [pid,field]=parts(input.target);if(!this.require(pid).fields[field])throw Error(`Unknown modifier field ${input.target}`);}
     this.recordUndo(()=>this.removeModifier(input.id));
     const m=structuredClone(input);this.modifiers.set(m.id,m);
@@ -572,8 +590,10 @@ export class Engine {
   }}
   // Each operation is action-specific. Handler registrations live in TARGET-side indexes only.
   registerOperationDefinition(def:OperationDefinition){if(this.definitions.has(def.id))throw Error(`Duplicate operation definition ${def.id}`);if(!def.triggers.every(t=>Boolean(t.group)!==Boolean(t.property)))throw Error('Each trigger needs exactly one of group/property');
+    validateEffects(def.apply);if(def.payloadSchema)for(const type of Object.values(def.payloadSchema))if(!['number','string','boolean','json'].includes(type))throw Error(`Unknown payload type: ${type}`);
     this.definitions.set(def.id,structuredClone(def));this.recordUndo(()=>this.definitions.delete(def.id));}
   registerHandler(spec:HandlerSpec){if(this.handlers.has(spec.id))throw Error(`Duplicate operation handler ${spec.id}`);this.require(spec.owner);
+    if(spec.when)validateExpr(spec.when);validateEffects(spec.effects);
     const handler:HandlerRuntime={...structuredClone(spec),registration:++this.handlerSequence};this.handlers.set(handler.id,handler);
     this.recordUndo(()=>this.unregisterHandler(handler.id));
     let ids=this.ownerHandlers.get(handler.owner);if(!ids)this.ownerHandlers.set(handler.owner,ids=new Set());ids.add(handler.id);
@@ -603,7 +623,8 @@ export class Engine {
     direct?.set(h.owner,Object.freeze(before.filter(x=>x!==id)));
     this.ownerHandlers.get(h.owner)?.delete(id);this.handlers.delete(id);
   }
-  beginOperation(input:OperationInput):Operation{if(!this.definitions.has(input.definition))throw Error(`Unknown operation definition ${input.definition}`);
+  beginOperation(input:OperationInput):Operation{const definition=this.definitions.get(input.definition);if(!definition)throw Error(`Unknown operation definition ${input.definition}`);
+    validatePayload(input.payload);
     if(!isNumber(input.speed))throw Error('Operation Speed must be a finite number');
     const sequence=++this.opSequence,id=input.id??`op_${sequence}`;if(this.operations.has(id))throw Error(`Duplicate operation ${id}`);
     const op:Operation={id,sequence,definition:input.definition,source:input.source,target:input.target,speed:input.speed,
@@ -614,12 +635,41 @@ export class Engine {
   }
   /** Setup barrier: no operation runs until EVERY outstanding setup operation has been sealed. */
   sealOperation(id:string){const op=this.operations.get(id);if(!op||op.state!=='setup')throw Error(`Operation not in setup: ${id}`);
+    validatePayload(op.payload,this.definitions.get(op.definition)?.payloadSchema);
     this.recordUndo(()=>{this.ready.remove(op);op.state='setup';this.setupCount++;});
     op.state='ready';this.setupCount--;this.ready.push(op);this.trace(`Queued ${op.definition} ${op.id} speed ${op.speed}`);return op;
   }
-  submit(input:OperationInput){const op=this.beginOperation(input);return this.sealOperation(op.id);}
+  submit(input:OperationInput){const op=this.beginOperation(input);try{return this.sealOperation(op.id);}catch(error){this.cancelOperation(op.id);throw error;}}
   cancelOperation(id:string){const op=this.operations.get(id);if(!op)return;if(op.state==='completed'||op.state==='cancelled')return;
-    if(op.state==='setup')this.setupCount--;else this.ready.remove(op);op.state='cancelled';this.trace(`Cancelled ${op.id}`);if(!this.options.retainCompletedOperations)this.operations.delete(op.id);
+    const prior=op.state,queued=prior==='ready'||prior==='suspended';
+    this.recordUndo(()=>{
+      this.operations.set(op.id,op);op.state=prior;
+      if(prior==='setup')this.setupCount++;else if(queued)this.ready.push(op);
+    });
+    if(op.state==='setup')this.setupCount--;else this.ready.remove(op);
+    op.state='cancelled';this.trace(`Cancelled ${op.id}`);
+    if(!this.options.retainCompletedOperations)this.operations.delete(op.id);
+  }
+  /** Change queued Speed/payload with heap repair. Use this instead of directly mutating queued priority fields. */
+  reviseOperation(id:string,patch:{speed?:number;payload?:Record<string,Json>}):void{
+    if(!this.transactionDepth&&!this.committing){this.transaction(()=>this.reviseOperation(id,patch));return;}
+    const op=this.operations.get(id);
+    if(!op||!['setup','ready','suspended','waiting','failed'].includes(op.state))throw Error(`Operation cannot be revised: ${id}`);
+    if(this.running)throw Error('Cannot revise a queued operation during scheduler execution');
+    const speed=patch.speed??op.speed;
+    if(!isNumber(speed))throw Error('Revised Speed must be finite');
+    const payload={...op.payload,...structuredClone(patch.payload??{})};
+    validatePayload(payload,op.state==='setup'?undefined:this.definitions.get(op.definition)?.payloadSchema);
+    const priorSpeed=op.speed,priorPayload=op.payload;
+    const queued=op.state==='ready'||op.state==='suspended';
+    this.recordUndo(()=>{
+      if(queued)this.ready.remove(op);
+      op.speed=priorSpeed;op.payload=priorPayload;
+      if(queued)this.ready.push(op);
+    });
+    if(queued)this.ready.remove(op);
+    op.speed=speed;op.payload=payload;
+    if(queued)this.ready.push(op);
   }
   /** Evaluate one data-defined effect (no user code execution or eval). */
   private effects(op:Operation,owner:string,effects:readonly Effect[]):void{
@@ -742,15 +792,98 @@ export class Engine {
   handlers:[...this.handlers.values()].map(({registration,...handler})=>structuredClone(handler)),
   choices:[...this.choices.values()].map(c=>structuredClone(c))};}
   /** Restore a character into a fresh instance. Shared library/operation definitions load separately. */
-  static fromCharacter(snapshot:ReturnType<Engine['exportCharacter']>):Engine{
+  static fromCharacter(snapshot:ReturnType<Engine['exportCharacter']>,options:EngineOptions={}):Engine{
     if(snapshot.version!==1)throw Error(`Unsupported character snapshot version ${snapshot.version}`);
-    const engine=new Engine();engine.addMany(snapshot.properties.map(({suppressions,...rest})=>rest));
+    const engine=new Engine(options);engine.addMany(snapshot.properties.map(({suppressions,...rest})=>rest));
     for(const record of snapshot.properties)for(const reason of record.suppressions??[])engine.activate(record.id,false,reason);
     for(const modifier of snapshot.modifiers??[])engine.addModifier(modifier);
     for(const event of snapshot.events??[])engine.registerEvent(event);
     for(const handler of snapshot.eventHandlers??[])engine.registerEventHandler(handler);
     for(const handler of snapshot.handlers??[])engine.registerHandler(handler);
     for(const choice of snapshot.choices??[])engine.registerChoice(choice);
+    return engine;
+  }
+  /** Save the execution cursor, pending decisions and runnable queue WITHOUT copying property state. */
+  exportSession():SessionSnapshot{
+    if(this.running||this.transactionDepth||this.committing)throw Error('Cannot save an executing or uncommitted game');
+    return {version:1,opSequence:this.opSequence,queueOrder:structuredClone(this.queueOrder) as QueueOrderRule[],
+      eventCounters:Object.fromEntries([...this.eventCounters].map(([id,state])=>[id,{...state}])),
+      operations:[...this.operations.values()].filter(op=>op.state!=='completed'&&op.state!=='cancelled')
+        .map(op=>({...structuredClone(op),plan:op.plan?[...op.plan]:undefined}))};
+  }
+  /** Validate the whole snapshot BEFORE changing the engine; refuse changed rule registrations. */
+  restoreSession(snapshot:SessionSnapshot):void{
+    if(this.running||this.transactionDepth||this.committing||this.operations.size||this.ready.size)
+      throw Error('Restore requires an idle engine with no existing operations');
+    if(!snapshot||snapshot.version!==1||!Number.isSafeInteger(snapshot.opSequence)||snapshot.opSequence<0)
+      throw Error('Unsupported or malformed session snapshot');
+    if(JSON.stringify(snapshot.queueOrder)!==JSON.stringify(this.queueOrder))throw Error('Session scheduler policy does not match engine');
+    const counterEntries=Object.entries(snapshot.eventCounters??{});
+    if(counterEntries.length!==this.eventCounters.size)throw Error('Session event definitions do not match engine');
+    for(const [id,c] of counterEntries){
+      if(!this.eventCounters.has(id)||!c||!Number.isSafeInteger(c.count)||c.count<0||
+        !Number.isFinite(c.total)||c.total<0||typeof c.armed!=='boolean')throw Error(`Invalid event counter ${id}`);
+    }
+    if(!Array.isArray(snapshot.operations))throw Error('Session operations must be an array');
+    const ids=new Set<string>(),sequences=new Set<number>();let maxSequence=0;
+    const validStates=new Set(['setup','ready','suspended','waiting','failed']);
+    const prepared:Operation[]=[];
+    for(const raw of snapshot.operations){
+      if(!raw||typeof raw!=='object'||typeof raw.id!=='string'||!raw.id||ids.has(raw.id)||
+        !Number.isSafeInteger(raw.sequence)||raw.sequence<=0||sequences.has(raw.sequence)||
+        !Number.isFinite(raw.speed)||!validStates.has(raw.state)||
+        !Number.isSafeInteger(raw.triggerIndex)||!Number.isSafeInteger(raw.handlerIndex))
+        throw Error('Invalid operation in session');
+      ids.add(raw.id);sequences.add(raw.sequence);maxSequence=Math.max(maxSequence,raw.sequence);
+      const def=this.definitions.get(raw.definition);
+      if(!def)throw Error(`Unknown session operation definition: ${raw.definition}`);
+      validatePayload(raw.payload,raw.state==='setup'?undefined:def.payloadSchema);
+      if(raw.triggerIndex<0||raw.triggerIndex>def.triggers.length||raw.handlerIndex<0||
+        (raw.triggerIndex===def.triggers.length&&raw.handlerIndex!==0))throw Error('Invalid session execution cursor');
+      if(raw.state==='waiting'){
+        const w=raw.waiting;
+        if(!w||typeof w.prompt!=='string'||!Array.isArray(w.choices)||
+          !w.choices.every(c=>typeof c==='string'&&c.length>0)||
+          !w.choices.every(c=>Array.isArray(w.effects?.[c])))throw Error('Invalid pending player decision');
+        for(const effects of Object.values(w.effects))validateEffects(effects);
+        validateEffects(w.remaining);
+      }else if(raw.waiting)throw Error('Unexpected decision on a nonwaiting operation');
+      if(raw.plan!==undefined){
+        if(raw.triggerIndex>=def.triggers.length||!Array.isArray(raw.plan)||
+          !raw.plan.every(id=>typeof id==='string')||raw.handlerIndex>raw.plan.length)
+          throw Error('Invalid session handler cursor');
+        const trigger=def.triggers[raw.triggerIndex];
+        const owner=trigger.on==='target'?raw.target:trigger.on==='source'?raw.source:trigger.on;
+        const current=trigger.group?this.groups.get(owner)?.get(trigger.group)??[]:
+          this.directHandlers.get(owner)?.get(trigger.property!)??[];
+        if(raw.plan.length!==current.length||raw.plan.some((id,i)=>id!==current[i]))
+          throw Error('Session handler plan changed; refusing unsafe resume');
+      }else if(raw.handlerIndex!==0)throw Error('Session handler cursor needs a plan');
+      const copy=structuredClone(raw) as Operation;
+      if(copy.plan)copy.plan=Object.freeze([...copy.plan]);
+      prepared.push(copy);
+    }
+    if(maxSequence>snapshot.opSequence)throw Error('Session sequence counter is behind operation IDs');
+    // No mutations above this point. A valid snapshot is restored as one logical operation.
+    this.opSequence=snapshot.opSequence;
+    for(const [id,state] of counterEntries)this.eventCounters.set(id,{...state});
+    for(const op of prepared){
+      this.operations.set(op.id,op);
+      if(op.state==='setup')this.setupCount++;
+      else if(op.state==='ready'||op.state==='suspended')this.ready.push(op);
+    }
+  }
+  /** Portable game snapshot. A sheet layout stays a separate presentation artifact. */
+  exportGame(){return {version:1 as const,character:this.exportCharacter(),
+    definitions:{library:[...this.library.definitions.values()].map(x=>structuredClone(x)),
+      operations:[...this.definitions.values()].map(x=>structuredClone(x))},
+    session:this.exportSession()};}
+  static fromGame(snapshot:ReturnType<Engine['exportGame']>):Engine{
+    if(!snapshot||snapshot.version!==1)throw Error('Unsupported game snapshot version');
+    const engine=Engine.fromCharacter(snapshot.character,{queueOrder:snapshot.session.queueOrder});
+    for(const definition of snapshot.definitions.library)engine.library.add(definition);
+    for(const definition of snapshot.definitions.operations)engine.registerOperationDefinition(definition);
+    engine.restoreSession(snapshot.session);
     return engine;
   }
 }

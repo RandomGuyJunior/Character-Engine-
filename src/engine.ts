@@ -1,6 +1,9 @@
 import {validateExpr,validateEffects,validatePayload,validateJson} from './validate.js';
 import {BinaryHeap} from './heap.js';
 import {Library} from './library.js';
+import {MergeRuntime} from './merging.js';
+import type {MergeGroupDefinition,MergeContribution,ConditionDefinition,ConditionInstance} from './merging.js';
+export * from './merging.js';
 import type {Scalar,Json,Expr,FieldSpec,PropertySpec,Property,Selector,Modifier,Change,Diagnostic,ChangeTrigger,EventSpec,EventHandlerSpec,Command,Operation,OperationInput,OperationDefinition,HandlerSpec,HandlerRuntime,Effect,ChoiceSpec} from './types.js';
 export * from './types.js';
 export {validateExpr,validateEffects,validatePayload} from './validate.js';
@@ -39,6 +42,7 @@ export type SessionSnapshot = {
 /** Framework-agnostic calculation, command, event and operation kernel. */
 export class Engine {
   readonly library=new Library();
+  readonly merging=new MergeRuntime((group,value)=>this.set(group.output,value,'merge:'+group.id),undo=>this.recordUndo(undo));
   readonly properties=new Map<string,Property>();
   readonly indexes=new Map<string,Map<Scalar,Set<string>>>();
   // Subvalues are indexed lazily by field name, including calculated fields.
@@ -182,6 +186,24 @@ export class Engine {
       try{fn(changes);}catch(error){this.diagnostics.push({code:'subscriber_error',message:String(error)});}
     }
   }
+  /** Merge outputs are normal stored number fields, initialized to zero. */
+  registerMergeGroup(def:MergeGroupDefinition):void{this.transaction(()=>{
+    const [id,field]=parts(def.output),p=this.require(id),f=p.fields[field];
+    if(!f||f.type!=='number'||f.formula)throw Error('Merge output must be a stored number field: '+def.output);
+    if(this.read(def.output)!==0)throw Error('New merge output must start at zero');
+    this.merging.registerGroup(def);
+  });}
+  addMergeContribution(input:Omit<MergeContribution,'active'> & {active?:boolean}):void{this.transaction(()=>{
+    this.require(input.source);this.merging.add({...input,active:input.active??this.active(input.source)});
+  });}
+  removeMergeContribution(id:string):void{this.transaction(()=>this.merging.remove(id));}
+  registerCondition(def:ConditionDefinition):void{this.transaction(()=>this.merging.registerCondition(def));}
+  applyCondition(input:{id:string;definition:string;source:string;remaining?:number}):ConditionInstance{
+    return this.transaction(()=>this.merging.applyCondition(input));
+  }
+  removeCondition(id:string):void{this.transaction(()=>this.merging.removeCondition(id));}
+  setConditionActive(id:string,active:boolean):void{this.transaction(()=>this.merging.setConditionActive(id,active));}
+  advanceConditions(event:string):string[]{return this.transaction(()=>this.merging.tick(event));}
   require(id:string):Property{const p=this.properties.get(id);if(!p)throw Error(`Missing property ${id}`);return p;}
   active(id:string){const p=this.properties.get(id);return !!p&&p.enabled&&p.suppressions.size===0;}
   inspect(key:string){const [id,field]=parts(key),p=this.properties.get(id);if(!p)return {exists:false,active:false,value:undefined,reasons:['missing']};return {exists:field in p.fields,active:this.active(id),value:p.last.get(field)??p.fields[field]?.value,reasons:[...p.suppressions]};}
@@ -419,6 +441,7 @@ export class Engine {
       });
       if(p.parent)this.require(p.parent).children.delete(id);this.unindexProperty(p);this.properties.delete(id);
       for(const field of Object.keys(p.fields)){const key=path(id,field),refs=this.forward.get(key);if(refs)for(const ref of refs)this.reverse.get(ref)?.delete(key);this.forward.delete(key);this.invalidate(key);}
+      this.merging.removeSource(id);
       this.refreshSelectorsFor(id);this.reconsiderCycles();this.structural({kind:'structure',path:`@property:${id}`,property:id,value:'removed'});
     });
   }
@@ -478,6 +501,7 @@ export class Engine {
     });
     if(reason==='manual')p.enabled=enabled;else if(enabled)p.suppressions.delete(reason);else p.suppressions.add(reason);
     if(was===this.active(id))return;
+    this.merging.setSourceActive(id,this.active(id));
     for(const field of Object.keys(p.fields)){const key=path(id,field);this.invalidate(key);this.fieldGeneration.set(key,++this.generation);}
     for(const mid of this.selectorsBySource.get(id)??[])for(const target of this.modifierTargets.get(mid)??[])this.invalidate(target);
     this.refreshSelectorsFor(id);this.reconsiderCycles();this.structural({kind:'activation',path:`@active:${id}`,property:id,old:was,value:this.active(id)});
@@ -698,6 +722,11 @@ export class Engine {
         case'decision':{if(!step.choices.length)throw Error('Decision has no choices');op.waiting={prompt:step.prompt,choices:Object.freeze([...step.choices]),effects:step.onChoice,handlerOwner:owner,remaining:effects.slice(i+1)};
           op.state='waiting';this.trace(`${op.id} waiting: ${step.prompt}`);return;}
         case'submitTargets':throw Error('Multi-target submissions require the Encounter scheduler');
+        case'applyCondition':{
+          const id=text(this.eval(step.id,ctx)),source=step.source?text(this.eval(step.source,ctx)):op.id;
+          this.applyCondition({id,source,definition:step.definition});break;
+        }
+        case'tickConditions':{this.advanceConditions(text(this.eval(step.event,ctx)));break;}
         case'cancel':op.state='cancelled';return;
       }
     }
@@ -797,7 +826,7 @@ export class Engine {
   })),modifiers:[...this.modifiers.values()].map(m=>structuredClone(m)),events:[...this.events.values()].map(e=>structuredClone(e)),
   eventHandlers:[...this.eventHandlers.values()].map(h=>structuredClone(h)),
   handlers:[...this.handlers.values()].map(({registration,...handler})=>structuredClone(handler)),
-  choices:[...this.choices.values()].map(c=>structuredClone(c))};}
+  choices:[...this.choices.values()].map(c=>structuredClone(c)),merging:this.merging.snapshot()};}
   /** Restore a character into a fresh instance. Shared library/operation definitions load separately. */
   static fromCharacter(snapshot:ReturnType<Engine['exportCharacter']>,options:EngineOptions={}):Engine{
     if(snapshot.version!==1)throw Error(`Unsupported character snapshot version ${snapshot.version}`);
@@ -808,6 +837,7 @@ export class Engine {
     for(const handler of snapshot.eventHandlers??[])engine.registerEventHandler(handler);
     for(const handler of snapshot.handlers??[])engine.registerHandler(handler);
     for(const choice of snapshot.choices??[])engine.registerChoice(choice);
+    if(snapshot.merging)engine.transaction(()=>engine.merging.restore(snapshot.merging));
     return engine;
   }
   /** Save the execution cursor, pending decisions and runnable queue WITHOUT copying property state. */

@@ -62,6 +62,10 @@ const json=editor.exportJSON();
 - Existing runtime safety constraints reject executable HTML event attributes, unsupported tags and dangerous style patterns. Do not treat these checks as a comprehensive sanitizer for arbitrary untrusted SVG, CSS or remotely linked assets.
 - The current implementation is single-user authoring. Collaborative editing, independent merge conflicts, multi-document composition libraries and incremental structural DOM diffing are later stages.
 
+## Performance benchmark
+
+Run `npm run benchmark:editor` to measure 4,000 edits on a 3,000-node composition, undo/redo over a 50-entry history, and exported document size. The benchmark produces numeric measurements rather than enforcing hardware-specific thresholds; compare results on the same machine and Node version. Collection-scoped `items()` and `count()` prevent unnecessary cloning of unrelated mappings, tracks and timeline records when browsing the editor.
+
 ## Tests
 
 \`test/visual-editor.test.ts\` exercises referential rename propagation through nested actions, deletion and cascade cleanup, hierarchy cycles, immutable snapshots, undo/redo branches, import rollback, and 5,000 consecutive edits with a history limit.

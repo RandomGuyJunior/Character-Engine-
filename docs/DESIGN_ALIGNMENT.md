@@ -1,4 +1,4 @@
-# Ajourney Character Engine — design alignment (v0.16)
+# Ajourney Character Engine — design alignment (v0.17)
 
 This is the current implementation-to-design map. The design is based on our character-engine discussions and checked against the repository source and tests. **Do not treat a planned capability as implemented.** Ajourney's game rules are one consumer of a game-agnostic engine, not its hardcoded schema.
 
@@ -27,7 +27,7 @@ This is the current implementation-to-design map. The design is based on our cha
 
 The design is broader than the present implementation. The remaining work is recorded here and prioritized in [Roadmap](../ROADMAP.md):
 
-1. **State/transaction correctness:** cross-stage action atomicity where required, full rollback fuzzing, stronger encapsulation, concurrency and permissions.
+1. **State/transaction correctness:** v0.17 restores revisions on failed savepoints and validates event registration, but cross-stage action atomicity, comprehensive rollback fuzzing, stronger encapsulation, concurrency and permissions remain open.
 2. **Computation:** branch-aware dynamic dependencies, compiler/VM evaluation only if benchmarked faster, highly blocked queue wake-up indexing.
 3. **Generic aggregation:** custom merge strategies and hierarchy reducers beyond additive sum; incremental source changes under every possible calculated/conditional branch; configurable source ownership policies.
 4. **Conditions:** same-instance refresh/extend/replace now implemented; strongest/across-definition reapplication, more expiration policies and consistent multiplayer state remain.
@@ -48,4 +48,4 @@ The design is broader than the present implementation. The remaining work is rec
 
 ## Source of truth
 
-The current [API](API.md) documents available methods. [Requirements](REQUIREMENTS.md) differentiates implemented and partial support. [Performance](../PERFORMANCE.md) describes measurement boundaries, and [Release notes](../RELEASE_NOTES.md) preserve the historical milestones. The source and tests remain authoritative for exact runtime behavior.
+The current [API](API.md) documents available methods. [Requirements](REQUIREMENTS.md) differentiates implemented and partial support. [Performance](../PERFORMANCE.md) describes measurement boundaries, and [Release notes](../RELEASE_NOTES.md) preserve the historical milestones. The source and tests remain authoritative for exact runtime behavior. Consult [Production readiness](PRODUCTION_READINESS.md) before labeling this foundation ready for untrusted or multi-user deployments.

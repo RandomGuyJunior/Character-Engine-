@@ -99,7 +99,7 @@ Changing an item's weight or a container's capacity may produce an overloaded st
 - Rare addition/removal or compound structural transaction: full rebuild for correctness.
 - Rules are indexed by their owning container; no repeated scan of every rule.
 - No per-turn polling or browser animation-frame involvement.
-- On one GitHub Actions Node 22 run, 5,000-item cache construction took approximately 7.14 ms and 1,000 shallow-tree moves took 7.94 ms in total (7.94 µs per move), with zero Engine field reads during those moves. These figures are not worst-case or cross-device guarantees.
+- Across two GitHub Actions Node 22 runs, 5,000-item cache construction took ~7.14–10.13 ms and 1,000 shallow-tree moves took ~7.94–11.63 ms total (~7.94–11.63 µs/move), with zero Engine field reads during those moves. These figures are not worst-case or cross-device guarantees.
 - Source-field values may be stored or calculated. Admission of a *new* calculated source under an existing container is rejected until it can be evaluated; add at the root, then move it.
 - The cache is a derived index; it is not saved as authoritative character state.
 

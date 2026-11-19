@@ -27,6 +27,7 @@ npm run benchmark:scenario
 npm run benchmark:encounter
 npm run benchmark:editor
 npm run benchmark:containers
+npm run benchmark:conditions
 ```
 
 The scripts compile first. For consistent results, pin the Node version, run repeated independent processes, record JIT warm-up/GC conditions, and measure tail latency (p95/p99) and retained heap—not just a single total time.
@@ -58,6 +59,10 @@ The v0.15 CI suite passed **186 tests** on the implementation branch, including 
 - Cached binary merge source update: constant-time aggregate bookkeeping on average (excluding downstream publication and large-number arithmetic).
 
 **Container performance:** `ContainerRuntime` now caches recursive numeric sums; normal moves update affected ancestors rather than scanning the full contained subtree. A focused 1,000-item test asserts that 100 moves do not re-read all child weights. A reproducible 5,000-item/1,000-move benchmark is available (`npm run benchmark:containers`). **Two GitHub Actions Node 22 runs** measured ~7.14–10.13 ms initial aggregate build and ~7.94–11.63 ms for 1,000 internal moves (~7.94–11.63 µs/move), with zero Engine field reads during the measured moves. This is shallow-tree, single-run evidence only; do not infer p99 latency or real-game performance from it. See [Container guide](docs/CONTAINERS.md).
+
+## Condition reapplication benchmark (v0.16)
+
+Run `npm run benchmark:conditions` to measure creation of 3,000 independent timed condition instances and 12,000 same-ID refresh operations. It verifies no duplicate instances or contributions and no character revision changes during renewal. This is a single-threaded microbenchmark, not a bound on effect installation or Encounter latency.
 
 ## Profiling priorities
 

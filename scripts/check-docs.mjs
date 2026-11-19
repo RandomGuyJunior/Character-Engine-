@@ -25,12 +25,12 @@ for(const file of docs) {
   }
 }
 const methods={
-'src/engine.ts':['addMany','setFormula','addModifier','registerEventHandler','registerOperationDefinition','registerHandler','handlerPlan','beginOperation','sealOperation','submit','reviseOperation','run','decide','retryOperation','exportCharacter','exportSession','exportGame','restoreSession','fromGame','choose','coordinate','attachOperationQueue','registerMergeGroup','addMergeContribution','removeMergeContribution','registerCondition','applyCondition','removeCondition','setConditionActive','advanceConditions'],
+'src/engine.ts':['registerHierarchyGuard','addMany','setFormula','addModifier','registerEventHandler','registerOperationDefinition','registerHandler','handlerPlan','beginOperation','sealOperation','submit','reviseOperation','run','decide','retryOperation','exportCharacter','exportSession','exportGame','restoreSession','fromGame','choose','coordinate','attachOperationQueue','registerMergeGroup','addMergeContribution','removeMergeContribution','registerCondition','applyCondition','removeCondition','setConditionActive','advanceConditions'],
 'src/encounter.ts':['addCharacter','join','registerAction','eligible','begin','seal','submit','submitFromCharacter','registerQueueFilter','unregisterQueueFilter','listQueueFilters','run','decide','exportSession','restoreSession'],
 'src/presentation.ts':['view','addElement','moveElement','removeElement','dispatch','exportLayout','dispose'],
 'src/visual.ts':['sync','view','press','reset','snapshot','restore','animated','takeDirty','dispose'],
 'src/library.ts':['prepare','select','add'],
-'src/visual-composition.ts':['dispatch','snapshot','restore','dispose'],
+'src/containers.ts':['total','canMove','move','canRemove','violations','rebuild','exportConfiguration','dispose'],\n'src/visual-composition.ts':['dispatch','snapshot','restore','dispose'],
 'src/visual-dom.ts':['patch','play','control','dispose'],
 'src/visual-editor.ts':['items','count','get','insert','update','replaceItem','move','rename','remove','replace','undo','redo','subscribe','exportJSON']
 };

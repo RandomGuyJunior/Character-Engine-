@@ -44,7 +44,7 @@ See [Release notes](../RELEASE_NOTES.md) for version-by-version changes and the 
 
 The current generic visual pipeline is [CompositionRuntime](COMPOSITION.md) with the [v0.14 editor](EDITOR.md). [VisualRuntime](VISUAL.md) is a legacy shape-specific compatibility interface.
 
-## Additional proposed requirement: containers
+## Container aggregation and constraints — initial implementation
 
 **Initially implemented:** numeric recursive aggregate caching, child exclusion, and declarative insert/remove/state rules on the existing parent/children hierarchy. No second item registry is stored. **Still missing:** arbitrary reducers, multiplayer transfer authorization, fully encapsulated public hierarchy/maps, and UI/editor integration. See [Containers](CONTAINERS.md) and [Roadmap](../ROADMAP.md).
 

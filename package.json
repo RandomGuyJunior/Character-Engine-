@@ -19,7 +19,8 @@
     "demo:encounter": "npm run build && node dist/examples/encounter-life-siphon.js",
     "benchmark:encounter": "npm run build && node dist/examples/benchmark-encounter.js",
     "benchmark:editor": "npm run build && node dist/examples/benchmark-editor.js",
-    "benchmark:containers": "npm run build && node dist/examples/benchmark-containers.js"
+    "benchmark:containers": "npm run build && node dist/examples/benchmark-containers.js",
+    "benchmark:conditions": "npm run build && node dist/examples/benchmark-condition-reapplication.js"
   },
   "devDependencies": {
     "typescript": "5.8.3"

@@ -1,11 +1,12 @@
 import {performance} from 'node:perf_hooks';
 import {Engine,C,R,E} from '../src/engine.js';
 import {ContainerRuntime} from '../src/containers.js';
+import type {PropertySpec} from '../src/types.js';
 
 /** Reproducible single-process microbenchmark, not a target-device guarantee. */
 const count=5000,moves=1000;
 const engine=new Engine();
-const properties=[
+const properties:PropertySpec[]=[
  {id:'root',fields:{mass:{type:'number' as const,value:0},capacity:{type:'number' as const,value:1000000}}},
  {id:'left',parent:'root',fields:{mass:{type:'number' as const,value:1}}},
  {id:'right',parent:'root',fields:{mass:{type:'number' as const,value:1}}},

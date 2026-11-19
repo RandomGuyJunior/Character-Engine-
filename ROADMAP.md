@@ -1,8 +1,8 @@
-# Ajourney Character Engine — current roadmap (v0.16)
+# Ajourney Character Engine — current roadmap (v0.17)
 
 This is the **current-state** planning document. For what earlier releases added or lacked, see [Release notes](RELEASE_NOTES.md). For a requirement-by-requirement status, see [Requirements matrix](docs/REQUIREMENTS.md). Design history must not be mistaken for today's implementation state.
 
-**Status:** a tested configurable engine and presentation baseline, **not** production-certified. No benchmark or test count alone establishes general correctness, security, latency or browser compatibility.
+**Status:** a tested configurable engine and presentation baseline, **not** production-certified. Follow the explicit [production release gate](docs/PRODUCTION_READINESS.md) before declaring production readiness. No benchmark or test count alone establishes general correctness, security, latency or browser compatibility.
 
 ## Implemented foundations
 
@@ -17,8 +17,8 @@ This is the **current-state** planning document. For what earlier releases added
 ## Priority 0 — correctness and safety
 
 1. **Multi-stage atomicity:** a multi-target/multi-stage action currently commits effect lists separately. Define sequential versus atomic action semantics, and implement/test full rollback only for actions explicitly requiring it.
-2. **Rollback coverage:** use randomized state-machine tests against a reference model for graph edits, event chains, condition lifecycle, queue operations, actor membership and multi-actor failures. Cover all public mutation pathways, not just selected cases.
-3. **Encapsulation and safe input:** public Maps/records can still be mutated outside APIs; imported saves, configuration JSON, external CSS/SVG and user-defined expressions need stronger size bounds and validation. The visual DOM adapter is **not** a complete sanitizer for untrusted documents.
+2. **Rollback coverage:** v0.17 restores public revision across failed savepoints and adds a randomized state oracle, but more is required: faults at every graph, event, condition, Encounter queue and cross-actor step, including full observer/cache invariants.
+3. **Encapsulation and safe input:** v0.17 validates registered events, commands and policies more strictly. Public Maps/records remain externally mutable; snapshots, browser CSS/SVG and hostile configuration require deeper validation. The visual DOM adapter is **not** a complete sanitizer.
 4. **Persistence and migrations:** explicit schema-version policies for character/session/visual configuration, cross-version migration tests and deterministic replay traces. Current snapshot compatibility checks reject many mismatches rather than migrating.
 5. **Condition behavior:** implemented same-instance `reject`, `refresh`, `extend` and `replace`, while separate IDs accumulate independently. Remaining: strongest/across-definition precedence, pause-on-suppression options, richer expiry policies, source-specific refreshing rules and reference-oracle coverage of complex lifetimes.
 6. **Concurrency and permissions:** multiple users acting on one Encounter, decision ownership, authorization, synchronization, and external side-effect boundaries remain outside the current test guarantees.
@@ -39,6 +39,8 @@ This is the **current-state** planning document. For what earlier releases added
 4. **Non-scalar data:** richer typed JSON/object operations, well-defined serialization/comparison and permission-aware validation.
 
 ## Verification gates
+
+[Production-readiness gate matrix](docs/PRODUCTION_READINESS.md) is the release acceptance checklist. No passing test count alone closes it.
 
 - **Functional gate:** independent oracles for formulas, selectors, aggregation, scheduling and all source-lifetime events.
 - **Transaction gate:** failing at every operation step leaves the defined observable state unchanged; multi-actor effect-step atomicity is already tested but is not proof of action-wide atomicity.

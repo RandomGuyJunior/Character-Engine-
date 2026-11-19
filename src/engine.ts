@@ -262,7 +262,7 @@ export class Engine {
   private commit(publish=true):Change[][]{if(this.committing)return [];this.committing=true;let rounds=0;const notifications:Change[][]=[];try{
     while(this.pendingOld.size||this.pendingStructural.length){if(++rounds>this.options.maxEventFirings)throw Error('Change/event propagation limit reached');
       const previous=[...this.pendingOld];this.pendingOld.clear();const changes=this.pendingStructural.splice(0);const sources=this.pendingSource;this.pendingSource=new Map();
-      for(const [key,old] of previous){const value=this.read(key);if(!equal(old,value)){const [id,field]=parts(key);changes.push({kind:'value',path:key,property:id,field,old,value,source:sources.get(key)});}}
+      for(const [key,old] of previous){const value=this.readInternal(key);if(!equal(old,value)){const [id,field]=parts(key);changes.push({kind:'value',path:key,property:id,field,old,value,source:sources.get(key)});}}
       if(!changes.length)continue;
       notifications.push(changes);
       for(const change of changes)if(change.kind==='value'){
@@ -284,7 +284,7 @@ export class Engine {
   registerMergeGroup(def:MergeGroupDefinition):void{this.transaction(()=>{
     const [id,field]=parts(def.output),p=this.mutableProperty(id),f=p.fields[field];
     if(!f||f.type!=='number'||f.formula)throw Error('Merge output must be a stored number field: '+def.output);
-    if(this.read(def.output)!==0)throw Error('New merge output must start at zero');
+    if(this.readInternal(def.output)!==0)throw Error('New merge output must start at zero');
     this.merging.registerGroup(def);
     this.mergeOutputs.add(def.output);this.recordUndo(()=>this.mergeOutputs.delete(def.output));
   });}
@@ -416,7 +416,12 @@ export class Engine {
     const p=this.#propertiesStore.get(id);return !!p&&p.enabled&&p.suppressions.size===0;}
   inspect(key:string){const [id,field]=parts(key),p=this.#propertiesStore.get(id);if(!p)return {exists:false,active:false,value:undefined,reasons:['missing']};return {exists:field in p.fields,active:this.active(id),value:p.last.get(field)??p.fields[field]?.value,reasons:[...p.suppressions]};}
   /** Inactive/missing fields are absent from EFFECTIVE computations; inspect retains the snapshot. */
-  read(key:string):Json|undefined{const [id,field]=parts(key),p=this.#propertiesStore.get(id);if(!p||!this.active(id)||!p.fields[field])return undefined;
+  /** External reads never return a live mutable JSON object from the cache. */
+  read(key:string):Json|undefined{
+   const value=this.readInternal(key);
+   return value!==null&&typeof value==='object'?structuredClone(value):value;
+  }
+  private readInternal(key:string):Json|undefined{const [id,field]=parts(key),p=this.#propertiesStore.get(id);if(!p||!this.active(id)||!p.fields[field])return undefined;
     if(!p.dirty.has(field))return this.badFields.has(key)?undefined:p.last.get(field);
     return this.calculateIterative(key);
   }
@@ -446,11 +451,11 @@ export class Engine {
     return p&&this.active(id)&&!this.badFields.has(key)?p.last.get(field):undefined;
   }
   private computeNode(key:string,p:Property,field:string){const wasBad=this.badFields.has(key),hadValue=p.last.has(field),previous=p.last.get(field);
-    try{const spec=p.fields[field];let value:Json|undefined=spec.formula?this.eval(spec.formula,{self:p.id},true):spec.value??null;
+    try{const spec=p.fields[field];let value:Json|undefined=spec.formula?this.evalInternal(spec.formula,{self:p.id},true):spec.value??null;
       if(value===undefined)throw Error(`Dependency missing in ${key}`);
       const mids=this.modifiersByTarget.get(key);
       if(mids)for(const id of mids){const modifier=this.#modifiersStore.get(id);if(!modifier||!this.active(modifier.source))continue;
-        const amt=this.eval(modifier.amount,{self:modifier.source},true);if(amt===undefined)throw Error(`Modifier operand missing: ${id}`);
+        const amt=this.evalInternal(modifier.amount,{self:modifier.source},true);if(amt===undefined)throw Error(`Modifier operand missing: ${id}`);
         switch(modifier.mode){case'add':value=number(value)+number(amt);break;case'min':value=Math.min(number(value),number(amt));break;
           case'max':value=Math.max(number(value),number(amt));break;case'replace':value=amt;break;}
       }
@@ -464,37 +469,42 @@ export class Engine {
       this.#diagnosticStore.push({code:'calculation_error',property:p.id,path:key,message:String(error)});
     }finally{this.forcedDirty.delete(key);}
   }
+  /** Evaluation is externally safe without cloning intermediate operands. */
   eval(expr:Expr,ctx?:{op?:Operation;self?:string;resolve?:(kind:'ref'|'self'|'source'|'target',field:string)=>Json|undefined},cachedOnly=false):Json|undefined{
+    const result=this.evalInternal(expr,ctx,cachedOnly);
+    return result!==null&&typeof result==='object'?structuredClone(result):result;
+  }
+  private evalInternal(expr:Expr,ctx?:{op?:Operation;self?:string;resolve?:(kind:'ref'|'self'|'source'|'target',field:string)=>Json|undefined},cachedOnly=false):Json|undefined{
     if('const'in expr)return expr.const;
-    if('ref'in expr)return ctx?.resolve?ctx.resolve('ref',expr.ref):cachedOnly?this.cached(expr.ref):this.read(expr.ref);
+    if('ref'in expr)return ctx?.resolve?ctx.resolve('ref',expr.ref):cachedOnly?this.cached(expr.ref):this.readInternal(expr.ref);
     if('payload'in expr)return ctx?.op?.payload[expr.payload];
     if('actor'in expr)return ctx?.op?.[expr.actor];
     if('selection'in expr)return ctx?.op?.targets?.[expr.selection.slot]?.[expr.selection.index??0];
-    if('self'in expr)return ctx?.resolve?ctx.resolve('self',expr.self):ctx?.self?(cachedOnly?this.cached(path(ctx.self,expr.self)):this.read(path(ctx.self,expr.self))):undefined;
-    if('source'in expr)return ctx?.resolve?ctx.resolve('source',expr.source):ctx?.op?(cachedOnly?this.cached(path(ctx.op.source,expr.source)):this.read(path(ctx.op.source,expr.source))):undefined;
-    if('target'in expr)return ctx?.resolve?ctx.resolve('target',expr.target):ctx?.op?(cachedOnly?this.cached(path(ctx.op.target,expr.target)):this.read(path(ctx.op.target,expr.target))):undefined;
+    if('self'in expr)return ctx?.resolve?ctx.resolve('self',expr.self):ctx?.self?(cachedOnly?this.cached(path(ctx.self,expr.self)):this.readInternal(path(ctx.self,expr.self))):undefined;
+    if('source'in expr)return ctx?.resolve?ctx.resolve('source',expr.source):ctx?.op?(cachedOnly?this.cached(path(ctx.op.source,expr.source)):this.readInternal(path(ctx.op.source,expr.source))):undefined;
+    if('target'in expr)return ctx?.resolve?ctx.resolve('target',expr.target):ctx?.op?(cachedOnly?this.cached(path(ctx.op.target,expr.target)):this.readInternal(path(ctx.op.target,expr.target))):undefined;
     const op=expr.op,args=expr.args;
     // Short circuit avoids evaluating invalid/unneeded branches.
-    if(op==='if')return this.eval(args[0],ctx,cachedOnly)?this.eval(args[1],ctx,cachedOnly):this.eval(args[2],ctx,cachedOnly);
-    if(op==='coalesce'){for(const arg of args){const result=this.eval(arg,ctx,cachedOnly);if(result!==null&&result!==undefined)return result;}return null;}
-    if(op==='and'){for(const arg of args)if(!this.eval(arg,ctx,cachedOnly))return false;return true;}
-    if(op==='or'){for(const arg of args)if(this.eval(arg,ctx,cachedOnly))return true;return false;}
+    if(op==='if')return this.evalInternal(args[0],ctx,cachedOnly)?this.evalInternal(args[1],ctx,cachedOnly):this.evalInternal(args[2],ctx,cachedOnly);
+    if(op==='coalesce'){for(const arg of args){const result=this.evalInternal(arg,ctx,cachedOnly);if(result!==null&&result!==undefined)return result;}return null;}
+    if(op==='and'){for(const arg of args)if(!this.evalInternal(arg,ctx,cachedOnly))return false;return true;}
+    if(op==='or'){for(const arg of args)if(this.evalInternal(arg,ctx,cachedOnly))return true;return false;}
     // Hot path: evaluate operands directly without allocating an args.map array.
-    const v=(i:number)=>this.eval(args[i],ctx,cachedOnly);
+    const v=(i:number)=>this.evalInternal(args[i],ctx,cachedOnly);
     switch(op){
-      case'add':{let result=0;for(const arg of args)result+=number(this.eval(arg,ctx,cachedOnly));return result;}
-      case'mul':{let result=1;for(const arg of args)result*=number(this.eval(arg,ctx,cachedOnly));return result;}
+      case'add':{let result=0;for(const arg of args)result+=number(this.evalInternal(arg,ctx,cachedOnly));return result;}
+      case'mul':{let result=1;for(const arg of args)result*=number(this.evalInternal(arg,ctx,cachedOnly));return result;}
       case'sub':return number(v(0))-number(v(1));
       case'div':{const numerator=number(v(0)),denominator=number(v(1));if(denominator===0)throw Error('Divide by zero');return numerator/denominator;}
       case'floor':return Math.floor(number(v(0)));case'ceil':return Math.ceil(number(v(0)));
       case'abs':return Math.abs(number(v(0)));case'neg':return -number(v(0));
-      case'min':{let result=Infinity;for(const arg of args)result=Math.min(result,number(this.eval(arg,ctx,cachedOnly)));return result;}
-      case'max':{let result=-Infinity;for(const arg of args)result=Math.max(result,number(this.eval(arg,ctx,cachedOnly)));return result;}
+      case'min':{let result=Infinity;for(const arg of args)result=Math.min(result,number(this.evalInternal(arg,ctx,cachedOnly)));return result;}
+      case'max':{let result=-Infinity;for(const arg of args)result=Math.max(result,number(this.evalInternal(arg,ctx,cachedOnly)));return result;}
       case'eq':return equal(v(0),v(1));case'ne':return !equal(v(0),v(1));
       case'lt':return number(v(0))<number(v(1));case'lte':return number(v(0))<=number(v(1));
       case'gt':return number(v(0))>number(v(1));case'gte':return number(v(0))>=number(v(1));
       case'not':return !v(0);
-      case'concat':{let result='';for(const arg of args)result+=String(this.eval(arg,ctx,cachedOnly)??'');return result;}
+      case'concat':{let result='';for(const arg of args)result+=String(this.evalInternal(arg,ctx,cachedOnly)??'');return result;}
       default:throw Error(`Unknown expression operator: ${String(op)}`);
     }
   }
@@ -502,7 +512,7 @@ export class Engine {
     if(!this.transactionDepth&&!this.committing)return this.transaction(()=>this.set(key,value,source));
     if(this.mergeOutputs.has(key)&&!this.mergeWrite)throw Error('Merge output is registry-managed: '+key);
     const [id,field]=parts(key),p=this.mutableProperty(id),spec=p.fields[field];if(!spec)throw Error(`Missing field ${key}`);if(spec.formula)throw Error(`Calculated field cannot be directly set: ${key}`);checkType(spec,value);
-    this.read(key);
+    this.readInternal(key);
     if(equal(spec.value,value))return;
     const previous=structuredClone(spec.value),revision=this.version;
     this.recordUndo(()=>{spec.value=previous;this.version=revision;this.invalidate(key);this.refreshSelectorsFor(id,undefined,field);});
@@ -521,7 +531,7 @@ export class Engine {
   }
   removeField(id:string,field:string):void{if(!this.transactionDepth&&!this.committing){this.transaction(()=>this.removeField(id,field));return;}
     const p=this.mutableProperty(id),key=path(id,field);if(this.mergeOutputs.has(key))throw Error('Cannot remove merge output: '+key);if(!p.fields[field])throw Error(`Missing field ${key}`);
-    if(this.eventBindings.has(key))this.pendingOld.set(key,this.read(key));
+    if(this.eventBindings.has(key))this.pendingOld.set(key,this.readInternal(key));
     const original=structuredClone(p.fields[field]);this.recordUndo(()=>{if(!p.fields[field])this.addField(id,field,original);});
     delete p.fields[field];this.markFieldIndexDirty(key);p.dirty.delete(field);p.last.delete(field);this.badFields.delete(key);
     this.rebind(key);this.refreshSelectorsFor(id);this.reconsiderCycles();
@@ -538,7 +548,7 @@ export class Engine {
     if(formula)validateExpr(formula);
     const previous=spec.formula?structuredClone(spec.formula):undefined,revision=this.version;
     this.recordUndo(()=>{spec.formula=previous;this.rebind(key);this.reconsiderCycles();this.version=revision;});
-    this.read(key);this.invalidate(key);spec.formula=formula?structuredClone(formula):undefined;this.rebind(key);this.reconsiderCycles(id);this.version++;
+    this.readInternal(key);this.invalidate(key);spec.formula=formula?structuredClone(formula):undefined;this.rebind(key);this.reconsiderCycles(id);this.version++;
   }
   /** Graph maintenance happens on STRUCTURAL changes, never on ordinary field-value changes. */
   private rebind(key:string){const old=this.forward.get(key)??new Set<string>();const refs=new Set<string>();const [id,field]=parts(key),p=this.#propertiesStore.get(id);
@@ -649,7 +659,7 @@ export class Engine {
           effect.kind==='modifier'?effect.owner===id||effect.target.startsWith(id+'.'):
           effect.owner===id||effect.target===id))this.removeCondition(condition.id);
     }
-    for(const field of Object.keys(p.fields)){const key=path(id,field);if(this.eventBindings.has(key))this.pendingOld.set(key,this.read(key));}
+    for(const field of Object.keys(p.fields)){const key=path(id,field);if(this.eventBindings.has(key))this.pendingOld.set(key,this.readInternal(key));}
     this.transaction(()=>{for(const hid of [...this.ownerHandlers.get(id)??[]])this.unregisterHandler(hid);
       for(const h of [...this.#eventHandlersStore.values()])if(h.owner===id)this.unregisterEventHandler(h.id);
       for(const [mid,m]of [...this.#modifiersStore])if(m.source===id)this.removeModifier(mid);
@@ -687,7 +697,7 @@ export class Engine {
     if(old!==undefined){const values=this.#fieldIndexesStore.get(field)!,ids=values.get(old);ids?.delete(id);if(ids?.size===0)values.delete(old);this.fieldIndexValues.delete(key);}
     if(!p?.fields[field])return;
     // Inactive instances remain indexed for explicit includeInactive inspection.
-    const value=this.active(id)?this.read(key):p.last.get(field)??p.fields[field].value;
+    const value=this.active(id)?this.readInternal(key):p.last.get(field)??p.fields[field].value;
     if(value!==undefined&&(value===null||typeof value!=='object')){
       const scalar=value as Scalar,values=this.#fieldIndexesStore.get(field)!;
       let ids=values.get(scalar);if(!ids)values.set(scalar,ids=new Set());ids.add(id);this.fieldIndexValues.set(key,scalar);
@@ -740,7 +750,7 @@ export class Engine {
         Object.entries(m.selector.where).every(([k,v])=>p.metadata?.[k]===v)&&
         Object.entries(m.selector.fields??{}).every(([k,v])=>{
           const spec=p.fields[k];if(!spec)return false;
-          const got=this.active(id)?this.read(path(id,k)):p.last.get(k)??spec.value;
+          const got=this.active(id)?this.readInternal(path(id,k)):p.last.get(k)??spec.value;
           return Object.is(got,v);
         });
       let members=this.selectorMembership.get(mid);if(!members)this.selectorMembership.set(mid,members=new Set());const before=members.has(id);
@@ -832,8 +842,8 @@ export class Engine {
       this.trace(`Event ${id}${change?` from ${change.path}`:''}`);
     }finally{this.eventRecursion--;}
   }
-  command(action:Command):void {switch(action.kind){case'set':{const value=this.eval(action.value);if(value===undefined)throw Error('Command value missing');this.set(action.path,value);break;}
-    case'add':{this.set(action.path,number(this.read(action.path))+number(this.eval(action.value)));break;}
+  command(action:Command):void {switch(action.kind){case'set':{const value=this.evalInternal(action.value);if(value===undefined)throw Error('Command value missing');this.set(action.path,value);break;}
+    case'add':{this.set(action.path,number(this.readInternal(action.path))+number(this.evalInternal(action.value)));break;}
     case'activate':this.activate(action.property,action.active,action.reason);break;
     case'event':this.fireEvent(action.id);break;
     case'instantiate':this.instantiate(action.definition,action.instance,action.parent);break;
@@ -844,7 +854,7 @@ export class Engine {
       }else this.submit(action.input);
       break;
     }
-    case'selectSet':case'selectAdd':this.transaction(()=>{const operand=this.eval(action.value);if(operand===undefined)throw Error('Selector operation missing value');for(const id of this.select(action.selector)){const p=this.mutableProperty(id),field=p.fields[action.field];if(!field||field.formula)continue;const dest=path(id,action.field);const v=action.kind==='selectAdd'?number(this.read(dest))+number(operand):operand;this.set(dest,v);}});break;
+    case'selectSet':case'selectAdd':this.transaction(()=>{const operand=this.evalInternal(action.value);if(operand===undefined)throw Error('Selector operation missing value');for(const id of this.select(action.selector)){const p=this.mutableProperty(id),field=p.fields[action.field];if(!field||field.formula)continue;const dest=path(id,action.field);const v=action.kind==='selectAdd'?number(this.readInternal(dest))+number(operand):operand;this.set(dest,v);}});break;
   }}
   // Each operation is action-specific. Handler registrations live in TARGET-side indexes only.
   registerOperationDefinition(def:OperationDefinition){if(this.#definitionsStore.has(def.id))throw Error(`Duplicate operation definition ${def.id}`);if(!def.triggers.every(t=>Boolean(t.group)!==Boolean(t.property)))throw Error('Each trigger needs exactly one of group/property');
@@ -944,26 +954,26 @@ export class Engine {
     for(let i=0;i<effects.length;i++){
       const step=effects[i];
       switch(step.kind){
-        case'payloadSet':{const value=this.eval(step.value,ctx);if(value===undefined)throw Error(`Missing operation payload value: ${step.key}`);
+        case'payloadSet':{const value=this.evalInternal(step.value,ctx);if(value===undefined)throw Error(`Missing operation payload value: ${step.key}`);
           const had=Object.hasOwn(op.payload,step.key),previous=had?structuredClone(op.payload[step.key]):undefined;
           this.recordUndo(()=>{if(had)op.payload[step.key]=previous!;else delete op.payload[step.key];});
           op.payload[step.key]=structuredClone(value);break;}
-        case'fieldSet':{const key=text(this.eval(step.path,ctx)),value=this.eval(step.value,ctx);if(value===undefined)throw Error('FieldSet produced undefined');this.set(key,value,op.id);break;}
-        case'fieldAdd':{const key=text(this.eval(step.path,ctx)),v=number(this.eval(step.value,ctx));this.set(key,number(this.read(key))+v,op.id);break;}
-        case'activate':this.activate(text(this.eval(step.property,ctx)),step.active,step.reason);break;
+        case'fieldSet':{const key=text(this.evalInternal(step.path,ctx)),value=this.evalInternal(step.value,ctx);if(value===undefined)throw Error('FieldSet produced undefined');this.set(key,value,op.id);break;}
+        case'fieldAdd':{const key=text(this.evalInternal(step.path,ctx)),v=number(this.evalInternal(step.value,ctx));this.set(key,number(this.readInternal(key))+v,op.id);break;}
+        case'activate':this.activate(text(this.evalInternal(step.property,ctx)),step.active,step.reason);break;
         case'submit':{const payload:Record<string,Json>={};for(const [key,value] of Object.entries(step.payload)){
-            const result=this.eval(value,ctx);if(result===undefined)throw Error(`Missing child payload: ${key}`);payload[key]=result;
+            const result=this.evalInternal(value,ctx);if(result===undefined)throw Error(`Missing child payload: ${key}`);payload[key]=result;
           }
-          this.submit({definition:step.definition,source:text(this.eval(step.source,ctx)),target:text(this.eval(step.target,ctx)),speed:number(this.eval(step.speed,ctx)),payload});break;
+          this.submit({definition:step.definition,source:text(this.evalInternal(step.source,ctx)),target:text(this.evalInternal(step.target,ctx)),speed:number(this.evalInternal(step.speed,ctx)),payload});break;
         }
         case'decision':{if(!step.choices.length)throw Error('Decision has no choices');op.waiting={prompt:step.prompt,choices:Object.freeze([...step.choices]),effects:step.onChoice,handlerOwner:owner,remaining:effects.slice(i+1)};
           op.state='waiting';this.trace(`${op.id} waiting: ${step.prompt}`);return;}
         case'submitTargets':throw Error('Multi-target submissions require the Encounter scheduler');
         case'applyCondition':{
-          const id=text(this.eval(step.id,ctx)),source=step.source?text(this.eval(step.source,ctx)):op.id;
+          const id=text(this.evalInternal(step.id,ctx)),source=step.source?text(this.evalInternal(step.source,ctx)):op.id;
           this.applyCondition({id,source,definition:step.definition});break;
         }
-        case'tickConditions':{this.advanceConditions(text(this.eval(step.event,ctx)));break;}
+        case'tickConditions':{this.advanceConditions(text(this.evalInternal(step.event,ctx)));break;}
         case'cancel':op.state='cancelled';return;
       }
     }
@@ -1001,7 +1011,7 @@ export class Engine {
               }
               if(op.handlerIndex<op.plan.length){
                 const id=op.plan[op.handlerIndex++],h=this.#handlersStore.get(id);
-                if(h&&this.active(h.owner)&&(!h.when||Boolean(this.eval(h.when,{op,self:h.owner})))){
+                if(h&&this.active(h.owner)&&(!h.when||Boolean(this.evalInternal(h.when,{op,self:h.owner})))){
                   this.transaction(()=>this.effects(op,h.owner,h.effects));
                 }
               }else{op.triggerIndex++;op.handlerIndex=0;op.plan=undefined;}

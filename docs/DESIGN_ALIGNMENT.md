@@ -1,4 +1,4 @@
-# Ajourney Character Engine — design alignment (v0.19)
+# Ajourney Character Engine — design alignment (v0.20)
 
 This is the current implementation-to-design map. The design is based on our character-engine discussions and checked against the repository source and tests. **Do not treat a planned capability as implemented.** Ajourney's game rules are one consumer of a game-agnostic engine, not its hardcoded schema.
 
@@ -22,6 +22,10 @@ This is the current implementation-to-design map. The design is based on our cha
 | Recursive aggregate load must be cached and optional child contribution excluded | `ContainerRuntime` with generic numeric source fields, cached subtree sums, optional per-node child inclusion | Initial implementation |
 | A cart or arbitrary container can reject a proposed move using conditions | Declarative `insert`/`remove`/`state` expressions, proposed aggregate context, guarded Engine add/move/remove | Initial implementation; state violations after a later weight change are reported |
 | Performance and correctness take priority over ornamental functionality | Targeted dependency/index maintenance, bounded editor history, no engine work per animation frame, tests/benchmarks | Ongoing; do not claim maximum optimality |
+
+## Party-owned initiative and game-time rounds (v0.20)
+
+The generic [PartyRegistry](PARTIES.md) and [EncounterRounds](PARTIES.md) now support stable party membership, GM-configurable overview fields and mixed ordinary/party-owned initiative positions. Initiative values and ordering are configurable. Once participants complete all turns, an explicit transition advances one named condition event per participating character, transactionally. There are no wall-clock/offline effects. The remaining work is GM authorization, roster persistence coordination, account-level identity and end-to-end browser verification.
 
 ## Explicitly not yet complete
 

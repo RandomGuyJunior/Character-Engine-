@@ -75,6 +75,11 @@ export class CompositionEditor{
    return true;
   }finally{this.editing=false;}
  }
+ /** Read one collection without cloning the entire document. Useful for large inspectors. */
+ items<T extends EditableItem>(collection:CollectionName):T[]{
+  return this.list<T>(this.state,collection).map(item=>deepCopy(item));
+ }
+ count(collection:CollectionName):number{return this.list(this.state,collection).length;}
  get<T extends EditableItem>(collection:CollectionName,id:string):T|undefined{
   const item=this.list<T>(this.state,collection).find(entry=>entry.id===id);
   return item?deepCopy(item):undefined;

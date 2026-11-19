@@ -2,6 +2,14 @@
 
 This is the **historical changelog**, not the current roadmap. Statements such as “not implemented,” “current limitations,” and historical test counts apply **at the time of that release**. For the present v0.14 state, see [README](README.md), [API](docs/API.md), [Requirements](docs/REQUIREMENTS.md) and [Roadmap](ROADMAP.md).
 
+## v0.16 — source-safe condition reapplication
+
+- Introduced per-definition duplicate-instance policies: `reject` (default), `refresh`, `extend`, and `replace`.
+- Timed renewal changes only duration with rollback journaling; no duplicate contribution/handler registrations. Different instance IDs still stack independently.
+- Replacement removes and reinstalls the existing instance within one Engine transaction; source changes are explicit and failed replacement rolls back.
+- Added 9 focused lifecycle, suppression, rollback, save/restore and operation-effect tests. Verified CI: **195/195 tests**, documentation checks passed. One Node 22 benchmark run measured 12,000 duration renewals in ~20.23 ms without duplicating instances or changing the character revision.
+- Strongest-of-distinct-definitions, advanced condition clocks and action-wide atomicity remain future work.
+
 ## v0.15 — generic hierarchy aggregation and placement policies
 
 - Added `ContainerRuntime` over the existing Engine parent/children hierarchy, with additive numeric metrics, per-container child exclusion and cached incremental totals.

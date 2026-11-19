@@ -1,4 +1,4 @@
-# Developer API reference (v0.15)
+# Developer API reference (v0.16)
 
 This guide documents the **current repository source**, not the older v0.3 release ZIP. The character, hierarchy and Encounter APIs live in `src/engine.ts`, `src/containers.ts`, `src/encounter.ts`, `src/presentation.ts`, and `src/library.ts`. The generic composition/editor APIs live in `src/visual-composition.ts`, `src/visual-dom.ts`, and `src/visual-editor.ts`. Core game contracts are in [`src/types.ts`](../src/types.ts); visual contracts are defined in their respective visual modules. Generic composition, DOM and editor modules are also re-exported by `src/index.ts`; the legacy shape-specific `VisualRuntime` remains importable by its own module path.
 
@@ -100,6 +100,17 @@ preserves every original source. See [Merging and Conditions](MERGING.md).
 Declarative operation effects support `{kind:'applyCondition',definition,id,source?,actor?}`
 and `{kind:'tickConditions',event,actor?}`. Both Engine and Encounter handle them.
 Condition definitions now support optional temporary `effects`: `modifier`, `suppress`, and `handler`, installed and removed atomically by condition ID. See [Merging and Conditions](MERGING.md).
+
+### Condition reapplication policy (v0.16)
+
+A `ConditionDefinition` may declare `reapply?: 'reject'|'refresh'|'extend'|'replace'`, which applies **only when the same condition instance ID is applied again with the same definition**. Default `reject` preserves the existing duplicate-ID error.
+
+- `refresh`: reset remaining ticks to the supplied `remaining` or definition duration. Same `source` is required. No contributions or handlers are re-registered.
+- `extend`: add supplied or default ticks to remaining duration, requiring the same `source` and positive safe-integer result.
+- `replace`: atomically uninstall the prior instance and install a new one with the same ID/definition, potentially from a different source; a failed replacement rolls back.
+- To **stack independent copies**, apply the definition with different instance IDs, just as before. Reapplication does not hardcode a strongest-wins mechanic.
+
+Only timed definitions support `refresh` or `extend`. Suppressed instances retain their activation state during renewal and continue to tick. `replace` creates a fresh active instance. No per-turn scanning has been added. See [Merging and Conditions](MERGING.md).
 
 ## 3. Named operations on one character engine
 

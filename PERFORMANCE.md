@@ -1,4 +1,4 @@
-# Ajourney Engine — performance and reproducibility (v0.15)
+# Ajourney Engine — performance and reproducibility (v0.16)
 
 **Scope:** benchmark-backed engineering baseline, not a claim of production performance. Historical results below were measured on earlier builds; only the commands below describe the current repository. Node.js benchmarks do **not** measure browser animation frame times, GPU workload, accessibility or low-end device responsiveness.
 
@@ -10,7 +10,7 @@
 | Selectors/modifiers | Metadata and watched scalar-field indexes; targeted membership maintenance | Broad selectors necessarily enumerate many candidates |
 | Encounter operations | Binary heap for eligible scheduling; shared queue for attached actors | Blocked-operation eligibility can require scanning; heavy blocked workloads need profiling |
 | Potency merging | Incrementally maintained source contribution weight and cached effective rank | Only binary Potency strategy; source updates and custom aggregates are future work |\n| Hierarchy aggregates | Cached per-node numeric sums, deltas on ordinary moves/field updates | Rare structural and compound changes rebuild; generic reducers and concurrent policies remain unimplemented |
-| Conditions | Indexed expiry by event and source-owned registration cleanup | Not all duration/reapplication policies exist |
+| Conditions | Indexed expiry by event and source-owned registration cleanup; constant-time refresh/extend | Strongest/across-definition and complex duration policies remain unimplemented |
 | Generic visual composition | Indexed Presentation subscriptions and native Web Animations API | Native SVG filter effects may repaint; absence of JavaScript frame loops does not guarantee GPU acceleration |
 | Editor | Copy-on-write collection updates; bounded revision history; preview updates coalesced | Structural/rename/cascade/import operations can scan the whole document; preview reconstruction still costs DOM work |
 
@@ -27,6 +27,7 @@ npm run benchmark:scenario
 npm run benchmark:encounter
 npm run benchmark:editor
 npm run benchmark:containers
+npm run benchmark:conditions
 ```
 
 The scripts compile first. For consistent results, pin the Node version, run repeated independent processes, record JIT warm-up/GC conditions, and measure tail latency (p95/p99) and retained heap—not just a single total time.
@@ -58,6 +59,10 @@ The v0.15 CI suite passed **186 tests** on the implementation branch, including 
 - Cached binary merge source update: constant-time aggregate bookkeeping on average (excluding downstream publication and large-number arithmetic).
 
 **Container performance:** `ContainerRuntime` now caches recursive numeric sums; normal moves update affected ancestors rather than scanning the full contained subtree. A focused 1,000-item test asserts that 100 moves do not re-read all child weights. A reproducible 5,000-item/1,000-move benchmark is available (`npm run benchmark:containers`). **Two GitHub Actions Node 22 runs** measured ~7.14–10.13 ms initial aggregate build and ~7.94–11.63 ms for 1,000 internal moves (~7.94–11.63 µs/move), with zero Engine field reads during the measured moves. This is shallow-tree, single-run evidence only; do not infer p99 latency or real-game performance from it. See [Container guide](docs/CONTAINERS.md).
+
+## Condition reapplication benchmark (v0.16)
+
+Run `npm run benchmark:conditions` to measure creation of 3,000 independent timed condition instances and 12,000 same-ID refresh operations. It verifies no duplicate instances or contributions and no character revision changes during renewal. A single GitHub Actions Node 22 run reported **20.23 ms for 12,000 renewals** (about **1.69 µs each**) across **3,000 instances**. This is a single-threaded synthetic benchmark, not a bound on effect installation, Encounter latency, or other hardware.
 
 ## Profiling priorities
 

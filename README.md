@@ -1,4 +1,4 @@
-# Ajourney Character Engine — v0.15
+# Ajourney Character Engine — v0.16
 
 A framework-independent TypeScript prototype for **configurable RPG character state, incremental calculations, events, operations, and presentation**. Game-specific rules (attributes, damage types, Origins, inventory policies) are data, not hardcoded engine types.
 
@@ -42,7 +42,7 @@ The implemented capabilities and remaining gaps are traced in [Design alignment]
 | --- | --- |
 | **Character state** | Typed properties, metadata, optional parent/children hierarchy, independent rule ownership, activation/suppression and reusable definitions |
 | **Calculation** | Formula dependency graph, cached incremental reads, indexed selectors, ordered modifiers and guarded cycle handling |
-| **Containers and aggregates** | Optional cached subtree sums over the existing hierarchy; named additive metrics, per-container child-exclusion fields and declarative placement/removal limits |\n| **Events and conditions** | Configurable event triggers and commands; lightweight condition instances with source-owned merge contributions, temporary modifiers, suppression and handlers |
+| **Containers and aggregates** | Optional cached subtree sums over the existing hierarchy; named additive metrics, per-container child-exclusion fields and declarative placement/removal limits |\n| **Events and conditions** | Configurable event triggers and commands; lightweight condition instances with source-owned merge contributions, configurable same-instance reapplication, temporary modifiers, suppression and handlers |
 | **Operations** | Named action definitions, target-owned response groups, Speed/creation ordering, setup barriers, higher-priority reactions, resumable cursors and player decisions |
 | **Encounters** | Multiple character Engines in one shared operation queue, target slots/groups, eligibility rules, per-effect-step coordinated commits and session restoration |
 | **Presentation** | Sheet tabs, independent UI elements and bindings; configurable HTML/SVG compositions with native browser animations; copy-on-write visual authoring editor |
@@ -81,8 +81,8 @@ The editor and browser demos are prototypes. Passing TypeScript tests and JavaSc
 
 ## Validation and performance
 
-`npm test` runs the **current** suite, not a fixed historical test count. The current v0.15 CI run passed **186 tests** (v0.14 baseline: 171), including randomized container aggregation checks and the earlier 5,000-edit document stress test. The editor benchmark measured 4,000 updates to a 3,000-node document in approximately **595 ms** on one GitHub runner (about 149 microseconds per edit). These are **workload-specific measurements**, not guaranteed latency or GPU results.
+`npm test` runs the **current** suite, not a fixed historical test count. The v0.16 CI run passed **195 tests** (v0.15 baseline: 186), including randomized container aggregation checks and the earlier 5,000-edit document stress test. The editor benchmark measured 4,000 updates to a 3,000-node document in approximately **595 ms** on one GitHub runner (about 149 microseconds per edit). These are **workload-specific measurements**, not guaranteed latency or GPU results.
 
 The character Engine never runs animation frames in the recommended composition architecture. `DOMComposition` delegates animation to the Web Animations API, while value bindings subscribe to targeted Presentation changes. See [Performance](PERFORMANCE.md) for limitations and measurement instructions.
 
-The repository has no external runtime npm dependencies. It does **not** yet guarantee action-wide multi-stage rollback, complete mutable-state encapsulation, cross-version schema migrations, condition reapplication policies, arbitrary hierarchical reducers/concurrent container authorization, or safe execution of arbitrary untrusted visual assets.
+The repository has no external runtime npm dependencies. It does **not** yet guarantee action-wide multi-stage rollback, complete mutable-state encapsulation, cross-version schema migrations, advanced condition precedence and conditional expiry policies, arbitrary hierarchical reducers/concurrent container authorization, or safe execution of arbitrary untrusted visual assets.

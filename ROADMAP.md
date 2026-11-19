@@ -1,4 +1,4 @@
-# Ajourney Character Engine — current roadmap (v0.15)
+# Ajourney Character Engine — current roadmap (v0.16)
 
 This is the **current-state** planning document. For what earlier releases added or lacked, see [Release notes](RELEASE_NOTES.md). For a requirement-by-requirement status, see [Requirements matrix](docs/REQUIREMENTS.md). Design history must not be mistaken for today's implementation state.
 
@@ -10,7 +10,7 @@ This is the **current-state** planning document. For what earlier releases added
 - Bounded event processing, named operations, target-owned handler groups, priority queue ordered by Speed and creation sequence, setup barriers, player choices and resumable handler cursors.
 - An Encounter-owned queue for attached actors, including character-event-originated operations, configurable eligibility and waiting policies, nested-operation ancestry and depth limits.
 - Coordinated rollback and delayed observer notifications **within one cross-character effect step** (not an entire action containing multiple steps).
-- Lightweight conditions with independent Potency contributions, temporary modifiers, suppression and response handlers; event-ticked expiry and snapshot restoration.
+- Lightweight conditions with independent Potency contributions, temporary modifiers, suppression and response handlers; event-ticked expiry, snapshot restoration and per-definition `reject`/`refresh`/`extend`/`replace` same-instance reapplication.
 - Character/game and Encounter-session snapshots with compatibility checks for registered handlers, rule signatures and queue policies.
 - Separate Presentation bindings, generic configurable HTML/SVG composition and native browser animations; copy-on-write composition editor with bounded history, undo/redo and live preview.
 
@@ -20,7 +20,7 @@ This is the **current-state** planning document. For what earlier releases added
 2. **Rollback coverage:** use randomized state-machine tests against a reference model for graph edits, event chains, condition lifecycle, queue operations, actor membership and multi-actor failures. Cover all public mutation pathways, not just selected cases.
 3. **Encapsulation and safe input:** public Maps/records can still be mutated outside APIs; imported saves, configuration JSON, external CSS/SVG and user-defined expressions need stronger size bounds and validation. The visual DOM adapter is **not** a complete sanitizer for untrusted documents.
 4. **Persistence and migrations:** explicit schema-version policies for character/session/visual configuration, cross-version migration tests and deterministic replay traces. Current snapshot compatibility checks reject many mismatches rather than migrating.
-5. **Condition behavior:** declarative reapplication (refresh, replace, strongest, extend, accumulate), richer expiry policies and carefully specified suppression/time semantics.
+5. **Condition behavior:** implemented same-instance `reject`, `refresh`, `extend` and `replace`, while separate IDs accumulate independently. Remaining: strongest/across-definition precedence, pause-on-suppression options, richer expiry policies, source-specific refreshing rules and reference-oracle coverage of complex lifetimes.
 6. **Concurrency and permissions:** multiple users acting on one Encounter, decision ownership, authorization, synchronization, and external side-effect boundaries remain outside the current test guarantees.
 
 ## Priority 1 — calculation and scheduling performance
@@ -60,6 +60,7 @@ npm run benchmark:scenario
 npm run benchmark:encounter
 npm run benchmark:editor
 npm run benchmark:containers
+npm run benchmark:conditions
 ```
 
 Benchmarks are synthetic, **not guarantees**. See [Design alignment](docs/DESIGN_ALIGNMENT.md), [Performance](PERFORMANCE.md), [Design](DESIGN.md), and the maintained [API](docs/API.md). Historical milestones belong in [Release notes](RELEASE_NOTES.md).

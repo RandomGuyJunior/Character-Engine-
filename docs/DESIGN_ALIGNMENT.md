@@ -1,4 +1,4 @@
-# Ajourney Character Engine — design alignment (v0.15)
+# Ajourney Character Engine — design alignment (v0.16)
 
 This is the current implementation-to-design map. The design is based on our character-engine discussions and checked against the repository source and tests. **Do not treat a planned capability as implemented.** Ajourney's game rules are one consumer of a game-agnostic engine, not its hardcoded schema.
 
@@ -12,7 +12,7 @@ This is the current implementation-to-design map. The design is based on our cha
 | Incremental calculation with indexes and cached values | Forward/reverse field graph, dirty generations, red-green evaluation, metadata/subfield indexes | Partial: conservative reverse invalidation and no compiled expression kernel |
 | Attributes and bonuses come from independently owned contributions | Modifiers, indexed targets, separate merge contributions and condition-owned effects | Partial: only binary Potency merge strategy in merge registry; other modifiers supported separately |
 | Potency merging is binary and removes each unique source independently | `MergeRuntime`, source IDs, condition contributions and optional group cap | Implemented for binary strategy |
-| Conditions are lightweight and own temporary effects | Condition instances, merge sources, modifiers, suppressions, target handlers, event-ticked expiry | Partial: reapplication policies and generalized duration/expiry missing |
+| Conditions are lightweight and own temporary effects | Condition instances, merge sources, modifiers, suppressions, target handlers, event-ticked expiry | Partial: same-instance reject/refresh/extend/replace supported; strongest and generalized duration/expiry missing |
 | An action is a named temporary operation; targets own handlers | Engine operation definitions, target/group registration index, cursors, queued execution | Implemented foundation |
 | Speed queue includes reactions, nested operations, setup and waiting decisions | Shared Encounter scheduler for attached actors, priority/eligibility policies, ancestry guard, snapshots | Partial: no action-wide atomicity or concurrent multi-user decision authorization |
 | Multi-actor actions share one Encounter queue | Encounter actor IDs, target roles/groups, coordinated effect-step commits | Implemented foundation |
@@ -30,7 +30,7 @@ The design is broader than the present implementation. The remaining work is rec
 1. **State/transaction correctness:** cross-stage action atomicity where required, full rollback fuzzing, stronger encapsulation, concurrency and permissions.
 2. **Computation:** branch-aware dynamic dependencies, compiler/VM evaluation only if benchmarked faster, highly blocked queue wake-up indexing.
 3. **Generic aggregation:** custom merge strategies and hierarchy reducers beyond additive sum; incremental source changes under every possible calculated/conditional branch; configurable source ownership policies.
-4. **Conditions:** refresh/extend/replace/strongest/reapplication behavior, more expiration policies and consistent multiplayer state.
+4. **Conditions:** same-instance refresh/extend/replace now implemented; strongest/across-definition reapplication, more expiration policies and consistent multiplayer state remain.
 5. **Container policies:** async/multiuser authorization, concurrent moves, arbitrary reducer semantics, and stronger save-format/authorization guarantees. Cached sum and proposed rejection do not imply that all physical inventory rules are implemented.
 6. **Visual editor and browser:** parameterized reusable components, real graphical timeline/shape editing, DOM-diff preview, browser E2E, GPU and accessibility profiling.
 7. **Persistence:** secure/untrusted input handling, version migrations and deterministic replay.

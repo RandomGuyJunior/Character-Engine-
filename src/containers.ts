@@ -197,7 +197,10 @@ export class ContainerRuntime{
      if(!finite(next))throw Error('Aggregate overflow '+id+'.'+def.id);
      const delta=next-(cache.get(def.id)??0);
      own.set(def.id,ownValue);
-     if(delta)this.contributionDelta(id,def.id,delta);
+     if(delta){
+      cache.set(def.id,next);
+      if(property.parent)this.contributionDelta(property.parent,def.id,delta);
+     }
     }
    }
   }

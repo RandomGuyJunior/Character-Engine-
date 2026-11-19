@@ -36,6 +36,7 @@
 - A rejected duplicate operation ID does not consume an Engine or Encounter scheduling sequence number.
 - Event definitions and handlers now validate declarative triggers, threshold data, policies, commands and selector comparisons **at registration**. A failed validation cannot partially register those rules.
 - Regression tests cover commit-time event failure, subscriber silence, nested revision recovery, derived container cache after rollback, independent queue ordering, malformed definitions, and a 350-step randomized mutation reference model.
+- v0.20 adds configurable GM party and Encounter round systems; its initial **236-test** CI suite passed. It does not change the unimplemented multiplayer authorization, storage coordination or UI security boundaries.
 - v0.18 introduces bounded, opt-in `transaction:'atomic'` Encounter actions, with multi-stage/target failure rollback, no-suspension policy, and snapshot work-limit compatibility. The v0.18 verified suite contained **218 automated tests**. The v0.19 snapshot preflight adds bounded input and unsafe-key/prototype rejection; its **225-test CI suite passed**. This is not a production certification.
 
 ## Required release procedure

@@ -80,6 +80,8 @@ A party stores only character IDs and overview configuration. A GM overview fiel
 
 Internal property, modifier and handler lookups keep direct access to private indexed Maps. Public `require()` and inspection collections now return **detached copies**, so obtaining every property snapshot costs O(character property count) in both allocations and traversal; this is an explicit *external inspection* boundary, not a calculation hot path. Encounter uses targeted `getHandler()` and membership lookup methods rather than cloning whole registries for each operation. Library instantiation reads its private definition catalog directly.
 
+A v0.21 implementation-branch Node 22 CI run measured about **29.5 ms** to construct the 5,000-item aggregate cache and **20.3 µs per move** for 1,000 shallow-tree transfers; results vary with runner load and were measured after targeted accessors eliminated an accidental 1,624 µs/move full-snapshot regression. This result does **not** establish large/deep-container scaling or a production p99 latency.
+
 **To validate for production:** benchmark memory and p95/p99 under realistic repeated external API reads, large character imports, GM party overview updates and concurrent Encounter turns. Synthetically fast prior workloads are not production guarantees.
 
 ## Profiling priorities

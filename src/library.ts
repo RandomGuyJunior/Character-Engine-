@@ -17,7 +17,7 @@ export class Library {
     return [...sets[0]].filter(id=>sets.every(s=>s.has(id)));
   }
   /** Prepare the entire subtree and validate collisions *before* mutation. */
-  prepare(definition:string,rootId:string,parent?:string):PropertySpec[]{const def=this.get(definition);if(!def)throw Error(`Unknown definition: ${definition}`);
+  prepare(definition:string,rootId:string,parent?:string):PropertySpec[]{const def=this.#definitionStore.get(definition);if(!def)throw Error(`Unknown definition: ${definition}`);
     const specs:PropertySpec[]=[];
     const visit=(node:LibraryNode,id:string,p?:string)=>{specs.push({id,name:node.name,parent:p,definitionId:def.id,enabled:node.enabled,metadata:{...node.metadata},fields:Object.fromEntries(Object.entries(node.fields).map(([name,spec])=>[name,{...spec}]))});
       for(const child of node.children??[])visit(child,`${id}/${child.key}`,id);

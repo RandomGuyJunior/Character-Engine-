@@ -99,7 +99,7 @@ export class VisualRuntime{
     for(const id of this.watchers.get(element)??[])this.pending.add(id);
    }));
   }
-  for(const id of this.specs){
+  for(const id of this.specs.keys()){
    const target=this.valueFor(id);
    this.states.set(id,{start:0,from:target,target,duration:0,touches:0,completed:false,committed:false});
    this.updateAnimationMembership(id,0);

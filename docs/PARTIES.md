@@ -38,11 +38,11 @@ result, which makes random sources and initiative calculations game-configurable
 
 ## PartyRegistry: persistent identity and overview
 
-\`PartyRegistry\` holds stable party IDs, display names, direct lists of
-**character IDs**, initiative ownership mode (\`party\` or \`individual\`) and
+`PartyRegistry` holds stable party IDs, display names, direct lists of
+**character IDs**, initiative ownership mode (`party` or `individual`) and
 GM-configured overview fields:
 
-\`\`\`ts
+```ts
 const parties=new PartyRegistry();
 parties.create({
   id:'heroes',name:'The Party',initiative:'party',
@@ -53,16 +53,16 @@ parties.create({
   ]
 });
 const views=parties.overview('heroes',id=>characterEngines.get(id)!);
-\`\`\`
+```
 
 The optional maximum makes it possible for a GM UI to render a progress bar.
 The registry stores **only references to characters and UI configuration**,
 never copied HP, formula values, conditions or inventory. Changing a property
 updates its own Engine; overview reads that Engine's cached result on demand.
 
-Mutation APIs: \`create\`, \`get\`, \`list\`, \`require\`, \`addMember\`,
-\`removeMember\`, \`rename\`, \`setOverview\`, \`setInitiative\`, \`remove\`.
-\`export()\` and \`PartyRegistry.restore()\` save/reconstruct party settings
+Mutation APIs: `create`, `get`, `list`, `require`, `addMember`,
+`removeMember`, `rename`, `setOverview`, `setInitiative`, `remove`.
+`export()` and `PartyRegistry.restore()` save/reconstruct party settings
 separately from character snapshots.
 
 A character may belong to several persistent PartyRegistry entries, but it
@@ -70,7 +70,7 @@ A character may belong to several persistent PartyRegistry entries, but it
 
 ## EncounterRounds: initiative and explicit rounds
 
-\`\`\`ts
+```ts
 const encounter=new Encounter('cave');
 const rounds=new EncounterRounds(encounter);
 rounds.attachParty(parties.require('heroes'),id=>characterEngines.get(id)!);
@@ -95,43 +95,43 @@ rounds.completeTurn();
 rounds.assign('theodore');
 rounds.completeTurn();
 rounds.nextRound(); // expires one 'round' tick from each participant
-\`\`\`
+```
 
-Actual ordered slot data is available with \`turns()\` and
-\`currentTurn()\`, and it identifies \`rolledBy\`, \`owner\`,
-\`assigned\`, \`score\`, \`completed\`, and \`order\`.
+Actual ordered slot data is available with `turns()` and
+`currentTurn()`, and it identifies `rolledBy`, `owner`,
+`assigned`, `score`, `completed`, and `order`.
 
-\`attachParty()\` registers each party member in the Encounter, without
+`attachParty()` registers each party member in the Encounter, without
 creating or copying character Engines. It also registers an Encounter targeting
-group called \`party:<partyId>\`. A member already attached under the **same**
+group called `party:<partyId>`. A member already attached under the **same**
 character ID and Engine can be reused; a conflicting character is rejected.
 
 All choices are explicit:
-- \`assign(actorId)\` assigns a current party-owned slot; a character may
+- `assign(actorId)` assigns a current party-owned slot; a character may
   occupy at most one position per round.
-- \`completeTurn()\` marks the current slot finished, only after any pending
+- `completeTurn()` marks the current slot finished, only after any pending
   Encounter operations resolve.
-- \`nextRound()\` requires all slots complete and no pending operations,
+- `nextRound()` requires all slots complete and no pending operations,
   advances a named event on every participant **exactly once**, clears the
   current party assignments, and increments the round number.
-- \`snapshot()\` and \`restore()\` preserve current round, position, scoring
+- `snapshot()` and `restore()` preserve current round, position, scoring
   rule, slot ownership and assignments. Restoration validates the same
   attached party membership and actor roster.
 
-The condition tick uses \`Engine.coordinate()\` across participating Engines.
+The condition tick uses `Engine.coordinate()` across participating Engines.
 If any character's round event fails, the coordinated state transition rolls
 back: the round number and initiative slots remain unchanged.
 
 A 3-round condition is implemented by a condition definition with
-\`duration:{event:'round',ticks:3}\` and explicit calls to
-\`nextRound()\`. That describes **end-of-round** expiry, not elapsed real time.
-Other game events, such as \`turn_start\`, may be triggered by a game-specific
+`duration:{event:'round',ticks:3}` and explicit calls to
+`nextRound()`. That describes **end-of-round** expiry, not elapsed real time.
+Other game events, such as `turn_start`, may be triggered by a game-specific
 controller separately. Turn-start condition timing, skipped turns, player
 permissions and complex scheduling effects need further design.
 
 ## Browser GM workspace
 
-Run \`npm run web\` and open \`/web/parties.html\`. The prototype allows:
+Run `npm run web` and open `/web/parties.html`. The prototype allows:
 - creating parties, assigning characters and choosing party/individual slots;
 - configuring any numeric or scalar property for the GM overview, with an
   optional maximum field for progress bars;

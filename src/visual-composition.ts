@@ -227,7 +227,7 @@ export class CompositionRuntime{
    const run=(actions:VisualAction[])=>{
     for(const action of actions)switch(action.kind){
      case'play':controls.push(()=>this.host.play(this.tracks.get(action.track)!,0));break;
-     case'pause':case'reverse':case'cancel':controls.push(()=>this.host.control(action.track,action.kind));break;
+     case'pause':case'reverse':case'cancel':{const operation=action.kind,track=action.track;controls.push(()=>this.host.control(track,operation));break;}
      case'timeline':for(const step of this.timelines.get(action.timeline)!.steps)
        controls.push(()=>this.host.play(this.tracks.get(step.track)!,step.at));break;
      case'commands':commands.push(...action.commands);break;

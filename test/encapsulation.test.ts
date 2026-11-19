@@ -55,7 +55,7 @@ test('inspecting modifier, event, operation and handler maps does not permit rul
  engine.log.push('forged');
  assert.equal(engine.read('target.hp'),12);
  engine.fireEvent('manual');
- assert.equal(engine.read('target.hp'),13);
+ assert.equal(engine.read('target.hp'),15);
  assert.equal(engine.handlers.get('shield')!.effects.length,0);
  assert.equal(engine.definitions.has('noop'),true);
  assert.equal(engine.diagnostics.some(x=>x.code==='fake'),false);

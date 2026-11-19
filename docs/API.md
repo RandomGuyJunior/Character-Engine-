@@ -1,4 +1,4 @@
-# Developer API reference (v0.20)
+# Developer API reference (v0.21)
 
 This guide documents the **current repository source**, not the older v0.3 release ZIP. The character, hierarchy and Encounter APIs live in `src/engine.ts`, `src/containers.ts`, `src/encounter.ts`, `src/presentation.ts`, and `src/library.ts`. The generic composition/editor APIs live in `src/visual-composition.ts`, `src/visual-dom.ts`, and `src/visual-editor.ts`. Core game contracts are in [`src/types.ts`](../src/types.ts); visual contracts are defined in their respective visual modules. Generic composition, DOM and editor modules are also re-exported by `src/index.ts`; the legacy shape-specific `VisualRuntime` remains importable by its own module path.
 
@@ -339,6 +339,20 @@ This is a defensive **shape and resource-boundary validation**, not a signature,
 `EncounterRounds` wraps an `Encounter`: `attachParty(party,resolve)`, `attachCharacter(actor,engine)`, `start(rule,scores?)`, `turns()`, `currentTurn()`, `assign(actor)`, `completeTurn()`, `nextRound()`, `snapshot()` and `restore(snapshot)`.
 
 Initiative score sources support supplied roll totals or a numeric character field; order is highest/lowest and tie-break fields are configurable. Party-owned initiative slots are reassigned among unused party members each round; individual slots remain fixed. `nextRound()` is the **only automatic round boundary** and invokes the named condition event once for each attached participant via `Engine.coordinate()`. Encounter action Speed ordering remains independent of turn initiative. There are **no real-world-time or offline timers**. See [Party and round guide](PARTIES.md).
+
+## Safe inspection and mutation boundary (v0.21)
+
+Engine `read(key)` and `eval(expr)` clone object-valued results (numbers, strings and booleans are returned directly); change subscription payloads are isolated per listener, so callbacks cannot alter character caches or one another's event data.
+
+Engine inspection collections (`properties`, `indexes`, `fieldIndexes`, `modifiers`, `events`, `eventHandlers`, `handlers`, `operations`, `definitions`, `choices`, `groups`, `diagnostics`, `log`) now return detached copies; `Engine.require(id)` clones the requested property. `hasProperty(id)`, `rootPropertyIds()`, `parentOf(id)`, `childrenOf(id)`, `fieldSpec(id,field)` and `metadataValue(id,key)` give narrow safe hierarchy access without cloning full records; `ContainerRuntime` uses these for its hot path. Edits to these copies **do not change authoritative state**. They are not live write-through references.
+
+Use public, validated Engine mutation methods. For queued operation setup/payload changes use `reviseOperation(id,{payload,speed})`, not `engine.operations.get(id).payload...`. `Engine.getPropertyName(id)` and `Engine.getHandler(id)` provide targeted O(1) lookups plus a single-record copy where needed; `propertyCount` avoids materializing the property map.
+
+Encounter's `characters`, `groups`, `actions`, `operations` and `log` are detached inspection views. `Encounter.replaceAction(input)` validates a replacement and refuses updates while the scheduler runs or unfinished operations depend on that action; `hasCharacter(id)`, `participantCount`, and `hasUnfinishedOperations()` avoid cloning large inspection maps in routine membership checks.
+
+`Library.get(id)`, `Library.definitions` and `Library.exportDefinitions()` are detached snapshots. Definition instantiation uses the private catalog directly. These runtime stores use JavaScript `#private` fields rather than TypeScript-only access restrictions.
+
+**Compatibility note:** direct mutation of inspection maps or `require()` output, formerly possible but unsafe, is deliberately no longer supported. The changes protect invariant consistency, not network security: Engine references still expose intentionally supported mutation methods and must remain behind application-level authorization.
 
 ## Documentation maintenance
 

@@ -1,4 +1,4 @@
-# Ajourney Character Engine — design alignment (v0.20)
+# Ajourney Character Engine — design alignment (v0.21)
 
 This is the current implementation-to-design map. The design is based on our character-engine discussions and checked against the repository source and tests. **Do not treat a planned capability as implemented.** Ajourney's game rules are one consumer of a game-agnostic engine, not its hardcoded schema.
 
@@ -18,7 +18,7 @@ This is the current implementation-to-design map. The design is based on our cha
 | Multi-actor actions share one Encounter queue | Encounter actor IDs, target roles/groups, coordinated effect-step commits | Implemented foundation |
 | Game calculations and visuals must be independent | Presentation subscriptions, generic HTML/SVG composition, native browser Web Animations | Implemented foundation; browser E2E/GPU validation pending |
 | Visuals are customizable rather than magic-circle/chain types | Generic `CompositionRuntime`, `DOMComposition`, `CompositionEditor`; legacy v0.12 visual demo retained | Implemented foundation; authoring remains basic |
-| Containers own direct contents; items do not store full ancestor chains | Existing Engine `parent` index and `children` Set remain synchronized through APIs | Implemented structure; direct public mutation protection incomplete |
+| Containers own direct contents; items do not store full ancestor chains | Existing Engine `parent` index and `children` Set remain synchronized through APIs | Implemented structure; primary public mutation paths protected by snapshots in v0.21 |
 | Recursive aggregate load must be cached and optional child contribution excluded | `ContainerRuntime` with generic numeric source fields, cached subtree sums, optional per-node child inclusion | Initial implementation |
 | A cart or arbitrary container can reject a proposed move using conditions | Declarative `insert`/`remove`/`state` expressions, proposed aggregate context, guarded Engine add/move/remove | Initial implementation; state violations after a later weight change are reported |
 | Performance and correctness take priority over ornamental functionality | Targeted dependency/index maintenance, bounded editor history, no engine work per animation frame, tests/benchmarks | Ongoing; do not claim maximum optimality |
@@ -27,11 +27,15 @@ This is the current implementation-to-design map. The design is based on our cha
 
 The generic [PartyRegistry](PARTIES.md) and [EncounterRounds](PARTIES.md) now support stable party membership, GM-configurable overview fields and mixed ordinary/party-owned initiative positions. Initiative values and ordering are configurable. Once participants complete all turns, an explicit transition advances one named condition event per participating character, transactionally. There are no wall-clock/offline effects. The remaining work is GM authorization, roster persistence coordination, account-level identity and end-to-end browser verification.
 
+## Primary state encapsulation (v0.21)
+
+The generic core's indexed state is now held in private runtime collections. Inspection of a property, registry entry, Library definition or queued operation produces detached data; ordinary edits use validated mutation APIs. This supports character-local ownership without duplicating Engine contexts or recalculating unrelated character properties. Authority and authorization remain the responsibility of a separate service layer.
+
 ## Explicitly not yet complete
 
 The design is broader than the present implementation. The remaining work is recorded here and prioritized in [Roadmap](../ROADMAP.md):
 
-1. **State/transaction correctness:** v0.17 restores revisions on failed savepoints and validates event registration, but durable cross-decision action atomicity, comprehensive rollback fuzzing, stronger encapsulation, concurrency and permissions remain open.
+1. **State/transaction correctness:** v0.17 restores revisions and validates events; v0.21 protects principal Engine/Encounter/Library registries. Durable cross-decision atomicity, full state fuzzing, residual mutable runtime exposure, concurrency and permissions remain open.
 2. **Computation:** branch-aware dynamic dependencies, compiler/VM evaluation only if benchmarked faster, highly blocked queue wake-up indexing.
 3. **Generic aggregation:** custom merge strategies and hierarchy reducers beyond additive sum; incremental source changes under every possible calculated/conditional branch; configurable source ownership policies.
 4. **Conditions:** same-instance refresh/extend/replace now implemented; strongest/across-definition reapplication, more expiration policies and consistent multiplayer state remain.

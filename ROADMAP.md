@@ -1,4 +1,4 @@
-# Ajourney Character Engine — current roadmap (v0.20)
+# Ajourney Character Engine — current roadmap (v0.21)
 
 This is the **current-state** planning document. For what earlier releases added or lacked, see [Release notes](RELEASE_NOTES.md). For a requirement-by-requirement status, see [Requirements matrix](docs/REQUIREMENTS.md). Design history must not be mistaken for today's implementation state.
 
@@ -20,11 +20,17 @@ The first generic party/initiative layer is implemented: party ID/member registr
 
 Remaining: authoritative GM/player permissions, full character identity service, turn-start/end clocks when explicitly designed, forced/skipped turn semantics, safe persistence of round/Encounter/characters as one server save unit, and real browser E2E checks. See [Parties](docs/PARTIES.md).
 
+## Authoritative state isolation (v0.21)
+
+The primary property, formula-index, modifier, event, handler and operation maps are now runtime-private. Public inspection returns detached snapshots; Engine and Encounter mutation must use validated APIs, with safe action replacement and revision-aware operation payload editing. Library definitions are isolated from metadata indexes. Internal calculation uses direct private lookup, not expensive clones. See [API](docs/API.md) and [Production Readiness](docs/PRODUCTION_READINESS.md).
+
+Open work: auditing the remaining public mutable runtime objects and subscription/callback aliases, implementing account-level permissions and persistent atomic service transactions, and proving performance on representative loaded-character workloads.
+
 ## Priority 0 — correctness and safety
 
 1. **Multi-stage atomicity:** opt-in synchronous `transaction:'atomic'` now coordinates all selected targets/stages with a bounded work budget. Default `sequential` retains reactions and player waits. Still missing: a durable, explicit saga/compensation design for actions spanning decisions/reactions, and stronger failure injection for dynamically registered handlers/event-created children.
 2. **Rollback coverage:** v0.17 restores public revision across failed savepoints and adds a randomized state oracle, but more is required: faults at every graph, event, condition, Encounter queue and cross-actor step, including full observer/cache invariants.
-3. **Encapsulation and safe input:** v0.17 validates registered events, commands and policies more strictly. Public Maps/records remain externally mutable; snapshots, browser CSS/SVG and hostile configuration require deeper validation. The visual DOM adapter is **not** a complete sanitizer.
+3. **Encapsulation and safe input:** v0.21 protects principal Engine, Encounter and Library maps through runtime-private storage and cloned read APIs. Remaining: other public runtime objects/callback aliases, hostile rules/assets, browser CSS/SVG/URL sanitization and server-side authorization. The visual DOM adapter is **not** a complete sanitizer.
 4. **Persistence and migrations:** v0.19 adds iterative hostile-snapshot shape/size/prototype preflight on character, game, Engine session and Encounter session restoration. Still required: schema-version migration policies, cross-version tests, deterministic replay traces and deeper semantic verification; incompatible snapshots are rejected rather than migrated.
 5. **Condition behavior:** implemented same-instance `reject`, `refresh`, `extend` and `replace`, while separate IDs accumulate independently. Remaining: strongest/across-definition precedence, pause-on-suppression options, richer expiry policies, source-specific refreshing rules and reference-oracle coverage of complex lifetimes.
 6. **Concurrency and permissions:** multiple users acting on one Encounter, decision ownership, authorization, synchronization, and external side-effect boundaries remain outside the current test guarantees.

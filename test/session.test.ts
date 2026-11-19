@@ -40,7 +40,7 @@ test('setup barrier and partially-filled payload survive a game snapshot',()=>{
   assert.equal(a.run().status,'setup');
   const b=Engine.fromGame(clone(a.exportGame()));assert.equal(b.run().status,'setup');
   assert.throws(()=>b.sealOperation(x.id),/Missing operation payload field/);
-  b.operations.get(x.id)!.payload.amount=10;b.sealOperation(x.id);
+  b.reviseOperation(x.id,{payload:{amount:10}});b.sealOperation(x.id);
   assert.equal(b.run().status,'idle');
 });
 

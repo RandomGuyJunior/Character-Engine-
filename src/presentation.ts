@@ -120,7 +120,7 @@ export class Presentation {
     const values:Record<string,Json|undefined>={};for(const [name,binding] of Object.entries(e.bindings??{}))values[name]=this.read(binding);
     const base=this.theme.components?.[e.type]??{};const named=e.style?this.theme.styles?.[e.style]??{}:{};
     const style={...base,...named,...e.overrides};let text=e.text;
-    if(text===undefined&&e.bind&&'property'in e.bind)text=this.engine.properties.get(e.bind.property)?.name;
+    if(text===undefined&&e.bind&&'property'in e.bind)text=this.engine.getPropertyName(e.bind.property);
     if(e.textTemplate)text=e.textTemplate.replace(/\{([a-zA-Z0-9_]+)\}/g,(_,name:string)=>String(values[name]??''));
     const own=e.bind?('property'in e.bind?e.bind.property:undefined):undefined;
     return {id,type:e.type,visible:this.visibleWithParents(id),active:own?this.engine.active(own):undefined,

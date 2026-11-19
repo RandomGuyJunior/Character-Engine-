@@ -1,6 +1,16 @@
 # Ajourney Character Engine — release history
 
-This is the **historical changelog**, not the current roadmap. Statements such as “not implemented,” “current limitations,” and historical test counts apply **at the time of that release**. For the present v0.20 state, see [README](README.md), [API](docs/API.md), [Requirements](docs/REQUIREMENTS.md) and [Roadmap](ROADMAP.md).
+This is the **historical changelog**, not the current roadmap. Statements such as “not implemented,” “current limitations,” and historical test counts apply **at the time of that release**. For the present v0.21 state, see [README](README.md), [API](docs/API.md), [Requirements](docs/REQUIREMENTS.md) and [Roadmap](ROADMAP.md).
+
+## v0.21 — protected character and Encounter state boundaries
+
+- Converted the principal Engine and Encounter state/registration Maps to runtime-private collections with detached public inspection copies. Direct write-through mutation of those maps is no longer a supported API.
+- `Engine.require()` now returns a detached Property. Added `getPropertyName()`, `getHandler()` and `propertyCount` for targeted reads without whole-registry copies on normal calculation/Encounter paths.
+- Protected Library definition records from out-of-band mutation while preserving indexed definition preparation.
+- Added validated `Encounter.replaceAction()` for idle rule updates and retained `Engine.reviseOperation()` for controlled payload/Speed changes.
+- Protected object-valued `read`/`eval` results and per-subscriber notification objects against mutation of live caches.
+- Added narrow safe hierarchy accessors to keep container moves O(depth) and avoid whole-character snapshots on the hot path.
+- Added corruption regression cases and migrated former direct-mutating tests to supported APIs. Verified suite: **247/247 tests**. State encapsulation is improved; account authorization, distributed transactions, production persistence and safe browser assets remain open release blockers.
 
 ## v0.20 — GM party management and configurable Encounter rounds
 

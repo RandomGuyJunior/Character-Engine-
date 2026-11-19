@@ -4,6 +4,7 @@
  */
 import {Engine} from './engine.js';
 import {Encounter} from './encounter.js';
+import {validateSnapshotInput} from './validate.js';
 import type {PartySpec} from './parties.js';
 export type InitiativeRule={
  /** Use externally rolled values or a numeric field on each character. */
@@ -81,7 +82,7 @@ export class EncounterRounds {
     throw Error('Actor already belongs to an encounter party: '+actor);
    const engine=resolve(actor);
    if(!(engine instanceof Engine))throw Error('Party actor has no Engine '+actor);
-   if(this.encounter.characters.has(actor)&&this.encounter.actor(actor)!==engine)
+   if(this.encounter.hasCharacter(actor)&&this.encounter.actor(actor)!==engine)
     throw Error('Actor ID already attached with a different Engine');
    return {actor,engine};
   });
@@ -89,7 +90,7 @@ export class EncounterRounds {
   if(this.encounter.members(groupId).length)throw Error('Encounter party group already exists '+groupId);
   const added:string[]=[];
   try{
-   for(const {actor,engine} of members)if(!this.encounter.characters.has(actor)){
+   for(const {actor,engine} of members)if(!this.encounter.hasCharacter(actor)){
     this.encounter.addCharacter(actor,engine);added.push(actor);
    }
    for(const {actor} of members)this.encounter.join(groupId,actor);
@@ -105,7 +106,7 @@ export class EncounterRounds {
   if(this.started)throw Error('Cannot change participants during initiative');
   nonempty(id,'character ID');
   if(this.standalone.has(id)||this.ownerByActor.has(id))throw Error('Duplicate participant '+id);
-  if(this.encounter.characters.has(id)){
+  if(this.encounter.hasCharacter(id)){
    if(this.encounter.actor(id)!==engine)throw Error('Actor ID has a different Engine');
   }else this.encounter.addCharacter(id,engine);
   this.standalone.add(id);
@@ -178,8 +179,7 @@ export class EncounterRounds {
   return copy(slot);
  }
  private hasUnfinishedOperations():boolean{
-  return [...this.encounter.operations.values()].some(op=>
-   !['completed','cancelled'].includes(op.state));
+  return this.encounter.hasUnfinishedOperations();
  }
  /** The single round boundary is the only default condition ticking point.
   * Coordinated transactions roll back all participant condition clocks on failure.
@@ -212,6 +212,7 @@ export class EncounterRounds {
   */
  restore(snapshot:RoundSnapshot):void{
   if(this.started)throw Error('Cannot restore over active rounds');
+  validateSnapshotInput(snapshot,'Encounter rounds snapshot');
   if(!snapshot||snapshot.version!==1||snapshot.encounterId!==this.encounter.id||
      !Number.isSafeInteger(snapshot.round)||snapshot.round<1||
      !Number.isSafeInteger(snapshot.cursor)||snapshot.cursor<0||

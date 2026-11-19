@@ -118,3 +118,5 @@ This is the initial generic container implementation, **not** complete inventory
 - Browser UI and nested game operation integration need application-level wiring; this subsystem does not invent game-specific commands.
 
 See [Design alignment](DESIGN_ALIGNMENT.md), [API](API.md), and [Roadmap](../ROADMAP.md).
+
+**Encapsulation and performance (v0.21):** The Engine's exposed property records are detached inspection copies. ContainerRuntime uses narrow `parentOf`, `childrenOf`, `fieldSpec` and `metadataValue` accessors rather than full Property snapshots in moves and aggregate maintenance. The automated regression test fails if a common container-transfer path materializes the public property Map.

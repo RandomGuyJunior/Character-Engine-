@@ -1,4 +1,4 @@
-# Ajourney Character Engine — design principles (v0.20)
+# Ajourney Character Engine — design principles (v0.21)
 
 This document describes **current architectural responsibilities**, not a chronological changelog. The [Requirements matrix](docs/REQUIREMENTS.md) distinguishes implemented, partial and unimplemented behavior. Historical design milestones live in [Release notes](RELEASE_NOTES.md).
 
@@ -28,6 +28,10 @@ These are **logical responsibilities**, not necessarily separate runtime process
 - Reusable definitions and choices are managed through `Library` and the corresponding Engine APIs; definitions and instances must not be mutated through the library's exposed storage.
 
 **Inventory policy is optional and generic.** The Engine maintains direct `children` and reverse `parent` membership. The opt-in `ContainerRuntime` derives cached recursive numeric sums and validates insert/remove/state constraints before changes. A cart's 300 kg limit or an excluded child contribution is configuration, never a reserved game type. Only additive numeric aggregation exists so far; the container cache is not the same as the effect-owner relation. See [Containers](docs/CONTAINERS.md).
+
+## Protected state and controlled mutations (v0.21)
+
+Engine-owned state and indexes are runtime-private. `require(id)` and inspection maps provide detached snapshots, not live writable objects. Use Engine/Encounter mutation methods for changes so transactional journals, incremental invalidation and observer notifications remain coherent. Shared Library definitions are immutable from a consumer's perspective. Runtime isolation does not itself establish user permissions, persistence consistency or hostile-code safety.
 
 ## Calculation and selection
 

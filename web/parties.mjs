@@ -31,6 +31,10 @@ const health=[{id:'health',label:'HP',path:'stats.hp',maximumPath:'stats.maxHp'}
 parties.create({id:'heroes',name:'The Party',initiative:'party',members:['theodore','mira'],overview:health});
 parties.create({id:'monsters',name:'Monsters',initiative:'individual',members:['goblin','scout'],overview:health});
 let selected='heroes',encounter=null,rounds=null,nextParty=1,nextField=1;
+// Only re-render the selected party's overview when one of its members changes.
+for(const [id,engine] of engines)engine.subscribeChanges(()=>{
+ if(selected&&parties.get(selected)?.members.includes(id))renderOverview();
+});
 const included=new Set(['heroes','monsters']),rollScores=new Map(characterData.map(([id,, , ,initiative])=>[id,Number(initiative)]));
 const status=(message,error=false)=>{
  $('status').textContent=message;$('status').classList.toggle('error',error);

@@ -1,6 +1,15 @@
 # Ajourney Character Engine — release history
 
-This is the **historical changelog**, not the current roadmap. Statements such as “not implemented,” “current limitations,” and historical test counts apply **at the time of that release**. For the present v0.21 state, see [README](README.md), [API](docs/API.md), [Requirements](docs/REQUIREMENTS.md) and [Roadmap](ROADMAP.md).
+This is the **historical changelog**, not the current roadmap. Statements such as “not implemented,” “current limitations,” and historical test counts apply **at the time of that release**. For the present v0.22 state, see [README](README.md), [API](docs/API.md), [Requirements](docs/REQUIREMENTS.md) and [Roadmap](ROADMAP.md).
+
+## v0.22 — account-first Character Studio and configurable Edit Mode
+
+- Root URL now opens a character-library application with localhost-only username registration/login and individually owned character records.
+- Added a development API for salted scrypt hashes, opaque HttpOnly cookies, owner-scoped character read/edit, revision conflict checks, bounded inputs, local storage and safe file serving. **Not production authentication or persistence.**
+- A unified Edit Mode adds/removes/edits character properties, typed fields/subvalues, expressions and metadata; authors UI elements, selectable field/max bindings, customizable labels, tooltips, expandable details, position and tabs.
+- New workspace matches the Visual Composer's palette and typography, with a light/dark theme toggle. Existing combat, GM and composer demos remain.
+- Added Presentation tab authoring APIs and account/character isolation integration tests.
+- Outstanding: production identity/database/recovery, GM permissions, real browser E2E/accessibility, sophisticated rule authoring, load testing.
 
 ## v0.21 — protected character and Encounter state boundaries
 

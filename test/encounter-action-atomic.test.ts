@@ -130,3 +130,27 @@ test('atomic status differs from default sequential without changing rule state 
  assert.equal(op.state,'completed');
  assert.equal(first.read('stats.hp'),29);
 });
+
+test('atomic work budget rejects excess targets before mutating a character',()=>{
+ const encounter=new Encounter('atomic-budget',{maxAtomicWork:3});
+ const a=actor(),b=actor(),c=actor();
+ encounter.addCharacter('a',a);encounter.addCharacter('b',b);encounter.addCharacter('c',c);
+ encounter.registerAction({id:'blast',transaction:'atomic',targets:[{id:'targets',min:2,max:2}],
+  stages:[{slot:'targets',effects:[effect(-2)]}]});
+ encounter.submit({definition:'blast',source:'a',targets:{targets:['b','c']},speed:1,payload:{}});
+ const result=encounter.run();
+ assert.equal(result.status,'error');
+ assert.ok(result.error?.includes('work limit'));
+ assert.equal(b.read('stats.hp'),30);
+ assert.equal(c.read('stats.hp'),30);
+});
+test('atomic work limit is part of a resumable encounter scheduler policy',()=>{
+ const e=new Encounter('policy',{maxAtomicWork:100});
+ const a=actor();e.addCharacter('a',a);
+ e.registerAction({id:'noop',transaction:'atomic',targets:[{id:'x',min:1,max:1}],stages:[]});
+ const snapshot=e.exportSession();
+ const different=new Encounter('policy',{maxAtomicWork:101});
+ different.addCharacter('a',actor());
+ different.registerAction({id:'noop',transaction:'atomic',targets:[{id:'x',min:1,max:1}],stages:[]});
+ assert.throws(()=>different.restoreSession(snapshot),/atomic work limit changed/);
+});

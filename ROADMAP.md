@@ -119,3 +119,8 @@ An Encounter operation now records `parentId` and `depth` for child operations c
 Implemented: subscribed renderer-independent VisualRuntime with connector, chains, magic-circle and multi-press unlock effects; visual state persistence and non-replay of committed commands; active-frame membership indexing; one SVG ornament overlay and browser Core demo with cached path geometry, responsive layout and reduced-motion support. Engine rules stay outside the frame loop.
 
 Remaining before production: browser end-to-end interaction and image verification; GPU/low-end-device profiling; full visual timeline composition, optional particles/audio, runtime element removal, tab-aware offscreen virtualization, server-authoritative unlock permissions, and a full visual-layout editor.
+
+
+## v0.13: general-purpose composition runtime
+
+Implemented: JSON-configurable HTML/SVG node tree, indexed presentation mappings, reusable native-animation tracks, timeline offsets, pointer/keyboard interaction triggers, transactional multi-press commands and visual-only snapshots; browser adapter uses Element.animate() and no JavaScript animation-frame loop. The earlier shape-specific v0.12 runtime remains for compatibility. Outstanding: user-facing authoring tools, asset sandboxing, parameterized reusable components, reactive animation state machines, browser E2E, accessibility validation, GPU profiling and policy enforcement for externally supplied assets.

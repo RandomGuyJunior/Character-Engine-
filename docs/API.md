@@ -1,4 +1,4 @@
-# Developer API reference (v0.11)
+# Developer API reference (v0.12)
 
 This guide documents the **current repository source**, not the older v0.3 release ZIP. All named methods below are implemented in `src/engine.ts`, `src/encounter.ts`, `src/presentation.ts`, or `src/library.ts`. The complete data contracts are in [`src/types.ts`](../src/types.ts).
 
@@ -265,3 +265,10 @@ A suspended operation must resume against compatible handler registrations. The 
 ## Documentation maintenance
 
 When a public API or behavior changes, update this reference, a runnable example, and a regression test **in the same commit**. Also update the README and [`docs/CONTRIBUTING.md`](CONTRIBUTING.md) as needed. The repository's docs check verifies that API names in this reference still exist in source; it cannot prove that example semantics are correct, so tests remain authoritative.
+
+
+## 9. Visual runtime: interactive effects (v0.12)
+
+The rendering-independent `VisualRuntime` reads subscribed `Presentation` views, not character rules during animation frames. It supports `connector`, `chains`, `circle` and `unlock` effect definitions, and the `VisualSheet` JSON contract.
+
+Key API: `new VisualRuntime(presentation, sheet)`, `sync(now)`, `view(id,now)`, `animated(now)`, `takeDirty()`, `press(id,now)`, `reset(id,now)`, `snapshot()`, `restore(snapshot,now)`, and `dispose()`. Visual snapshots are separate from character and sheet-layout snapshots. A visual reset cannot replay an already-committed unlock command. See [Visual Runtime and Core Demo](VISUAL.md).

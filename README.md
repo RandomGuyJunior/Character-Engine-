@@ -38,7 +38,7 @@ The implemented capabilities and remaining gaps are traced in [Design alignment]
 
 ## Encapsulated state boundary (v0.21)
 
-Engine properties, indexes, modifiers, handlers, events, operations and registered rules are stored in **runtime-private fields**, with detached inspection snapshots instead of writable public Maps. `Engine.require(id)` returns a defensive copy; modify character state with `add`, `set`, `setFormula`, `move`, `addModifier`, `reviseOperation` and other validated commands. `Encounter` similarly guards roster, groups, action definitions and queued operations; `replaceAction` updates a definition only when it has no pending dependent operation. The Library returns detached definition records.
+Engine cached JSON results, properties, indexes, modifiers, handlers, events, operations and registered rules are stored in **runtime-private fields**, with detached inspection snapshots instead of writable public Maps. `Engine.require(id)` returns a defensive copy; modify character state with `add`, `set`, `setFormula`, `move`, `addModifier`, `reviseOperation` and other validated commands. `Encounter` similarly guards roster, groups, action definitions and queued operations; `replaceAction` updates a definition only when it has no pending dependent operation. The Library returns detached definition records. Object-valued `read()`/`eval()` results and subscription change batches are also detached from authoritative cache state.
 
 This reduces accidental state and cache corruption, but **does not implement server-side authorization, account ownership, a production save store or complete hostile-input security**. In particular, a caller holding a character's Engine still needs to be permission-checked by a trusted application boundary.
 
@@ -100,7 +100,7 @@ The editor and browser demos are prototypes. Passing TypeScript tests and JavaSc
 
 ## Validation and performance
 
-`npm test` runs the **current** suite, not a fixed historical test count. The v0.21 CI run passed **246 tests** (v0.20 baseline: 237), including randomized container aggregation checks and the earlier 5,000-edit document stress test. The editor benchmark measured 4,000 updates to a 3,000-node document in approximately **595 ms** on one GitHub runner (about 149 microseconds per edit). These are **workload-specific measurements**, not guaranteed latency or GPU results.
+`npm test` runs the **current** suite, not a fixed historical test count. The v0.21 CI run passed **247 tests** (v0.20 baseline: 237), including randomized container aggregation checks and the earlier 5,000-edit document stress test. The editor benchmark measured 4,000 updates to a 3,000-node document in approximately **595 ms** on one GitHub runner (about 149 microseconds per edit). These are **workload-specific measurements**, not guaranteed latency or GPU results.
 
 The character Engine never runs animation frames in the recommended composition architecture. `DOMComposition` delegates animation to the Web Animations API, while value bindings subscribe to targeted Presentation changes. See [Performance](PERFORMANCE.md) for limitations and measurement instructions.
 

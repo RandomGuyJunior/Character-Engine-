@@ -2,6 +2,15 @@
 
 This is the **historical changelog**, not the current roadmap. Statements such as “not implemented,” “current limitations,” and historical test counts apply **at the time of that release**. For the present v0.14 state, see [README](README.md), [API](docs/API.md), [Requirements](docs/REQUIREMENTS.md) and [Roadmap](ROADMAP.md).
 
+## v0.20 — GM party management and configurable Encounter rounds
+
+- Added `PartyRegistry`: persistent party identity, member references, GM overview field selection and configurable ownership of initiative positions.
+- Added `EncounterRounds`: attach multiple parties, register `party:<id>` target groups, calculate initiative from provided rolls or character fields, customize high/low ordering and tie-breakers, and support both ordinary and party-owned initiative slots.
+- Ajourney group initiative uses each character's original initiative score to determine slot positions, then allows the party to choose which unused member takes each slot **each round**.
+- Explicit `nextRound()` calls emit one configurable condition event per participant through coordinated transactions. No wall-clock or offline condition processing.
+- Added browser GM party/round workspace and regression tests; baseline expanded from 225 to **234 passing tests** on the implementation branch.
+- Remaining work: authoritative access control, unified save coordination, more intricate skipped/forced turn semantics, cross-browser E2E.
+
 ## v0.19 — bounded save and session input validation
 
 - Added iterative snapshot validation before character, game, local Engine session and Encounter session restoration.

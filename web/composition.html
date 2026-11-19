@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ajourney — Configurable Visual Composition</title>
+<link rel="stylesheet" href="./composition.css">
+</head>
+<body>
+<header><a href="./index.html">AJOURNEY</a><span>VISUAL COMPOSITION LAB</span><strong>v0.13 · DATA-DRIVEN</strong></header>
+<div class="shell">
+ <aside><small>CHARACTER CORE</small><h1>Design without hardcoded effects.</h1>
+ <p>The same configuration can animate a rune, progress path, weapon engraving, or entirely different design.</p>
+ <h3>Bindings</h3><label for="progress">Core progression <output id="progress-value">0%</output></label>
+ <input id="progress" type="range" min="0" max="100" value="0">
+ <button id="start">Play configured timeline</button>
+ <button id="stop">Pause rotation</button>
+ <div class="info">Visual nodes, paths, tracks, timelines and interaction rules all originate from a JSON-compatible configuration.</div>
+ </aside>
+ <main><div class="intro"><span>ORIGIN — ARCANE</span><h2>The awakening pattern</h2></div>
+  <div id="composition-root" class="stage"></div>
+  <p class="hint">Press the seal four times to invoke the configured unlock. The game state is changed by the Character Engine, not the visual animation.</p>
+ </main>
+</div>
+<script type="module" src="./composition.mjs"></script>
+</body>
+</html>

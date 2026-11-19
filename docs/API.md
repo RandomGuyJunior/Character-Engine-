@@ -1,4 +1,4 @@
-# Developer API reference (v0.17)
+# Developer API reference (v0.18)
 
 This guide documents the **current repository source**, not the older v0.3 release ZIP. The character, hierarchy and Encounter APIs live in `src/engine.ts`, `src/containers.ts`, `src/encounter.ts`, `src/presentation.ts`, and `src/library.ts`. The generic composition/editor APIs live in `src/visual-composition.ts`, `src/visual-dom.ts`, and `src/visual-editor.ts`. Core game contracts are in [`src/types.ts`](../src/types.ts); visual contracts are defined in their respective visual modules. Generic composition, DOM and editor modules are also re-exported by `src/index.ts`; the legacy shape-specific `VisualRuntime` remains importable by its own module path.
 
@@ -184,6 +184,23 @@ Direct `Engine.submit()`, `Engine.beginOperation()` and `Engine.run()` are disal
 
 The session snapshot saves and validates these policies; altered rules are rejected on restore. Nested operations carry `parentId` and `depth`; `EncounterOptions.maxOperationDepth` (default 64) bounds reaction recursion independently of the scheduler step budget. Queued records are not transferred into character Engine snapshots.
 
+### Opt-in whole-action atomic execution (v0.18)
+
+An `EncounterAction` can specify `transaction:'atomic'` to resolve **every selected target and stage** inside one `Engine.coordinate()` transaction. The default, `transaction:'sequential'`, preserves handler-by-handler reaction preemption, decisions and individual commit boundaries.
+
+```ts
+encounter.registerAction({
+  id:'area_effect',
+  transaction:'atomic',
+  targets:[{id:'affected',min:1,max:3}],
+  stages:[{slot:'affected',effects:[
+    {kind:'fieldAdd',path:C('stats.hp'),value:C(-2)}
+  ]}]
+});
+```
+
+Atomic actions prohibit `decision`, `submit`, `submitTargets` and `cancel` effects (including registered response handlers). A failure in a later stage or target rolls back earlier character changes and defers subscriber notifications. They do **not** span asynchronous input, Speed reactions or concurrent remote operations. `EncounterOptions.maxAtomicWork` defaults to 10,000 and bounds the work in one atomic action; session snapshots validate that policy.
+
 ## 4. Encounter: multi-character shared Speed scheduler
 
 Each actor owns its own Engine. `Encounter` coordinates temporary operations across them without combining their character state.
@@ -307,7 +324,7 @@ Key API: `new VisualRuntime(presentation, sheet)`, `sync(now)`, `view(id,now)`, 
 - Duplicate explicit IDs rejected by `Engine.beginOperation()` or `Encounter.begin()` no longer consume scheduling sequence numbers.
 - `registerEvent()` and `registerEventHandler()` validate triggers, thresholds, firing policies, command lists, selector comparisons and operation-command payloads *before* registration. This is one-time validation; event firing does not repeat it.
 - `validateEventSpec()`, `validateEventHandlerSpec()`, `validateCommands()`, and `validateSelector()` are available from `src/validate.ts`.
-- Important remaining boundaries: public mutable Maps, cross-stage action atomicity, hostile snapshot migrations and concurrent user authorization are not production-certified. See [Production readiness](PRODUCTION_READINESS.md).
+- Important remaining boundaries: public mutable Maps, durable cross-decision action atomicity, hostile snapshot migrations and concurrent user authorization are not production-certified. See [Production readiness](PRODUCTION_READINESS.md).
 
 ## Documentation maintenance
 

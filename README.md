@@ -1,4 +1,4 @@
-# Ajourney Character Engine — v0.12
+# Ajourney Character Engine — v0.13
 
 An executable, framework-independent TypeScript foundation for a configurable, incremental RPG character engine and an **independent presentation layer**. It implements the architecture developed through the Ajourney character-engine design conversation.
 
@@ -6,6 +6,9 @@ An executable, framework-independent TypeScript foundation for a configurable, i
 
 
 ## Documentation
+
+**Recommended visual architecture:** [Configurable Visual Compositions](docs/COMPOSITION.md) — generic HTML/SVG nodes, value bindings, native animation keyframes, timelines, interaction triggers, and browser performance constraints.
+
 
 **Interactive presentation effects:** [Visual Runtime and Core Demo](docs/VISUAL.md) — animated engravings, condition-controlled chains, progressive magic circles, multi-press unlock sequences, reduced motion, and separate visual state persistence.
 
@@ -20,7 +23,20 @@ An executable, framework-independent TypeScript foundation for a configurable, i
 
 **For contributors:** [Documentation maintenance checklist](docs/CONTRIBUTING.md) — update examples, tests, and docs in the same change. A CI docs check catches broken relative links and missing core method signatures.
 
-The API reference tracks the **current v0.12 GitHub codebase**. The older standalone v0.3 ZIP is not the source of truth for this repository.
+The API reference tracks the **current v0.13 GitHub codebase**. The older standalone v0.3 ZIP is not the source of truth for this repository.
+
+## NEW in v0.13: fully configurable visual compositions
+
+The `src/visual-composition.ts` runtime defines **nodes, bindings, animation tracks, timelines and interaction triggers** without special-case magic-circle, chain, or skill-tree types. `src/visual-dom.ts` renders to native HTML/SVG and delegates playback to the Web Animations API.
+
+- No character calculations during animation frames and no custom animation loop.
+- Indexed Presentation subscriptions patch only changed DOM bindings.
+- Data-defined multi-press interactions, transactional game commands, reusable keyframes and offset timelines.
+- Declarative SVG paths, classes and styles, validated references, snapshotable interaction counters and reduced-motion playback.
+- [Configurable browser example](web/composition.html) and [design/API guide](docs/COMPOSITION.md).
+- The v0.12 `VisualRuntime` remains available as a compatibility layer; new creators should use CompositionRuntime.
+
+Next steps include configurable visual editing, custom components, more interactions, and browser performance profiling.
 
 ## NEW in v0.12: performance-first interactive Core presentation
 

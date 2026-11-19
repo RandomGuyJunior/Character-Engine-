@@ -1,4 +1,4 @@
-# Developer API reference (v0.18)
+# Developer API reference (v0.19)
 
 This guide documents the **current repository source**, not the older v0.3 release ZIP. The character, hierarchy and Encounter APIs live in `src/engine.ts`, `src/containers.ts`, `src/encounter.ts`, `src/presentation.ts`, and `src/library.ts`. The generic composition/editor APIs live in `src/visual-composition.ts`, `src/visual-dom.ts`, and `src/visual-editor.ts`. Core game contracts are in [`src/types.ts`](../src/types.ts); visual contracts are defined in their respective visual modules. Generic composition, DOM and editor modules are also re-exported by `src/index.ts`; the legacy shape-specific `VisualRuntime` remains importable by its own module path.
 
@@ -325,6 +325,12 @@ Key API: `new VisualRuntime(presentation, sheet)`, `sync(now)`, `view(id,now)`, 
 - `registerEvent()` and `registerEventHandler()` validate triggers, thresholds, firing policies, command lists, selector comparisons and operation-command payloads *before* registration. This is one-time validation; event firing does not repeat it.
 - `validateEventSpec()`, `validateEventHandlerSpec()`, `validateCommands()`, and `validateSelector()` are available from `src/validate.ts`.
 - Important remaining boundaries: public mutable Maps, durable cross-decision action atomicity, hostile snapshot migrations and concurrent user authorization are not production-certified. See [Production readiness](PRODUCTION_READINESS.md).
+
+### Snapshot input hardening (v0.19)
+
+`Engine.fromCharacter`, `Engine.fromGame`, `Engine.restoreSession` and `Encounter.restoreSession` now preflight incoming data with `validateSnapshotInput()`: iterative node/depth limits, safe object prototypes and keys, finite numbers, bounded strings, and rejection of cyclic/repeated object graphs. Exported direct snapshots may contain `undefined` optional fields; these remain supported.
+
+This is a defensive **shape and resource-boundary validation**, not a signature, cryptographic integrity check, schema migration, hostile SVG sanitizer or proof of deterministic replay. Use trusted ownership and application-level authorization when loading remote saves.
 
 ## Documentation maintenance
 

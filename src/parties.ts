@@ -77,7 +77,12 @@ export class PartyRegistry {
   const party=this.entries.get(partyId);if(!party)throw Error('Unknown party '+partyId);
   party.overview=copy(fields);
  }
- rename(partyId:string,label:string):void{
+ setInitiative(partyId:string,mode:'party'|'individual'):void{
+  if(!['party','individual'].includes(mode))throw Error('Invalid party initiative mode');
+  const party=this.entries.get(partyId);if(!party)throw Error('Unknown party '+partyId);
+  party.initiative=mode;
+ }
+  rename(partyId:string,label:string):void{
   name(label,'party name');const party=this.entries.get(partyId);if(!party)throw Error('Unknown party '+partyId);
   party.name=label;
  }

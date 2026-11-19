@@ -187,3 +187,34 @@ test('all-party attachment is atomic on a failing participant and no duplicates 
  rounds.attachParty(registry.require('second'),byId);
  assert.throws(()=>rounds.attachParty({id:'third',name:'Third',initiative:'individual',members:['a'],overview:[]},byId),/already belongs/);
 });
+
+test('a failing round clock rolls back every actor and leaves initiative cursor unchanged',()=>{
+ const first=character(),second=character();
+ first.applyCondition({id:'x',definition:'burning',source:'fire'});
+ second.applyCondition({id:'y',definition:'burning',source:'fire'});
+ const encounter=new Encounter('rollback-round');
+ const rounds=new EncounterRounds(encounter);
+ rounds.attachCharacter('first',first);rounds.attachCharacter('second',second);
+ rounds.start({source:{kind:'provided'},order:'highest'},{first:2,second:1});
+ rounds.completeTurn();rounds.completeTurn();
+ const old=second.advanceConditions.bind(second);
+ second.advanceConditions=((event:string)=>{
+  const expired=old(event);
+  if(event==='round')throw Error('injected clock failure');
+  return expired;
+ }) as Engine['advanceConditions'];
+ assert.throws(()=>rounds.nextRound(),/injected clock failure/);
+ assert.equal(first.merging.getCondition('x')?.remaining,3);
+ assert.equal(second.merging.getCondition('y')?.remaining,3);
+ assert.equal(rounds.round,1);
+ assert.equal(rounds.currentTurn(),undefined);
+ second.advanceConditions=old;
+ assert.equal(rounds.nextRound(),2);
+ assert.equal(first.merging.getCondition('x')?.remaining,2);
+ assert.equal(second.merging.getCondition('y')?.remaining,2);
+});
+test('party membership also registers named Encounter targeting groups',()=>{
+ const {encounter}=setup();
+ assert.deepEqual(encounter.members('party:heroes'),['a','b']);
+ assert.deepEqual(encounter.members('party:enemies'),['c','d']);
+});

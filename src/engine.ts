@@ -37,7 +37,8 @@ export type RunResult = {status:'idle'|'setup'|'waiting'|'limit'|'error';operati
  */
 export type HierarchyChange =
  | {kind:'add';id:string;newParent?:string;property:PropertySpec}
- | {kind:'move';id:string;oldParent?:string;newParent?:string};
+ | {kind:'move';id:string;oldParent?:string;newParent?:string}
+ | {kind:'remove';id:string;oldParent?:string};
 /** Session state is saved separately from character properties and from UI layouts. */
 export type SessionSnapshot = {
   version:1;opSequence:number;queueOrder:QueueOrderRule[];
@@ -569,6 +570,7 @@ export class Engine {
     this.structural({kind:'parent',path:`@parent:${id}`,property:id,old:previous??null,value:parent??null});
   }
   remove(id:string){if(!this.transactionDepth&&!this.committing){this.transaction(()=>this.remove(id));return;}const p=this.require(id);if(p.children.size)throw Error('Remove children first or call removeSubtree');
+    if(!this.rollingBack)for(const guard of this.hierarchyGuards)guard({kind:'remove',id,oldParent:p.parent});
     for(const field of Object.keys(p.fields))if(this.mergeOutputs.has(path(id,field)))throw Error('Cannot remove merge output');
     // An active condition cannot retain a modifier/handler/suppression pointing at a removed property.
     // Deleting properties is structural/rare, so inspect only active condition instances here.

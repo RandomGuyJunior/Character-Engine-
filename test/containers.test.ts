@@ -199,3 +199,15 @@ test('rearranging items inside an already-overloaded ancestor is allowed when it
  assert.equal(runtime.total('cart','load'),416);
  runtime.dispose();
 });
+
+test('policy-owned container cannot be deleted leaving dangling admission rules',()=>{
+ const e=new Engine();e.add({id:'crate',fields:{weight:{type:'number',value:0}}});
+ const r=new ContainerRuntime(e,{version:1,aggregates:[{id:'mass',sourceField:'weight'}],
+  constraints:[{id:'empty-crate-rule',container:'crate',phase:'state',
+   allowWhen:E('lte',R('proposed.mass'),C(100))}]});
+ assert.throws(()=>e.remove('crate'),/policy_owned_container/);
+ assert.equal(e.properties.has('crate'),true);
+ r.dispose();
+ e.remove('crate');
+ assert.equal(e.properties.has('crate'),false);
+});

@@ -1,4 +1,4 @@
-# Production-readiness gates — Character Engine v0.17
+# Production-readiness gates — Character Engine v0.18
 
 **Current verdict: NOT PRODUCTION-CERTIFIED.** This repository is a tested, performance-oriented framework prototype. CI demonstrates only its covered invariants, not complete safety, correctness, security or deployment readiness. The following is an acceptance checklist, not an assertion that the missing functionality is already implemented.
 
@@ -10,7 +10,7 @@
 4. Cached/indexed incremental calculation; no whole-character recalculation every frame or every turn; browser-native animation without game calculations per frame.
 5. Encounter has one shared scheduler for attached actors, with deterministic Speed/sequence, setup barriers, reactions and resumable player decisions.
 6. Property hierarchy (`parent`/`children`) is distinct from effect `owner` and independent UI layout. Container capacity is an optional constraint over the existing graph.
-7. Transactional scope is explicit: coordinated **effect steps** are not misrepresented as action-wide atomicity.
+7. Transactional scope is explicit: sequential operations commit per effect step; opt-in bounded synchronous atomic operations coordinate all stages and targets. Player decisions and direct queue-control effects are excluded from atomic operations.
 
 ## Production gate matrix
 
@@ -18,7 +18,7 @@
 | --- | --- | --- |
 | Calculation and hierarchy | Partial | Reference-model randomized tests for dynamic formulas, cycle recovery, selectors, metadata, ownership and arbitrary legal graph mutations |
 | Transaction rollback | Partial; improved | Fail at every public mutation/effect/handler boundary; prove state, revision, event counters, cache and observers restore consistently |
-| Whole-action Encounter atomicity | **Open blocker** | Define opt-in atomic versus sequential actions, including target stages, waits, reactions and nested submissions |
+| Whole-action Encounter atomicity | Partial; no-suspension atomic mode implemented | Prove rollback across all handlers, targets, stages and commit-time events; design durable compensation across decisions, reactions and nested submissions |
 | Save and version migration | **Open blocker** | Hostile snapshot rejection; schema upgrades and cross-version compatibility; deterministic resume/replay at every supported cursor |
 | Input and asset security | Partial; improved | Strict size limits and sanitization for rule AST, commands, event policies, JSON, SVG/CSS assets, browser URLs and persistence |
 | Mutable-state encapsulation | **Open blocker** | Prevent out-of-band edits to public property Maps, nested fields, queue records and registration indexes |
@@ -29,13 +29,13 @@
 | Browser and accessibility | **Open blocker** | Cross-browser E2E, reduced motion, WCAG audit, mobile/GPU metrics, safe asset loading |
 | Deployment and supply chain | **Open blocker** | Reproducible build, supported Node matrix, dependency scanning, reliable backups, recovery drills and production observability |
 
-## Verified improvements in this milestone
+## Verified improvements in v0.17 and v0.18
 
 - Aborted and nested Engine transaction savepoints restore the public `revision` after undo callbacks complete.
 - A rejected duplicate operation ID does not consume an Engine or Encounter scheduling sequence number.
 - Event definitions and handlers now validate declarative triggers, threshold data, policies, commands and selector comparisons **at registration**. A failed validation cannot partially register those rules.
 - Regression tests cover commit-time event failure, subscriber silence, nested revision recovery, derived container cache after rollback, independent queue ordering, malformed definitions, and a 350-step randomized mutation reference model.
-- Initial v0.17 validation passed **208 automated tests**. This is not a production certification.
+- v0.18 introduces bounded, opt-in `transaction:'atomic'` Encounter actions, with multi-stage/target failure rollback, no-suspension policy, and snapshot work-limit compatibility. The verified suite contains **218 automated tests**. This is not a production certification.
 
 ## Required release procedure
 

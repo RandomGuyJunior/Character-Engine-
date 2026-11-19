@@ -1,4 +1,4 @@
-# Ajourney Character Engine — design principles (v0.17)
+# Ajourney Character Engine — design principles (v0.18)
 
 This document describes **current architectural responsibilities**, not a chronological changelog. The [Requirements matrix](docs/REQUIREMENTS.md) distinguishes implemented, partial and unimplemented behavior. Historical design milestones live in [Release notes](RELEASE_NOTES.md).
 
@@ -51,7 +51,7 @@ Conditions are lightweight instances, not synthetic property subtrees. A conditi
 - A newly submitted higher-priority operation can preempt at a **handler boundary**. A handler's complete declarative effect list remains an atomic scheduling step.
 - Setup is a global queue barrier, preventing incomplete operations from executing. Player decisions preserve waiting operation state.
 - Encounter owns the shared queue for attached actors. Character-generated operation commands route into that queue; attached Engines cannot run independent local operations.
-- `Engine.coordinate()` defers notifications until all participating Engine commits in **one effect step** succeed and rolls that step back on failure. It does **not** establish all-or-nothing semantics for a whole action with multiple stages/targets.
+- `Engine.coordinate()` defers notifications until all participating Engine commits succeed. Default Encounter actions use it per effect step; opt-in `transaction:'atomic'` actions coordinate **all stages and targets** together, subject to a work budget. Atomic actions reject direct submit, cancel, or decision effects: actions spanning player input/reactions remain sequential or require future compensation semantics.
 - Actor groups (`enemies`) are selection sets; response groups (`damage`) are handler registrations. They must never be conflated.
 
 See [Operations](docs/OPERATIONS.md) and [API](docs/API.md) for executable examples.

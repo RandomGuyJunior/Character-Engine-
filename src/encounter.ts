@@ -15,6 +15,10 @@ const actorKey='@character';
 export type TargetSlot={id:string;min:number;max:number;group?:string;excludeSource?:boolean};
 export type EncounterStage={slot:string;group?:string;property?:string;targetKey?:string;effects?:Effect[]};
 export type EncounterAction={id:string;targets:TargetSlot[];stages:EncounterStage[];
+ /** Default sequential: each effect step commits independently.
+  * Atomic: all targets/stages succeed or fail together, without scheduling pauses.
+  */
+ transaction?:'sequential'|'atomic';
   /** Same character may occupy different named roles, when explicitly permitted. */
   allowSharedTargets?:boolean;
   /** Default: target eligibility is validated when the action is submitted, not again mid-resolution. */
@@ -31,7 +35,7 @@ export type EncounterOperation={id:string;definition:string;sequence:number;sour
 export type EncounterResult={status:'idle'|'setup'|'waiting'|'blocked'|'limit'|'error';steps:number;operation?:EncounterOperation;error?:string};
 export type EncounterSnapshot={version:1;id:string;roster:string[];groups:Record<string,string[]>;queueOrder:QueueOrderRule[];
   actionSignatures:Record<string,string>;opSequence:number;operations:Array<Omit<EncounterOperation,'plan'> & {plan?:string[]}>;
-  queueFilters?:QueueFilter[];waitingPolicy?:'halt'|'continue';maxOperationDepth?:number;
+  queueFilters?:QueueFilter[];waitingPolicy?:'halt'|'continue';maxOperationDepth?:number;maxAtomicWork?:number;
 };
 export type QueueFilter={id:string;when:Expr};
 export type EncounterOptions={retainCompletedOperations?:boolean;maxLog?:number;queueOrder?:readonly QueueOrderRule[];
@@ -40,6 +44,8 @@ export type EncounterOptions={retainCompletedOperations?:boolean;maxLog?:number;
   waitingPolicy?:'halt'|'continue';
   /** Maximum nested operation ancestry; root operations have depth 0. */
   maxOperationDepth?:number;
+  /** Upper bound on targets and effects resolved by one atomic action. */
+  maxAtomicWork?:number;
 };
 
 // Compact non-cryptographic rule fingerprint: stored sessions refer to shared definitions.
@@ -48,6 +54,11 @@ function ruleFingerprint(rule:EncounterAction):string{const s=JSON.stringify(rul
   return `fnv64:${hash.toString(16).padStart(16,'0')}`;
 }
 
+function assertAtomicEffects(effects:readonly Effect[]):void{
+ for(const effect of effects)
+  if(['decision','submit','submitTargets','cancel'].includes(effect.kind))
+   throw Error('Atomic action cannot contain scheduler control effect: '+effect.kind);
+}
 function validateAction(def:EncounterAction){
   name(def?.id,'action ID');if(!Array.isArray(def.targets)||!Array.isArray(def.stages))throw Error('Action needs target slots and stages');
   if(!def.targets.length||def.targets.length>32||def.stages.length>256)throw Error('Invalid number of target slots or stages');
@@ -60,6 +71,9 @@ function validateAction(def:EncounterAction){
     if(slot.excludeSource!==undefined&&typeof slot.excludeSource!=='boolean')throw Error('Invalid source exclusion');
   }
   if(def.targetValidation!==undefined&&!['on-submit','per-step'].includes(def.targetValidation))throw Error('Invalid target validation policy');
+  if(def.transaction!==undefined&&!['sequential','atomic'].includes(def.transaction))
+   throw Error('Invalid action transaction policy');
+  if(def.transaction==='atomic')for(const stage of def.stages)assertAtomicEffects(stage.effects??[]);
   if(def.allowSharedTargets!==undefined&&typeof def.allowSharedTargets!=='boolean')throw Error('Invalid target sharing policy');
   for(const stage of def.stages){if(!slotIds.has(stage.slot))throw Error(`Unknown stage target slot ${stage.slot}`);
     if(Boolean(stage.group)===Boolean(stage.property) && (stage.group!==undefined||stage.property!==undefined))throw Error('Stage needs at most one response group or property');
@@ -84,6 +98,7 @@ export class Encounter {
   private readonly maxPending:number;
   private readonly waitingPolicy:'halt'|'continue';
   private readonly maxOperationDepth:number;
+  private readonly maxAtomicWork:number;
   private executingCause?:EncounterOperation;
   private readonly queueFilters=new Map<string,Expr>();
   private sequence=0;
@@ -117,6 +132,9 @@ export class Encounter {
     this.maxPending=options.maxPendingOperations??10000;
     this.waitingPolicy=options.waitingPolicy??'halt';
     this.maxOperationDepth=options.maxOperationDepth??64;
+    this.maxAtomicWork=options.maxAtomicWork??10000;
+    if(!Number.isSafeInteger(this.maxAtomicWork)||this.maxAtomicWork<1)
+      throw Error('Invalid atomic work limit');
     if(!Number.isSafeInteger(this.maxOperationDepth)||this.maxOperationDepth<0)
       throw Error('Invalid maximum operation ancestry depth');
     if(!['halt','continue'].includes(this.waitingPolicy))throw Error('Invalid encounter waiting policy');
@@ -235,10 +253,10 @@ export class Encounter {
   }
   private fieldPath(value:Json|undefined):string{if(typeof value!=='string'||!value.includes('.'))throw Error('Effect path must resolve to property.field');return value;}
   private actorFromEffect(kind:'source'|'target'|undefined,op:EncounterOperation,targetId:string){return this.actor(kind==='source'?op.source:targetId);}
-  /** Handler effect list is transactional within each character engine. Cross-engine
-   * commit-time event failures are not yet guaranteed distributed-atomic (documented).
+  /** Each normal effect step has a coordinated transaction. For atomic actions
+   * the caller already coordinates every participant for the entire action.
    */
-  private execute(op:EncounterOperation,targetId:string,owner:string,effects:readonly Effect[]):void{
+  private execute(op:EncounterOperation,targetId:string,owner:string,effects:readonly Effect[],coordinated=true):void{
     const originalPayload=structuredClone(op.payload),originalWaiting=op.waiting,originalState=op.state;
     const sequenceBefore=this.sequence;
     const read=(expr:Expr)=>this.evaluate(expr,op,targetId,owner);
@@ -297,11 +315,65 @@ export class Encounter {
     // Start savepoints on the two actors participating in this step. This avoids
     // copying whole character sheets or touching unrelated actors during an action.
     const preceding=this.executingCause;this.executingCause=op;
-    try{Engine.coordinate(actors,apply);}
+    try{if(coordinated)Engine.coordinate(actors,apply);else{assertAtomicEffects(effects);apply();}}
     catch(error){op.payload=originalPayload;op.waiting=originalWaiting;op.state=originalState;
       for(const child of [...this.operations.values()])if(child.sequence>sequenceBefore)this.cancel(child.id);
       throw error;
     }finally{this.executingCause=preceding;}
+  }
+  /** All stages/targets commit as one unit, with no intermediate observer writes.
+   * The initial scan prevents known incompatible handlers from running after
+   * earlier stage effects. New handlers are checked at execution as well.
+   */
+  private executeAtomic(op:EncounterOperation,action:EncounterAction):void{
+    const sequenceBefore=this.sequence,originalPayload=structuredClone(op.payload);
+    const originalWaiting=op.waiting,originalState=op.state;
+    const actorIds=new Set<string>([op.source]);
+    for(const stage of action.stages)for(const id of op.targets[stage.slot]??[])actorIds.add(id);
+    const participants=[...actorIds].map(id=>this.actor(id));
+    let work=0;
+    const charge=(amount:number)=>{
+      work+=amount;
+      if(work>this.maxAtomicWork)throw Error('Atomic action work limit exceeded');
+    };
+    for(const stage of action.stages){
+      assertAtomicEffects(stage.effects??[]);
+      for(const id of op.targets[stage.slot]??[]){
+        charge(1+(stage.effects?.length??0));
+        const engine=this.actor(id);
+        for(const handlerId of this.plan(op,stage,id)){
+          const handler=engine.handlers.get(handlerId);
+          if(handler){charge(1+handler.effects.length);assertAtomicEffects(handler.effects);}
+        }
+      }
+    }
+    work=0;
+    try{
+      Engine.coordinate(participants,()=>{
+        for(const stage of action.stages){
+          if(action.targetValidation==='per-step')this.validateTargets(action,op.source,op.targets);
+          for(const targetId of op.targets[stage.slot]??[]){
+            charge(1+(stage.effects?.length??0));
+            const engine=this.actor(targetId);
+            for(const id of this.plan(op,stage,targetId)){
+              const handler=engine.handlers.get(id);
+              if(handler){charge(1+handler.effects.length);assertAtomicEffects(handler.effects);}
+              if(handler&&engine.active(handler.owner)&&
+                (!handler.when||Boolean(this.evaluate(handler.when,op,targetId,handler.owner))))
+                this.execute(op,targetId,handler.owner,handler.effects,false);
+            }
+            this.execute(op,targetId,'',stage.effects??[],false);
+          }
+        }
+      });
+    }catch(error){
+      op.payload=originalPayload;op.waiting=originalWaiting;op.state=originalState;
+      for(const child of [...this.operations.values()])
+        if(child.sequence>sequenceBefore)this.cancel(child.id);
+      throw error;
+    }
+    op.stageIndex=action.stages.length;op.targetIndex=0;op.handlerIndex=0;
+    op.plan=undefined;op.applied=false;
   }
   /** An action-specific scheduler filter. A false filter keeps the operation queued. */
   private queueEligible(op:EncounterOperation):boolean{
@@ -358,6 +430,18 @@ export class Encounter {
           return {status:waiting?'waiting':next.blocked?'blocked':'idle',operation:waiting,steps};
         }
         op.state='executing';const action=this.action(op.definition);let preempt=false;
+        if(action.transaction==='atomic'){
+          try{
+            this.executeAtomic(op,action);
+            op.state='completed';this.liveCount--;steps++;
+            this.trace(`Completed atomic ${action.id} ${op.id}`);
+            if(!this.keepCompleted)this.operations.delete(op.id);
+          }catch(error){
+            op.state='failed';this.trace(`Failed atomic ${op.id}: ${String(error)}`);
+            return {status:'error',operation:op,steps,error:String(error)};
+          }
+          continue;
+        }
         while(steps<maxSteps&&op.state==='executing'&&!preempt){
           const checkpoint={stageIndex:op.stageIndex,targetIndex:op.targetIndex,handlerIndex:op.handlerIndex,
             plan:op.plan,applied:op.applied,waiting:op.waiting,sequence:this.sequence};
@@ -412,7 +496,7 @@ export class Encounter {
     return {version:1,id:this.id,roster:[...this.characters.keys()],
       groups:Object.fromEntries([...this.groups].map(([id,members])=>[id,[...members]])),queueOrder:structuredClone(this.order) as QueueOrderRule[],
       actionSignatures:Object.fromEntries([...this.actions].map(([id,def])=>[id,ruleFingerprint(def)])),
-      queueFilters:this.listQueueFilters(),waitingPolicy:this.waitingPolicy,maxOperationDepth:this.maxOperationDepth,
+      queueFilters:this.listQueueFilters(),waitingPolicy:this.waitingPolicy,maxOperationDepth:this.maxOperationDepth,maxAtomicWork:this.maxAtomicWork,
       opSequence:this.sequence,operations:[...this.operations.values()].filter(x=>!['completed','cancelled'].includes(x.state))
         .map(x=>({...structuredClone(x),plan:x.plan?[...x.plan]:undefined}))};
   }
@@ -426,6 +510,8 @@ export class Encounter {
     if((snapshot.waitingPolicy??'halt')!==this.waitingPolicy)throw Error('Encounter waiting policy changed');
     if(snapshot.maxOperationDepth!==undefined&&snapshot.maxOperationDepth!==this.maxOperationDepth)
       throw Error('Encounter operation ancestry limit changed');
+    if((snapshot.maxAtomicWork??10000)!==this.maxAtomicWork)
+      throw Error('Encounter atomic work limit changed');
     if(JSON.stringify(snapshot.queueFilters??[])!==JSON.stringify(this.listQueueFilters()))throw Error('Encounter queue filters changed');
     if(JSON.stringify(snapshot.actionSignatures)!==JSON.stringify(Object.fromEntries([...this.actions].map(([id,a])=>[id,ruleFingerprint(a)]))))throw Error('Encounter action definitions changed');
     if(!Array.isArray(snapshot.operations)||snapshot.operations.length>this.maxPending)throw Error('Invalid encounter operations');
@@ -440,6 +526,10 @@ export class Encounter {
       ids.add(op.id);sequences.add(op.sequence);maximum=Math.max(maximum,op.sequence);
       const action=this.action(op.definition);this.validateTargets(action,op.source,op.targets);validatePayload(op.payload,op.state==='setup'?undefined:action.payloadSchema);
       if(op.stageIndex>action.stages.length)throw Error('Invalid stored stage cursor');
+      if(action.transaction==='atomic'&&(op.stageIndex!==0||op.targetIndex!==0||
+        op.handlerIndex!==0||op.plan!==undefined||op.applied||op.waiting||
+        op.state==='waiting'||op.state==='suspended'))
+        throw Error('Atomic action cannot restore a partial cursor');
       if(op.stageIndex<action.stages.length&&op.targetIndex>(op.targets[action.stages[op.stageIndex].slot]?.length??0))throw Error('Invalid stored target cursor');
       if(op.stageIndex===action.stages.length&&(op.handlerIndex!==0||op.plan))throw Error('Invalid final stage cursor');
       if(op.plan){const stage=action.stages[op.stageIndex],targetId=op.targets[stage.slot]?.[op.targetIndex];

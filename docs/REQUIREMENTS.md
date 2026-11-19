@@ -1,6 +1,6 @@
-# Design requirements and acceptance matrix (v0.17)
+# Design requirements and acceptance matrix (v0.18)
 
-Source of truth: [Design alignment](DESIGN_ALIGNMENT.md), the actual current code, and executable tests. **Implemented** does not mean formally verified. The v0.17 CI suite passed **208 of 208 tests** on GitHub Actions, including randomized hierarchy aggregation tests. Passing tests establish verified scenarios, not universal correctness or browser/GPU performance.
+Source of truth: [Design alignment](DESIGN_ALIGNMENT.md), the actual current code, and executable tests. **Implemented** does not mean formally verified. The v0.18 CI suite passed **218 of 218 tests** on GitHub Actions, including randomized hierarchy aggregation tests. Passing tests establish verified scenarios, not universal correctness or browser/GPU performance.
 
 For release acceptance, see [Production-readiness gates](PRODUCTION_READINESS.md). The matrix distinguishes implemented behavior from test coverage and outstanding risks.
 
@@ -23,7 +23,7 @@ Status definitions: **Implemented** = code exists for the agreed central behavio
 | Setup barriers, pauses, reactions and resumption | Partial | Global setup barrier, preserved cursor, optional waiting-policy continuation; multi-user coordination pending | Nested waiting, cancellation, concurrent choices |
 | Multi-actor Encounter roles and target validation | Implemented | Multi-target stages and shared scheduler | Randomized actor selection and priority |
 | Atomic changes across actors in one effect step | Implemented | `Engine.coordinate` defers notifications and rolls back all actor journals; v0.10 | Late failure on second actor leaves both unchanged |
-| Atomicity across an entire multi-stage action | Not implemented | Each stage/target is still a commit boundary | Failure in last stage restores *all* prior stages |
+| Atomicity across an entire multi-stage action | Partial | `transaction:'atomic'` coordinates all stages/targets in one synchronous transaction. Decisions and direct scheduler controls are disallowed; sequential is the default | Failure in later stage restores all earlier stages/targets; unsupported controls rejected and work bounded |
 | One shared Encounter queue including attached character events | Implemented | Actor `Command.operation` routes through Encounter; standalone Engine remains available only when unattached | Event-triggered reaction preempts parent and rollback cancels child |
 | Condition instances separate from Properties | Implemented | Virtual condition-source IDs, no synthetic property per condition | Apply/remove thousands without orphan registrations |
 | Condition-owned temporary modifiers/suppressions/handlers | Implemented | Registration lifetime tied to condition instance | Two independent suppressions, expiry, rollback, restore |

@@ -1,4 +1,4 @@
-# Ajourney Character Engine — design alignment (v0.17)
+# Ajourney Character Engine — design alignment (v0.18)
 
 This is the current implementation-to-design map. The design is based on our character-engine discussions and checked against the repository source and tests. **Do not treat a planned capability as implemented.** Ajourney's game rules are one consumer of a game-agnostic engine, not its hardcoded schema.
 
@@ -14,7 +14,7 @@ This is the current implementation-to-design map. The design is based on our cha
 | Potency merging is binary and removes each unique source independently | `MergeRuntime`, source IDs, condition contributions and optional group cap | Implemented for binary strategy |
 | Conditions are lightweight and own temporary effects | Condition instances, merge sources, modifiers, suppressions, target handlers, event-ticked expiry | Partial: same-instance reject/refresh/extend/replace supported; strongest and generalized duration/expiry missing |
 | An action is a named temporary operation; targets own handlers | Engine operation definitions, target/group registration index, cursors, queued execution | Implemented foundation |
-| Speed queue includes reactions, nested operations, setup and waiting decisions | Shared Encounter scheduler for attached actors, priority/eligibility policies, ancestry guard, snapshots | Partial: no action-wide atomicity or concurrent multi-user decision authorization |
+| Speed queue includes reactions, nested operations, setup and waiting decisions | Shared Encounter scheduler for attached actors, priority/eligibility policies, ancestry guard, snapshots | Partial: opt-in no-suspension atomic stages/targets; no durable cross-decision atomicity or multi-user authorization |
 | Multi-actor actions share one Encounter queue | Encounter actor IDs, target roles/groups, coordinated effect-step commits | Implemented foundation |
 | Game calculations and visuals must be independent | Presentation subscriptions, generic HTML/SVG composition, native browser Web Animations | Implemented foundation; browser E2E/GPU validation pending |
 | Visuals are customizable rather than magic-circle/chain types | Generic `CompositionRuntime`, `DOMComposition`, `CompositionEditor`; legacy v0.12 visual demo retained | Implemented foundation; authoring remains basic |
@@ -27,7 +27,7 @@ This is the current implementation-to-design map. The design is based on our cha
 
 The design is broader than the present implementation. The remaining work is recorded here and prioritized in [Roadmap](../ROADMAP.md):
 
-1. **State/transaction correctness:** v0.17 restores revisions on failed savepoints and validates event registration, but cross-stage action atomicity, comprehensive rollback fuzzing, stronger encapsulation, concurrency and permissions remain open.
+1. **State/transaction correctness:** v0.17 restores revisions on failed savepoints and validates event registration, but durable cross-decision action atomicity, comprehensive rollback fuzzing, stronger encapsulation, concurrency and permissions remain open.
 2. **Computation:** branch-aware dynamic dependencies, compiler/VM evaluation only if benchmarked faster, highly blocked queue wake-up indexing.
 3. **Generic aggregation:** custom merge strategies and hierarchy reducers beyond additive sum; incremental source changes under every possible calculated/conditional branch; configurable source ownership policies.
 4. **Conditions:** same-instance refresh/extend/replace now implemented; strongest/across-definition reapplication, more expiration policies and consistent multiplayer state remain.

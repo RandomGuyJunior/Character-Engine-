@@ -2,6 +2,13 @@
 
 This is the **historical changelog**, not the current roadmap. Statements such as “not implemented,” “current limitations,” and historical test counts apply **at the time of that release**. For the present v0.14 state, see [README](README.md), [API](docs/API.md), [Requirements](docs/REQUIREMENTS.md) and [Roadmap](ROADMAP.md).
 
+## v0.18 — bounded atomic Encounter action execution
+
+- Added opt-in `transaction:'atomic'` for Encounter actions, coordinating all selected target/handler/stage effects in one cross-Engine transaction. Existing sequential scheduling is the default and retains reactions and player decisions.
+- Atomic actions reject direct decision, submit/submitTargets and cancel effects. Added a configurable `maxAtomicWork` guard and session policy compatibility check.
+- Added multi-actor/multi-stage rollback, event failure, handler, malformed cursor, policy and work-bound regression tests.
+- **Not** full durable atomicity across player input, reactions, arbitrary concurrent users or out-of-band public state mutation.
+
 ## v0.17 — transactional savepoint and declarative input hardening
 
 - Aborted transactions now restore their public Engine revision after undo, including nested savepoints and failed event propagation.

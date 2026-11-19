@@ -69,12 +69,16 @@ export class EncounterRounds {
     throw Error('Actor ID already attached with a different Engine');
    return {actor,engine};
   });
+  const groupId='party:'+party.id;
+  if(this.encounter.members(groupId).length)throw Error('Encounter party group already exists '+groupId);
   const added:string[]=[];
   try{
    for(const {actor,engine} of members)if(!this.encounter.characters.has(actor)){
     this.encounter.addCharacter(actor,engine);added.push(actor);
    }
+   for(const {actor} of members)this.encounter.join(groupId,actor);
   }catch(error){
+   for(const {actor} of members)this.encounter.leave(groupId,actor);
    for(const id of added.reverse())this.encounter.removeCharacter(id);
    throw error;
   }

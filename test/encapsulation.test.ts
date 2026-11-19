@@ -1,0 +1,96 @@
+import {test} from 'node:test';
+import {strict as assert} from 'node:assert';
+import {Engine,C} from '../src/engine.js';
+import {Library} from '../src/library.js';
+import {Encounter} from '../src/encounter.js';
+import {ContainerRuntime} from '../src/containers.js';
+
+test('mutating inspected properties cannot bypass indices, formulas, hierarchy, or observers',()=>{
+ const engine=new Engine();
+ engine.addMany([
+  {id:'root',metadata:{category:'container'},fields:{weight:{type:'number',value:0}}},
+  {id:'item',parent:'root',metadata:{category:'tool'},fields:{weight:{type:'number',value:10}}},
+  {id:'derived',fields:{doubled:{type:'number',formula:{op:'mul',args:[{ref:'item.weight'},C(2)]}}}}
+ ]);
+ const before=engine.revision;
+ let published=0;engine.subscribeChanges(()=>published++);
+ const property=engine.require('item');
+ property.fields.weight.value=9000;
+ property.metadata.category='weapon';
+ property.children.add('derived');
+ property.parent='derived';
+ const snapshot=engine.properties;
+ snapshot.delete('item');
+ snapshot.get('root')?.children.clear();
+ snapshot.get('item')!.fields.weight.value=777;
+ const index=engine.indexes;index.clear();
+ const fieldIndexes=engine.fieldIndexes;fieldIndexes.clear();
+ assert.equal(engine.require('item').fields.weight.value,10);
+ assert.equal(engine.require('item').parent,'root');
+ assert.equal(engine.require('root').children.has('item'),true);
+ assert.equal(engine.read('derived.doubled'),20);
+ assert.deepEqual(engine.select({where:{category:'tool'}}),['item']);
+ assert.equal(engine.revision,before);
+ assert.equal(published,0);
+ engine.set('item.weight',12);
+ assert.equal(engine.read('derived.doubled'),24);
+ assert.ok(published>0);
+});
+test('inspecting modifier, event, operation and handler maps does not permit rule mutation',()=>{
+ const engine=new Engine();
+ engine.add({id:'target',fields:{hp:{type:'number',value:10}}});
+ engine.addModifier({id:'bonus',owner:'target',target:'target.hp',mode:'add',value:C(2)});
+ engine.registerEvent({id:'manual',triggers:[{kind:'manual'}],actions:[{kind:'add',path:'target.hp',value:C(1)}]});
+ engine.registerOperationDefinition({id:'noop',triggers:[],apply:[]});
+ engine.registerHandler({id:'shield',owner:'target',target:'target',group:'guard',order:1,effects:[]});
+ const before=engine.revision;
+ engine.modifiers.get('bonus')!.value=C(900);
+ engine.modifiers.clear();
+ engine.events.get('manual')!.actions!.length=0;
+ engine.events.clear();
+ engine.handlers.get('shield')!.effects.push({kind:'set',path:'target.hp',value:C(800)});
+ engine.definitions.delete('noop');
+ engine.groups.clear();
+ engine.diagnostics.push({code:'fake',message:'fake'});
+ engine.log.push('forged');
+ assert.equal(engine.read('target.hp'),12);
+ engine.fireEvent('manual');
+ assert.equal(engine.read('target.hp'),13);
+ assert.equal(engine.handlers.get('shield')!.effects.length,0);
+ assert.equal(engine.definitions.has('noop'),true);
+ assert.equal(engine.diagnostics.some(x=>x.code==='fake'),false);
+ assert.equal(engine.log.includes('forged'),false);
+ assert.ok(engine.revision>=before);
+});
+test('library metadata and nodes cannot be edited through returned references',()=>{
+ const library=new Library();
+ library.add({id:'sword',metadata:{category:'weapon'},root:{
+  key:'root',fields:{power:{type:'number',value:5}},children:[{key:'blade',fields:{length:{type:'number',value:2}}}]
+ }});
+ const definition=library.get('sword')!;
+ definition.metadata!.category='consumable';
+ definition.root.fields.power.value=999;
+ definition.root.children!.length=0;
+ library.definitions.clear();
+ assert.deepEqual(library.select({where:{category:'weapon'}}),['sword']);
+ assert.equal(library.get('sword')!.root.fields.power.value,5);
+ assert.equal(library.get('sword')!.root.children?.length,1);
+ assert.equal(library.definitions.size,1);
+});
+test('container admission and cached weights remain coherent after snapshot mutation',()=>{
+ const engine=new Engine();
+ engine.addMany([
+  {id:'cart',fields:{weight:{type:'number',value:0},capacity:{type:'number',value:100}}},
+  {id:'rock',parent:'cart',fields:{weight:{type:'number',value:80}}},
+  {id:'spare',fields:{weight:{type:'number',value:50}}}
+ ]);
+ const container=new ContainerRuntime(engine,{
+  version:1,aggregates:[{id:'load',sourceField:'weight'}],
+  constraints:[{id:'limit',container:'cart',phase:'state',allowWhen:{op:'lte',args:[{ref:'proposed.load'},{ref:'container.capacity'}]}}]
+ });
+ const detached=engine.require('rock');detached.fields.weight.value=0;detached.parent=undefined;
+ assert.equal(container.total('cart','load'),80);
+ assert.equal(container.canMove('spare','cart').accepted,false);
+ assert.throws(()=>engine.move('spare','cart'),/Container rejected/);
+ container.dispose();
+});

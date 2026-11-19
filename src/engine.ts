@@ -276,8 +276,12 @@ export class Engine {
     return notifications;
   }
   private publishNotifications(notifications:readonly (readonly Change[])[]){
-    for(const changes of notifications)for(const fn of [...this.subscribers]){
-      try{fn(changes);}catch(error){this.#diagnosticStore.push({code:'subscriber_error',message:String(error)});}
+    if(!this.subscribers.size)return;
+    const listeners=[...this.subscribers];
+    for(const changes of notifications)for(const fn of listeners){
+      // Listener data must not alias cached JSON, nor another listener's notification.
+      try{fn(structuredClone(changes));}
+      catch(error){this.#diagnosticStore.push({code:'subscriber_error',message:String(error)});}
     }
   }
   /** Merge outputs are normal stored number fields, initialized to zero. */

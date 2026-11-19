@@ -1,4 +1,4 @@
-# Ajourney Character Engine — current roadmap (v0.14)
+# Ajourney Character Engine — current roadmap (v0.15)
 
 This is the **current-state** planning document. For what earlier releases added or lacked, see [Release notes](RELEASE_NOTES.md). For a requirement-by-requirement status, see [Requirements matrix](docs/REQUIREMENTS.md). Design history must not be mistaken for today's implementation state.
 
@@ -6,7 +6,7 @@ This is the **current-state** planning document. For what earlier releases added
 
 ## Implemented foundations
 
-- Character properties with typed subfields, parent/child hierarchy, independent `owner`, metadata indexes, indexed selectors, formulas, modifiers and multiple suppression reasons.
+- Character properties with typed subfields, parent/child hierarchy, independent `owner`, metadata indexes, indexed selectors, formulas, modifiers and multiple suppression reasons. Optional `ContainerRuntime` supports cached numeric subtree sums, child-contribution exclusion and declarative insert/remove/state admission rules.
 - Bounded event processing, named operations, target-owned handler groups, priority queue ordered by Speed and creation sequence, setup barriers, player choices and resumable handler cursors.
 - An Encounter-owned queue for attached actors, including character-event-originated operations, configurable eligibility and waiting policies, nested-operation ancestry and depth limits.
 - Coordinated rollback and delayed observer notifications **within one cross-character effect step** (not an entire action containing multiple steps).
@@ -29,11 +29,11 @@ This is the **current-state** planning document. For what earlier releases added
 2. **Expression execution:** compare compiled/validated expression representations against the existing AST interpreter. Do not introduce executable user JavaScript.
 3. **Selector and editor incremental maintenance:** reduce work on frequently edited large hierarchies; consider numeric handles/typed-array layouts only when real profiles show worthwhile end-to-end gains.
 4. **Scheduling scalability:** blocked-operation eligibility checks can scan many queued items. Explore indexed wake-up dependencies and benchmark sustained queues, nested reactions and priority changes.
-5. **General aggregation:** merge registry currently supports binary Potency stacking; arbitrary additive/max/min/custom aggregate policies, source updates and graph-aware cached hierarchical aggregates are still missing.
+5. **General aggregation:** the merge registry currently supports binary Potency stacking. The hierarchy aggregate runtime supports additive numeric sums; max/min/custom reducers, complex source updates and broader conditional aggregation are still missing.
 
 ## Priority 2 — configurable game structures and presentation
 
-1. **General container model (proposed, not implemented):** evaluate container-owned membership plus a reverse parent index, cached recursive aggregates (e.g. weight), optional child-contribution exclusion, and declarative insert/remove/state constraints. Validate proposed moves transactionally and distinguish rejection from a later state violation. The existing property hierarchy already stores both parent pointers and children sets; a new container facility should reuse—not duplicate—the generic graph and ownership concepts.
+1. **Container model (initial implementation):** cached numeric sums, optional child exclusion and data-defined insert/remove/state rules are implemented over the **existing** parent/children hierarchy. Next: custom hierarchical reducers, dynamic constraint editing, field/formula edge cases, concurrent authorization and hardened public-map mutation boundaries. [Implementation guide](docs/CONTAINERS.md).
 2. **Visual composition authoring:** graphical keyframe/timeline controls, direct SVG control-point editing, reusable parameterized components, accessible reorder and interaction editing. The current v0.14 editor has a generic JSON inspector and basic HTML drag positioning.
 3. **Rendering:** offscreen/tab virtualization, browser accessibility and end-to-end interaction tests, low-end/mobile/GPU profiling, visual regression screenshots and safe external asset policy.
 4. **Non-scalar data:** richer typed JSON/object operations, well-defined serialization/comparison and permission-aware validation.
@@ -61,4 +61,4 @@ npm run benchmark:encounter
 npm run benchmark:editor
 ```
 
-Benchmarks are synthetic, **not guarantees**. See [Performance](PERFORMANCE.md), [Design](DESIGN.md), and the maintained [API](docs/API.md). Historical milestones belong in [Release notes](RELEASE_NOTES.md).
+Benchmarks are synthetic, **not guarantees**. See [Design alignment](docs/DESIGN_ALIGNMENT.md), [Performance](PERFORMANCE.md), [Design](DESIGN.md), and the maintained [API](docs/API.md). Historical milestones belong in [Release notes](RELEASE_NOTES.md).

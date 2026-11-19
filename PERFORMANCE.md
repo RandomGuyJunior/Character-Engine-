@@ -1,4 +1,4 @@
-# Ajourney Engine — performance and reproducibility (v0.16)
+# Ajourney Engine — performance and reproducibility (v0.17)
 
 **Scope:** benchmark-backed engineering baseline, not a claim of production performance. Historical results below were measured on earlier builds; only the commands below describe the current repository. Node.js benchmarks do **not** measure browser animation frame times, GPU workload, accessibility or low-end device responsiveness.
 
@@ -63,6 +63,10 @@ The v0.15 CI suite passed **186 tests** on the implementation branch, including 
 ## Condition reapplication benchmark (v0.16)
 
 Run `npm run benchmark:conditions` to measure creation of 3,000 independent timed condition instances and 12,000 same-ID refresh operations. It verifies no duplicate instances or contributions and no character revision changes during renewal. A single GitHub Actions Node 22 run reported **20.23 ms for 12,000 renewals** (about **1.69 µs each**) across **3,000 instances**. This is a single-threaded synthetic benchmark, not a bound on effect installation, Encounter latency, or other hardware.
+
+## v0.17 validation cost boundary
+
+Event/handler rule validation runs once at definition registration. No additional full rule validation is executed in the event-dispatch hot path; no performance regression benchmark specific to rule installation has yet been recorded.
 
 ## Profiling priorities
 

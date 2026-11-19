@@ -59,6 +59,7 @@ npm run benchmark:hierarchy
 npm run benchmark:scenario
 npm run benchmark:encounter
 npm run benchmark:editor
+npm run benchmark:containers
 ```
 
 Benchmarks are synthetic, **not guarantees**. See [Design alignment](docs/DESIGN_ALIGNMENT.md), [Performance](PERFORMANCE.md), [Design](DESIGN.md), and the maintained [API](docs/API.md). Historical milestones belong in [Release notes](RELEASE_NOTES.md).

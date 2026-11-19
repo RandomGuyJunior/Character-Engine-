@@ -1,4 +1,4 @@
-# Ajourney Character Engine — v0.21
+# Ajourney Character Engine — v0.22
 
 A framework-independent TypeScript prototype for **configurable RPG character state, incremental calculations, events, operations, and presentation**. Game-specific rules (attributes, damage types, Origins, inventory policies) are data, not hardcoded engine types.
 
@@ -13,7 +13,7 @@ npm install
 npm test                   # compile and execute the current Node test suite
 npm run demo               # Fire Strike / Counter Strike
 npm run demo:encounter     # multi-actor action
-npm run web                # build and serve locally at http://localhost:4173
+npm run web                # build and serve LOCAL Character Studio at http://localhost:4173
 npm run benchmark:editor   # 3,000-node authoring benchmark
 npm run benchmark:containers # 5,000-item cached hierarchy transfer benchmark
 ```
@@ -31,6 +31,14 @@ console.log(engine.read('modifier.value')); // 2
 engine.set('might.value',16);
 console.log(engine.read('modifier.value')); // 3
 ```
+
+## Account-first Character Studio and Edit Mode (v0.22)
+
+Open **http://localhost:4173/** after `npm run web` to begin at the Character Studio—not the earlier static demo. You can register a local development account, sign in, create and browse individually owned characters, and use **Edit Mode** to add properties, modify fields/subvalues, formulas and metadata, and add/reorder/configure sheet UI elements. Cards support configurable labels, field bindings, maximum values, tooltips, expanded details, ordering and text layout. Tabs can be added/renamed/removed. The UI uses the Visual Composer's warm amber/charcoal identity with a light/dark switch.
+
+**Security boundary:** This is a **localhost-only development service**, with salted scrypt password hashes, HttpOnly same-site sessions, request bounds and character ownership/revision checks. Its single-process JSON file is *not* a production database or audited identity provider. Do not expose port 4173 to the internet or use a real reused password. See [Character Studio setup and security limitations](docs/CHARACTER_STUDIO.md) and [Production readiness](docs/PRODUCTION_READINESS.md).
+
+The prior [combat demo](web/index.html), [Visual Composer](web/editor.html), and [GM Party Manager](web/parties.html) remain separately accessible.
 
 ## Design fidelity and release scope
 
@@ -85,6 +93,7 @@ The editor and browser demos are prototypes. Passing TypeScript tests and JavaSc
 | [Design alignment](docs/DESIGN_ALIGNMENT.md) | Decisions from the discussion and current implementation/gap status |
 | [Containers and admission](docs/CONTAINERS.md) | Cached hierarchical sums, optional exclusions and declarative constraints |
 | [Parties and rounds](docs/PARTIES.md) | GM overview fields, group initiative and round clocks |
+| [Character Studio](docs/CHARACTER_STUDIO.md) | Local account workflow, character/property Edit Mode and current security limits |
 | [API reference](docs/API.md) | Public methods, usage, persistence and caveats |
 | [Design](DESIGN.md) | Architecture and established separation of responsibilities |
 | [Requirements matrix](docs/REQUIREMENTS.md) | Implemented, partial and missing functionality |
@@ -100,7 +109,7 @@ The editor and browser demos are prototypes. Passing TypeScript tests and JavaSc
 
 ## Validation and performance
 
-`npm test` runs the **current** suite, not a fixed historical test count. The v0.21 CI run passed **247 tests** (v0.20 baseline: 237), including randomized container aggregation checks and the earlier 5,000-edit document stress test. The editor benchmark measured 4,000 updates to a 3,000-node document in approximately **595 ms** on one GitHub runner (about 149 microseconds per edit). These are **workload-specific measurements**, not guaranteed latency or GPU results.
+`npm test` runs the **current** suite, not a fixed historical test count. The v0.22 CI run passed **249 tests** (v0.21 baseline: 247), including randomized container aggregation checks and the earlier 5,000-edit document stress test. The editor benchmark measured 4,000 updates to a 3,000-node document in approximately **595 ms** on one GitHub runner (about 149 microseconds per edit). These are **workload-specific measurements**, not guaranteed latency or GPU results.
 
 The character Engine never runs animation frames in the recommended composition architecture. `DOMComposition` delegates animation to the Web Animations API, while value bindings subscribe to targeted Presentation changes. See [Performance](PERFORMANCE.md) for limitations and measurement instructions.
 

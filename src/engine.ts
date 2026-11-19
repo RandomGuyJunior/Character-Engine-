@@ -1,4 +1,4 @@
-import {validateExpr,validateEffects,validatePayload,validateJson} from './validate.js';
+import {validateExpr,validateEffects,validatePayload,validateJson,validateEventSpec,validateEventHandlerSpec} from './validate.js';
 import {BinaryHeap} from './heap.js';
 import {Library} from './library.js';
 import {MergeRuntime} from './merging.js';
@@ -168,6 +168,8 @@ export class Engine {
    * Structural registration changes are validated separately; see ROADMAP for remaining atomicity work. */
   transaction<T>(fn:()=>T):T{
     const outer=this.transactionDepth===0,start=this.undoLog.length;
+    // A savepoint includes its public revision. Undo callbacks may advance it.
+    const oldVersion=this.version;
     const oldPending=new Map(this.pendingOld),oldSources=new Map(this.pendingSource);
     const oldStructural=this.pendingStructural.length;
     this.transactionDepth++;
@@ -179,6 +181,7 @@ export class Engine {
       this.rollingBack=true;
       try{while(this.undoLog.length>start)this.undoLog.pop()!();}
       finally{this.rollingBack=false;}
+      this.version=oldVersion;
       this.pendingOld=oldPending;this.pendingSource=oldSources;
       this.pendingStructural.length=oldStructural;
       throw error;
@@ -743,8 +746,8 @@ export class Engine {
     return specs.map(x=>x.id);
   }
   // Events own their triggers; assigned properties supply optional ordered handlers.
-  registerEvent(event:EventSpec){if(this.events.has(event.id))throw Error(`Duplicate event ${event.id}`);if(event.policy?.kind==='everyN'&&event.policy.n<=0)throw Error('everyN must be positive');
-    if(event.policy?.kind==='magnitude'&&event.policy.n<=0)throw Error('magnitude step must be positive');
+  registerEvent(event:EventSpec){validateEventSpec(event);
+    if(this.events.has(event.id))throw Error(`Duplicate event ${event.id}`);
     this.events.set(event.id,structuredClone(event));this.eventCounters.set(event.id,{count:0,total:0,armed:true});
     this.recordUndo(()=>{this.events.delete(event.id);this.eventCounters.delete(event.id);
       for(const values of this.eventBindings.values())values.delete(event.id);});
@@ -752,7 +755,8 @@ export class Engine {
       let s=this.eventBindings.get(t.path);if(!s)this.eventBindings.set(t.path,s=new Set());s.add(event.id);
     }
   }
-  registerEventHandler(h:EventHandlerSpec){if(this.eventHandlers.has(h.id))throw Error(`Duplicate event handler ${h.id}`);this.require(h.owner);if(!this.events.has(h.event))throw Error(`Unknown event ${h.event}`);this.eventHandlers.set(h.id,structuredClone(h));const before=this.handlersByEvent.get(h.event)??[];this.handlersByEvent.set(h.event,Object.freeze([...before,h.id].sort((a,b)=>(this.eventHandlers.get(a)?.order??0)-(this.eventHandlers.get(b)?.order??0)||a.localeCompare(b))));
+  registerEventHandler(h:EventHandlerSpec){validateEventHandlerSpec(h);
+    if(this.eventHandlers.has(h.id))throw Error(`Duplicate event handler ${h.id}`);this.require(h.owner);if(!this.events.has(h.event))throw Error(`Unknown event ${h.event}`);this.eventHandlers.set(h.id,structuredClone(h));const before=this.handlersByEvent.get(h.event)??[];this.handlersByEvent.set(h.event,Object.freeze([...before,h.id].sort((a,b)=>(this.eventHandlers.get(a)?.order??0)-(this.eventHandlers.get(b)?.order??0)||a.localeCompare(b))));
     this.recordUndo(()=>this.unregisterEventHandler(h.id));
   }
   unregisterEventHandler(id:string){const h=this.eventHandlers.get(id);if(!h)return;
@@ -836,7 +840,9 @@ export class Engine {
     const definition=this.definitions.get(input.definition);if(!definition)throw Error(`Unknown operation definition ${input.definition}`);
     validatePayload(input.payload);
     if(!isNumber(input.speed))throw Error('Operation Speed must be a finite number');
-    const sequence=++this.opSequence,id=input.id??`op_${sequence}`;if(this.operations.has(id))throw Error(`Duplicate operation ${id}`);
+    const sequence=this.opSequence+1,id=input.id??`op_${sequence}`;
+    if(this.operations.has(id))throw Error(`Duplicate operation ${id}`);
+    this.opSequence=sequence;
     const op:Operation={id,sequence,definition:input.definition,source:input.source,target:input.target,speed:input.speed,
       payload:structuredClone(input.payload),state:'setup',triggerIndex:0,handlerIndex:0};
     this.operations.set(id,op);this.setupCount++;

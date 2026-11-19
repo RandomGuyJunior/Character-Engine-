@@ -1,4 +1,4 @@
-# Developer API reference (v0.16)
+# Developer API reference (v0.17)
 
 This guide documents the **current repository source**, not the older v0.3 release ZIP. The character, hierarchy and Encounter APIs live in `src/engine.ts`, `src/containers.ts`, `src/encounter.ts`, `src/presentation.ts`, and `src/library.ts`. The generic composition/editor APIs live in `src/visual-composition.ts`, `src/visual-dom.ts`, and `src/visual-editor.ts`. Core game contracts are in [`src/types.ts`](../src/types.ts); visual contracts are defined in their respective visual modules. Generic composition, DOM and editor modules are also re-exported by `src/index.ts`; the legacy shape-specific `VisualRuntime` remains importable by its own module path.
 
@@ -300,6 +300,14 @@ Key API: `new VisualRuntime(presentation, sheet)`, `sync(now)`, `view(id,now)`, 
 ## 11. Generic visual composition editor (v0.14)
 
 `CompositionEditor` from `src/visual-editor.ts` edits a `CompositionSpec` without touching the character engine or running animations. Core methods: `items(collection)`, `count(collection)`, `get(collection,id)`, `insert(collection,item,index?)`, `update(collection,id,patch)`, `replaceItem(collection,id,item)`, `move(nodeId,parentId?,index?)`, `rename(collection,oldId,newId)`, `remove(collection,id,cascade?)`, `replace(spec)`, `undo()`, `redo()`, `subscribe(listener)`, `exportJSON()` and `snapshot`. History is bounded and snapshots are cloned on retrieval; referential renames update dependent records. Full documentation: [Editor](EDITOR.md).
+
+## v0.17 foundation hardening: transaction revisions and event validation
+
+- When a nested or outer `Engine.transaction()` aborts, the public `engine.revision` is restored to the savepoint's prior value after undo callbacks finish. No partial observer notifications are published for failed transactions.
+- Duplicate explicit IDs rejected by `Engine.beginOperation()` or `Encounter.begin()` no longer consume scheduling sequence numbers.
+- `registerEvent()` and `registerEventHandler()` validate triggers, thresholds, firing policies, command lists, selector comparisons and operation-command payloads *before* registration. This is one-time validation; event firing does not repeat it.
+- `validateEventSpec()`, `validateEventHandlerSpec()`, `validateCommands()`, and `validateSelector()` are available from `src/validate.ts`.
+- Important remaining boundaries: public mutable Maps, cross-stage action atomicity, hostile snapshot migrations and concurrent user authorization are not production-certified. See [Production readiness](PRODUCTION_READINESS.md).
 
 ## Documentation maintenance
 

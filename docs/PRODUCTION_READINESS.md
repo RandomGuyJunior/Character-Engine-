@@ -1,0 +1,50 @@
+# Production-readiness gates — Character Engine v0.17
+
+**Current verdict: NOT PRODUCTION-CERTIFIED.** This repository is a tested, performance-oriented framework prototype. CI demonstrates only its covered invariants, not complete safety, correctness, security or deployment readiness. The following is an acceptance checklist, not an assertion that the missing functionality is already implemented.
+
+## Nonnegotiable design invariants
+
+1. A character has **one canonical Engine state**; UI tabs and visual compositions are projections, not separate databases.
+2. Rules remain configurable data. No hardcoded Ajourney class, Origin, damage type, Potency limit, container kind or magic-circle type in the generic kernel.
+3. Source identity is preserved for every independent modifier, merge contribution, condition and handler.
+4. Cached/indexed incremental calculation; no whole-character recalculation every frame or every turn; browser-native animation without game calculations per frame.
+5. Encounter has one shared scheduler for attached actors, with deterministic Speed/sequence, setup barriers, reactions and resumable player decisions.
+6. Property hierarchy (`parent`/`children`) is distinct from effect `owner` and independent UI layout. Container capacity is an optional constraint over the existing graph.
+7. Transactional scope is explicit: coordinated **effect steps** are not misrepresented as action-wide atomicity.
+
+## Production gate matrix
+
+| Gate | v0.17 status | Evidence required |
+| --- | --- | --- |
+| Calculation and hierarchy | Partial | Reference-model randomized tests for dynamic formulas, cycle recovery, selectors, metadata, ownership and arbitrary legal graph mutations |
+| Transaction rollback | Partial; improved | Fail at every public mutation/effect/handler boundary; prove state, revision, event counters, cache and observers restore consistently |
+| Whole-action Encounter atomicity | **Open blocker** | Define opt-in atomic versus sequential actions, including target stages, waits, reactions and nested submissions |
+| Save and version migration | **Open blocker** | Hostile snapshot rejection; schema upgrades and cross-version compatibility; deterministic resume/replay at every supported cursor |
+| Input and asset security | Partial; improved | Strict size limits and sanitization for rule AST, commands, event policies, JSON, SVG/CSS assets, browser URLs and persistence |
+| Mutable-state encapsulation | **Open blocker** | Prevent out-of-band edits to public property Maps, nested fields, queue records and registration indexes |
+| Concurrency and authorization | **Open blocker** | Authorized per-actor decisions, race-free concurrent transfers and submissions, replay protection and trusted game authority |
+| Conditions and merging | Partial | Strongest-of-distinct-instances, advanced expiry/reapplication clocks and customizable merging strategies |
+| Generic containers | Partial | Custom aggregate reducers, concurrent moves, transactional admission with complex field changes |
+| Performance budgets | Partial | P50/P95/P99 and memory/GC on real workloads and hardware, deterministic regression thresholds, blocked-queue scaling |
+| Browser and accessibility | **Open blocker** | Cross-browser E2E, reduced motion, WCAG audit, mobile/GPU metrics, safe asset loading |
+| Deployment and supply chain | **Open blocker** | Reproducible build, supported Node matrix, dependency scanning, reliable backups, recovery drills and production observability |
+
+## Verified improvements in this milestone
+
+- Aborted and nested Engine transaction savepoints restore the public `revision` after undo callbacks complete.
+- A rejected duplicate operation ID does not consume an Engine or Encounter scheduling sequence number.
+- Event definitions and handlers now validate declarative triggers, threshold data, policies, commands and selector comparisons **at registration**. A failed validation cannot partially register those rules.
+- Regression tests cover commit-time event failure, subscriber silence, nested revision recovery, derived container cache after rollback, independent queue ordering, malformed definitions, and a 350-step randomized mutation reference model.
+- Initial v0.17 validation passed **208 automated tests**. This is not a production certification.
+
+## Required release procedure
+
+1. Agree on the deployment trust boundary: local trusted rules versus arbitrary remote community packages and concurrent players.
+2. Close all blockers applicable to that trust model. Keep experimental APIs clearly separated.
+3. Require deterministic randomized reference-model tests, failure injection and restore/replay equivalence for every public mutation and scheduling boundary.
+4. Run representative workloads with controlled hardware and report p50/p95/p99, CPU, memory, garbage collection and reproducible regression thresholds.
+5. Test browser input, keyboard accessibility, reduced motion, unsafe assets, mobile GPU and low-end frame rates.
+6. Perform peer security/threat review, clean-room build, version migration/rollback and operational recovery testing.
+7. Record evidence per gate and only then change the project status to production-ready.
+
+See [Design alignment](DESIGN_ALIGNMENT.md), [Requirements](REQUIREMENTS.md), [Current roadmap](../ROADMAP.md), and [Performance](../PERFORMANCE.md) for subsystem-level evidence and remaining work.

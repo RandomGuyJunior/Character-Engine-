@@ -1,5 +1,5 @@
 /** Validate untrusted declarative rules ONCE when installed, not on every calculation. */
-import type {Expr,Effect,FieldType,Json} from './types.js';
+import type {Expr,Effect,FieldType,Json,Command,EventSpec,EventHandlerSpec,Selector} from './types.js';
 
 const arity:Readonly<Record<string,readonly [number,number]>>={
   add:[0,Infinity],mul:[0,Infinity],min:[1,Infinity],max:[1,Infinity],
@@ -104,4 +104,102 @@ export function validateEffects(effects:unknown,depth=0):asserts effects is Effe
       default:throw Error(`Unknown operation effect: ${String(effect.kind)}`);
     }
   }
+}
+
+
+/** One-time validation for event/command configuration. There is no validation
+ * or cloning on every event firing, keeping dispatch hot paths minimal.
+ */
+export function validateSelector(selector:unknown):asserts selector is Selector {
+ if(!object(selector)||!object(selector.where))throw Error('Invalid selector');
+ const fields=selector.fields;
+ if(fields!==undefined&&!object(fields))throw Error('Invalid selector fields');
+ if(selector.activeOnly!==undefined&&typeof selector.activeOnly!=='boolean')
+  throw Error('Invalid selector activeOnly policy');
+ for(const entries of [selector.where,...(fields?[fields]:[])]){
+  if(Object.keys(entries).length>256)throw Error('Selector exceeds field limit');
+  for(const [key,value] of Object.entries(entries)){
+   if(!nonempty(key)||key==='__proto__'||key==='constructor'||key==='prototype')
+    throw Error('Invalid selector field name');
+   if(value!==null&&typeof value!=='string'&&typeof value!=='boolean'&&
+     !(typeof value==='number'&&Number.isFinite(value)))
+    throw Error('Selector comparisons require scalar values');
+  }
+ }
+}
+export function validateCommands(value:unknown):asserts value is Command[]{
+ if(!Array.isArray(value)||value.length>4096)throw Error('Invalid event command list');
+ for(const command of value){
+  if(!object(command))throw Error('Event command must be an object');
+  switch(command.kind){
+   case'set':case'add':
+    if(!nonempty(command.path))throw Error('Command needs a field path');
+    validateExpr(command.value);break;
+   case'activate':
+    if(!nonempty(command.property)||typeof command.active!=='boolean'||
+       (command.reason!==undefined&&!nonempty(command.reason)))
+     throw Error('Invalid activation command');
+    break;
+   case'event':if(!nonempty(command.id))throw Error('Event command needs an ID');break;
+   case'instantiate':
+    if(!nonempty(command.definition)||!nonempty(command.instance)||
+       (command.parent!==undefined&&!nonempty(command.parent)))
+     throw Error('Invalid instantiate command');
+    break;
+   case'operation':{
+    const input=command.input;
+    if(!object(input)||!nonempty(input.definition)||!nonempty(input.source)||
+       !nonempty(input.target)||typeof input.speed!=='number'||!Number.isFinite(input.speed)||
+       (input.id!==undefined&&!nonempty(input.id)))throw Error('Invalid operation command');
+    validatePayload(input.payload);break;
+   }
+   case'selectSet':case'selectAdd':
+    validateSelector(command.selector);
+    if(!nonempty(command.field))throw Error('Selection command needs a field name');
+    validateExpr(command.value);break;
+   default:throw Error('Unknown event command: '+String(command.kind));
+  }
+ }
+}
+const triggerTests=new Set([
+ 'changed','increased','decreased','becomes','appears','disappears',
+ 'crossesAbove','crossesBelow'
+]);
+function validateEventTrigger(input:unknown,manual:boolean):void {
+ if(!object(input))throw Error('Invalid event trigger');
+ if(input.kind==='manual'&&manual)return;
+ if(input.kind!=='field'||!nonempty(input.path)||!triggerTests.has(String(input.test)))
+  throw Error('Invalid field event trigger');
+ if(input.value!==undefined)validateJson(input.value,'Event threshold');
+ if(['becomes','crossesAbove','crossesBelow'].includes(String(input.test))&&
+    input.value===undefined)throw Error('Event threshold is required');
+}
+export function validateEventSpec(spec:unknown):asserts spec is EventSpec {
+ if(!object(spec)||!nonempty(spec.id)||!Array.isArray(spec.triggers)||
+    spec.triggers.length>4096)throw Error('Invalid event specification');
+ for(const trigger of spec.triggers)validateEventTrigger(trigger,true);
+ if(spec.actions!==undefined)validateCommands(spec.actions);
+ const policy=spec.policy;
+ if(policy!==undefined){
+  if(!object(policy))throw Error('Invalid event firing policy');
+  switch(policy.kind){
+   case'every':break;
+   case'everyN':
+    if(!Number.isSafeInteger(policy.n)||(policy.n as number)<1)
+     throw Error('everyN must be a positive safe integer');
+    break;
+   case'magnitude':
+    if(typeof policy.n!=='number'||!Number.isFinite(policy.n)||policy.n<=0||
+       !nonempty(policy.path))throw Error('Invalid event magnitude policy');
+    break;
+   case'rearm':validateEventTrigger(policy.rearm,false);break;
+   default:throw Error('Unknown event firing policy');
+  }
+ }
+}
+export function validateEventHandlerSpec(spec:unknown):asserts spec is EventHandlerSpec {
+ if(!object(spec)||!nonempty(spec.id)||!nonempty(spec.event)||!nonempty(spec.owner)||
+   (spec.order!==undefined&&(typeof spec.order!=='number'||!Number.isFinite(spec.order))))
+  throw Error('Invalid event handler registration');
+ validateCommands(spec.actions);
 }

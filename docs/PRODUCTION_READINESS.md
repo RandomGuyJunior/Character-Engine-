@@ -1,4 +1,4 @@
-# Production-readiness gates — Character Engine v0.21
+# Production-readiness gates — Character Engine v0.22
 
 **Current verdict: NOT PRODUCTION-CERTIFIED.** This repository is a tested, performance-oriented framework prototype. CI demonstrates only its covered invariants, not complete safety, correctness, security or deployment readiness. The following is an acceptance checklist, not an assertion that the missing functionality is already implemented.
 
@@ -48,6 +48,12 @@
 - Corruption tests cover property relationships, metadata, modifiers, Library definitions, Encounter roster/operation records and container admission.
 - The v0.21 CI suite passed **247 tests**. The container benchmark recovered from an early encapsulation regression after targeted safe accessors were added; workload-specific times still need representative production profiling.
 - Passing CI does **not** mean account permissions, production persistence, replay/migrations, browser security, or server concurrency are complete. Do not mark the overall gate as passed.
+
+## Local Character Studio security boundary (v0.22)
+
+The application now demonstrates account IDs, salted scrypt credentials, opaque local HttpOnly sessions, owned character reads/edits, bounded command validation, revision conflict detection and a gitignored local JSON account file. This is a proof of app workflow and developer testing, **not production authorization or storage certification**.
+
+The localhost-only service intentionally lacks production TLS/secure cookies, a transactional multi-process datastore, managed sessions, recovery flows, multi-device session invalidation, intrusion monitoring, backup restore, real deployment hardening and a security review. It rebuilds Engine snapshots during each edit instead of using a production active-character cache. Do not publish it behind a proxy as-is. See [Character Studio](CHARACTER_STUDIO.md).
 
 ## Required release procedure
 

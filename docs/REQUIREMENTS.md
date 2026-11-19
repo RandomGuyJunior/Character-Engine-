@@ -1,4 +1,4 @@
-# Design requirements and acceptance matrix (v0.20)
+# Design requirements and acceptance matrix (v0.21)
 
 Source of truth: [Design alignment](DESIGN_ALIGNMENT.md), the actual current code, and executable tests. **Implemented** does not mean formally verified. The v0.20 CI suite passed **236 of 237 tests** on GitHub Actions, including randomized hierarchy aggregation tests. Passing tests establish verified scenarios, not universal correctness or browser/GPU performance.
 
@@ -39,6 +39,17 @@ Status definitions: **Implemented** = code exists for the agreed central behavio
 | Measured optimization and leak freedom | Partial | Synthetic benchmarks and bounded log/queue | p50/p95/p99, GC, low-end devices; reference parity |
 | Deterministic randomized CI and replay seeds | Partial | Seeded merger and queue tests introduced | All subsystems property-based fuzzed and shrunk |
 | Cross-version schema migrations | Not implemented | Snapshot version 1, rejects incompatible plans | Upgrade old saves without changing game meaning |
+
+## State encapsulation (v0.21)
+
+| Requirement | Status | Evidence / remaining work |
+| --- | --- | --- |
+| Prevent bypassing property indexes through public Maps | Implemented for main Engine stores | Private authoritative registries, cloned read APIs, direct mutable internal lookup; mutation regression tests |
+| Prevent bypassing Encounter roster/queue indexes | Implemented for main Encounter stores | Detached inspection views and validated action replacement |
+| Prevent mutating shared Library definitions behind metadata index | Implemented | Private definition catalog; returned values detached |
+| Keep hot-path calculation indexed and local | Preserved in architecture | Private direct lookup, targeted handler and property-name APIs; full performance distributions still needed |
+| Server accounts, permissions and cross-user write isolation | Not implemented | Require authenticated authoritative service and write access decisions |
+| All runtime internals and listener callbacks safe against hostile clients | Partial | Other public APIs/runtime objects, subscription boundaries and third-party asset handling need audit |
 
 ## Party/round requirements (v0.20)
 

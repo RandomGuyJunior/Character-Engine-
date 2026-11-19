@@ -330,7 +330,7 @@ export class Engine {
       if(previous){
         if(previous.definition!==input.definition)
           throw Error('Cannot reapply a different condition definition to '+input.id);
-        const policy=this.merging.definition(input.definition)?.reapply??'reject';
+        const policy=this.merging.reapplicationPolicy(input.definition);
         if(policy==='reject')throw Error('Duplicate condition instance '+input.id);
         if(policy==='refresh'||policy==='extend')
           return this.merging.renewCondition(input,policy);

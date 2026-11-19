@@ -1,4 +1,4 @@
-# Developer API reference (v0.19)
+# Developer API reference (v0.20)
 
 This guide documents the **current repository source**, not the older v0.3 release ZIP. The character, hierarchy and Encounter APIs live in `src/engine.ts`, `src/containers.ts`, `src/encounter.ts`, `src/presentation.ts`, and `src/library.ts`. The generic composition/editor APIs live in `src/visual-composition.ts`, `src/visual-dom.ts`, and `src/visual-editor.ts`. Core game contracts are in [`src/types.ts`](../src/types.ts); visual contracts are defined in their respective visual modules. Generic composition, DOM and editor modules are also re-exported by `src/index.ts`; the legacy shape-specific `VisualRuntime` remains importable by its own module path.
 
@@ -331,6 +331,14 @@ Key API: `new VisualRuntime(presentation, sheet)`, `sync(now)`, `view(id,now)`, 
 `Engine.fromCharacter`, `Engine.fromGame`, `Engine.restoreSession` and `Encounter.restoreSession` now preflight incoming data with `validateSnapshotInput()`: iterative node/depth limits, safe object prototypes and keys, finite numbers, bounded strings, and rejection of cyclic/repeated object graphs. Exported direct snapshots may contain `undefined` optional fields; these remain supported.
 
 This is a defensive **shape and resource-boundary validation**, not a signature, cryptographic integrity check, schema migration, hostile SVG sanitizer or proof of deterministic replay. Use trusted ownership and application-level authorization when loading remote saves.
+
+## Party registry and initiative rounds (v0.20)
+
+`PartyRegistry` maintains persistent party IDs, names, member IDs, initiative ownership mode (`party` or `individual`), and GM overview fields. Its `overview(id,resolve)` projects only configured fields from the relevant character Engines and returns live computed values. `export()` and `PartyRegistry.restore()` save membership/configuration separately.
+
+`EncounterRounds` wraps an `Encounter`: `attachParty(party,resolve)`, `attachCharacter(actor,engine)`, `start(rule,scores?)`, `turns()`, `currentTurn()`, `assign(actor)`, `completeTurn()`, `nextRound()`, `snapshot()` and `restore(snapshot)`.
+
+Initiative score sources support supplied roll totals or a numeric character field; order is highest/lowest and tie-break fields are configurable. Party-owned initiative slots are reassigned among unused party members each round; individual slots remain fixed. `nextRound()` is the **only automatic round boundary** and invokes the named condition event once for each attached participant via `Engine.coordinate()`. Encounter action Speed ordering remains independent of turn initiative. There are **no real-world-time or offline timers**. See [Party and round guide](PARTIES.md).
 
 ## Documentation maintenance
 

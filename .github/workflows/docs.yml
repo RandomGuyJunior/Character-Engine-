@@ -14,4 +14,5 @@ jobs:
       - run: npm test
       - run: node --check web/visual.mjs
       - run: node --check web/composition.mjs
+      - run: node --check web/editor.mjs
       - run: node scripts/check-docs.mjs

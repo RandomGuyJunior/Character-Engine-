@@ -11,7 +11,8 @@ export function createAppServer(options={}){
  return http.createServer(async(req,res)=>{
   try{
    // Restrict Host to loopback names to prevent DNS rebinding to the local API.
-   if(!/^(localhost|127\\.0\\.0\\.1):[0-9]{1,5}$/.test(req.headers.host??'')){
+   const [hostname,port]=String(req.headers.host??'').split(':');
+   if(!['localhost','127.0.0.1'].includes(hostname)||!/^[0-9]{1,5}$/.test(port??'')){
     res.writeHead(403);res.end('Invalid host');return;
    }
    const pathname=new URL(req.url??'/','http://localhost').pathname;

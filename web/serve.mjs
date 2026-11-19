@@ -10,12 +10,21 @@ export function createAppServer(options={}){
  const api=createAccountApi({dataDir:options.dataDir??resolve(root,'.ajourney-dev-data')});
  return http.createServer(async(req,res)=>{
   try{
+   // Restrict Host to loopback names to prevent DNS rebinding to the local API.
+   if(!/^(localhost|127\\.0\\.0\\.1):[0-9]{1,5}$/.test(req.headers.host??'')){
+    res.writeHead(403);res.end('Invalid host');return;
+   }
    const pathname=new URL(req.url??'/','http://localhost').pathname;
    if(await api.handle(req,res,pathname))return;
    if(req.method!=='GET'&&req.method!=='HEAD'){res.writeHead(405);res.end('Method not allowed');return;}
-   const file=resolve(root,'.'+(pathname==='/'?'/web/workspace.html':pathname));
+   // Serve only browser resources and built modules, not credentials, git metadata,
+   // server code, tests, config files or arbitrary project files.
+   const routed=pathname==='/'?'/web/workspace.html':pathname;
+   if(!routed.startsWith('/web/')&&!routed.startsWith('/dist/'))throw Error('Invalid asset route');
+   if(['/web/serve.mjs','/web/account-api.mjs','/web/account-api.test.mjs'].includes(routed))
+    throw Error('Server source is private');
+   const file=resolve(root,'.'+routed);
    if(file!==root&&!file.startsWith(root+sep))throw Error('Invalid path');
-   if(file.includes('.ajourney-dev-data')||file.includes('.git'+sep))throw Error('Private path');
    const bytes=await readFile(file);
    res.writeHead(200,{
     'content-type':types[extname(file)]??'application/octet-stream',

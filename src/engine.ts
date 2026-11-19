@@ -320,8 +320,23 @@ export class Engine {
   registerCondition(def:ConditionDefinition):void{this.transaction(()=>{
     this.validateConditionEffects(def);this.merging.registerCondition(def);
   });}
+  /** Reapplying the same condition instance follows its definition's policy.
+   * Renewal never duplicates contributions or temporary effect registrations.
+   * Replacement uninstalls/reinstalls within one rollback-capable transaction.
+   */
   applyCondition(input:{id:string;definition:string;source:string;remaining?:number}):ConditionInstance{
     return this.transaction(()=>{
+      const previous=this.merging.getCondition(input.id);
+      if(previous){
+        if(previous.definition!==input.definition)
+          throw Error('Cannot reapply a different condition definition to '+input.id);
+        const policy=this.merging.definition(input.definition)?.reapply??'reject';
+        if(policy==='reject')throw Error('Duplicate condition instance '+input.id);
+        if(policy==='refresh'||policy==='extend')
+          return this.merging.renewCondition(input,policy);
+        if(policy!=='replace')throw Error('Unsupported condition reapplication policy');
+        this.removeCondition(input.id);
+      }
       const c=this.merging.applyCondition(input);
       this.installConditionEffects(c.id,c.definition);return c;
     });

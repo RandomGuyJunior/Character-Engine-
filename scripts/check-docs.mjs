@@ -30,7 +30,8 @@ const methods={
 'src/presentation.ts':['view','addElement','moveElement','removeElement','dispatch','exportLayout','dispose'],
 'src/visual.ts':['sync','view','press','reset','snapshot','restore','animated','takeDirty','dispose'],
 'src/library.ts':['prepare','select','add'],
-'src/containers.ts':['total','canMove','move','canRemove','violations','rebuild','exportConfiguration','dispose'],\n'src/visual-composition.ts':['dispatch','snapshot','restore','dispose'],
+'src/containers.ts':['total','canMove','move','canRemove','violations','rebuild','exportConfiguration','dispose'],
+'src/visual-composition.ts':['dispatch','snapshot','restore','dispose'],
 'src/visual-dom.ts':['patch','play','control','dispose'],
 'src/visual-editor.ts':['items','count','get','insert','update','replaceItem','move','rename','remove','replace','undo','redo','subscribe','exportJSON']
 };

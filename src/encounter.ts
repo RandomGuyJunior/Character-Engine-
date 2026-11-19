@@ -35,7 +35,7 @@ export type EncounterOperation={id:string;definition:string;sequence:number;sour
 export type EncounterResult={status:'idle'|'setup'|'waiting'|'blocked'|'limit'|'error';steps:number;operation?:EncounterOperation;error?:string};
 export type EncounterSnapshot={version:1;id:string;roster:string[];groups:Record<string,string[]>;queueOrder:QueueOrderRule[];
   actionSignatures:Record<string,string>;opSequence:number;operations:Array<Omit<EncounterOperation,'plan'> & {plan?:string[]}>;
-  queueFilters?:QueueFilter[];waitingPolicy?:'halt'|'continue';maxOperationDepth?:number;
+  queueFilters?:QueueFilter[];waitingPolicy?:'halt'|'continue';maxOperationDepth?:number;maxAtomicWork?:number;
 };
 export type QueueFilter={id:string;when:Expr};
 export type EncounterOptions={retainCompletedOperations?:boolean;maxLog?:number;queueOrder?:readonly QueueOrderRule[];
@@ -44,6 +44,8 @@ export type EncounterOptions={retainCompletedOperations?:boolean;maxLog?:number;
   waitingPolicy?:'halt'|'continue';
   /** Maximum nested operation ancestry; root operations have depth 0. */
   maxOperationDepth?:number;
+  /** Upper bound on targets and effects resolved by one atomic action. */
+  maxAtomicWork?:number;
 };
 
 // Compact non-cryptographic rule fingerprint: stored sessions refer to shared definitions.
@@ -96,6 +98,7 @@ export class Encounter {
   private readonly maxPending:number;
   private readonly waitingPolicy:'halt'|'continue';
   private readonly maxOperationDepth:number;
+  private readonly maxAtomicWork:number;
   private executingCause?:EncounterOperation;
   private readonly queueFilters=new Map<string,Expr>();
   private sequence=0;
@@ -129,6 +132,9 @@ export class Encounter {
     this.maxPending=options.maxPendingOperations??10000;
     this.waitingPolicy=options.waitingPolicy??'halt';
     this.maxOperationDepth=options.maxOperationDepth??64;
+    this.maxAtomicWork=options.maxAtomicWork??10000;
+    if(!Number.isSafeInteger(this.maxAtomicWork)||this.maxAtomicWork<1)
+      throw Error('Invalid atomic work limit');
     if(!Number.isSafeInteger(this.maxOperationDepth)||this.maxOperationDepth<0)
       throw Error('Invalid maximum operation ancestry depth');
     if(!['halt','continue'].includes(this.waitingPolicy))throw Error('Invalid encounter waiting policy');
@@ -325,24 +331,33 @@ export class Encounter {
     const actorIds=new Set<string>([op.source]);
     for(const stage of action.stages)for(const id of op.targets[stage.slot]??[])actorIds.add(id);
     const participants=[...actorIds].map(id=>this.actor(id));
+    let work=0;
+    const charge=(amount:number)=>{
+      work+=amount;
+      if(work>this.maxAtomicWork)throw Error('Atomic action work limit exceeded');
+    };
     for(const stage of action.stages){
       assertAtomicEffects(stage.effects??[]);
       for(const id of op.targets[stage.slot]??[]){
+        charge(1+(stage.effects?.length??0));
         const engine=this.actor(id);
         for(const handlerId of this.plan(op,stage,id)){
           const handler=engine.handlers.get(handlerId);
-          if(handler)assertAtomicEffects(handler.effects);
+          if(handler){charge(1+handler.effects.length);assertAtomicEffects(handler.effects);}
         }
       }
     }
+    work=0;
     try{
       Engine.coordinate(participants,()=>{
         for(const stage of action.stages){
           if(action.targetValidation==='per-step')this.validateTargets(action,op.source,op.targets);
           for(const targetId of op.targets[stage.slot]??[]){
+            charge(1+(stage.effects?.length??0));
             const engine=this.actor(targetId);
             for(const id of this.plan(op,stage,targetId)){
               const handler=engine.handlers.get(id);
+              if(handler){charge(1+handler.effects.length);assertAtomicEffects(handler.effects);}
               if(handler&&engine.active(handler.owner)&&
                 (!handler.when||Boolean(this.evaluate(handler.when,op,targetId,handler.owner))))
                 this.execute(op,targetId,handler.owner,handler.effects,false);
@@ -481,7 +496,7 @@ export class Encounter {
     return {version:1,id:this.id,roster:[...this.characters.keys()],
       groups:Object.fromEntries([...this.groups].map(([id,members])=>[id,[...members]])),queueOrder:structuredClone(this.order) as QueueOrderRule[],
       actionSignatures:Object.fromEntries([...this.actions].map(([id,def])=>[id,ruleFingerprint(def)])),
-      queueFilters:this.listQueueFilters(),waitingPolicy:this.waitingPolicy,maxOperationDepth:this.maxOperationDepth,
+      queueFilters:this.listQueueFilters(),waitingPolicy:this.waitingPolicy,maxOperationDepth:this.maxOperationDepth,maxAtomicWork:this.maxAtomicWork,
       opSequence:this.sequence,operations:[...this.operations.values()].filter(x=>!['completed','cancelled'].includes(x.state))
         .map(x=>({...structuredClone(x),plan:x.plan?[...x.plan]:undefined}))};
   }
@@ -495,6 +510,8 @@ export class Encounter {
     if((snapshot.waitingPolicy??'halt')!==this.waitingPolicy)throw Error('Encounter waiting policy changed');
     if(snapshot.maxOperationDepth!==undefined&&snapshot.maxOperationDepth!==this.maxOperationDepth)
       throw Error('Encounter operation ancestry limit changed');
+    if((snapshot.maxAtomicWork??10000)!==this.maxAtomicWork)
+      throw Error('Encounter atomic work limit changed');
     if(JSON.stringify(snapshot.queueFilters??[])!==JSON.stringify(this.listQueueFilters()))throw Error('Encounter queue filters changed');
     if(JSON.stringify(snapshot.actionSignatures)!==JSON.stringify(Object.fromEntries([...this.actions].map(([id,a])=>[id,ruleFingerprint(a)]))))throw Error('Encounter action definitions changed');
     if(!Array.isArray(snapshot.operations)||snapshot.operations.length>this.maxPending)throw Error('Invalid encounter operations');

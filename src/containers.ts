@@ -238,7 +238,7 @@ export class ContainerRuntime{
    for(const rule of this.rulesByContainer.get(container)??[]){
     if(rule.phase==='insert'&&container!==newParent)continue;
     if(rule.phase==='remove'&&container!==oldParent)continue;
-    if(rule.phase==='state'&&!deltas.has(container))continue;
+    if(rule.phase==='state'&&(!deltas.has(container)||![...deltas.get(container)!.values()].some(value=>value!==0)))continue;
     const result=this.evaluate(rule,change.id,container,deltas,changedOwn);
     if(result!==true)violations.push({
      constraint:rule.id,container,phase:rule.phase,

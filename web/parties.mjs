@@ -18,7 +18,7 @@ for(const [id,label,hp,maxHp,initiative,deftness] of characterData){
   initiative:{type:'number',value:initiative},
   deftness:{type:'number',value:deftness}
  }});
- engine.registerCondition({id:'slow',contributions:[],duration:{event:'round',ticks:3}});
+ engine.registerCondition({id:'slow',contributions:[],duration:{event:'round',ticks:3},reapply:'refresh'});
  engines.set(id,engine);names.set(id,label);
 }
 const resolve=id=>{
@@ -117,11 +117,29 @@ function renderRolls(){
   host.append(label,input);
  }
 }
+function renderConditions(){
+ const select=$('condition-target');
+ const selected=select.value;
+ select.replaceChildren();
+ const actorIds=rounds?[...new Set(rounds.turns().map(slot=>slot.rolledBy))]:[];
+ for(const id of actorIds){
+  const option=document.createElement('option');option.value=id;option.textContent=names.get(id)??id;
+  option.selected=id===selected;select.append(option);
+ }
+ select.disabled=!rounds;$('apply-slow').disabled=!rounds;
+ const active=[];
+ for(const id of actorIds){
+  const remaining=resolve(id).merging.getCondition('slow-demo-'+id)?.remaining;
+  if(remaining!==undefined)active.push((names.get(id)??id)+': Slow ('+remaining+' round'+(remaining===1?'':'s')+')');
+ }
+ $('condition-status').textContent=active.length?active.join(' · '):'No active demonstration conditions.';
+}
 function renderTurns(){
  $('round-number').textContent=rounds?.round||'—';
  const list=$('turns');list.replaceChildren();
  $('next-round').disabled=!rounds||!!rounds.currentTurn();
  $('complete-turn').disabled=!rounds||!rounds.currentTurn();
+ renderConditions();
  if(!rounds)return;
  const current=rounds.currentTurn();
  for(const slot of rounds.turns()){
@@ -200,6 +218,14 @@ $('complete-turn').addEventListener('click',()=>{
  try{
   const slot=rounds.completeTurn();status((names.get(slot.assigned)??slot.assigned)+' finished turn '+slot.order);
   renderTurns();
+ }catch(error){status(String(error),true);}
+});
+$('apply-slow').addEventListener('click',()=>{
+ try{
+  if(!rounds)throw Error('Start an encounter first');
+  const actor=$('condition-target').value;if(!actor)throw Error('Choose a character');
+  resolve(actor).applyCondition({id:'slow-demo-'+actor,definition:'slow',source:'gm-demo'});
+  renderConditions();status('Applied Slow to '+(names.get(actor)??actor)+' for 3 encounter rounds.');
  }catch(error){status(String(error),true);}
 });
 $('next-round').addEventListener('click',()=>{

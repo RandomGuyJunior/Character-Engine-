@@ -391,6 +391,22 @@ export class Engine {
   /** External inspection is isolated from authoritative character state. */
   require(id:string):Property{return structuredClone(this.mutableProperty(id));}
   get propertyCount():number{return this.#propertiesStore.size;}
+  /** Safe scalar/indexed views. None expose mutable runtime records. */
+  hasProperty(id:string):boolean{return this.#propertiesStore.has(id);}
+  propertyIds():string[]{return [...this.#propertiesStore.keys()];}
+  rootPropertyIds():string[]{
+   const ids:string[]=[];
+   for(const p of this.#propertiesStore.values())if(!p.parent)ids.push(p.id);
+   return ids;
+  }
+  parentOf(id:string):string|undefined{return this.mutableProperty(id).parent;}
+  childrenOf(id:string):string[]{return [...this.mutableProperty(id).children];}
+  fieldSpec(id:string,field:string):FieldSpec|undefined{
+   const spec=this.mutableProperty(id).fields[field];return spec?structuredClone(spec):undefined;
+  }
+  metadataValue(id:string,key:string):Scalar|undefined{
+   return this.mutableProperty(id).metadata?.[key];
+  }
   /** Targeted inspection is O(1) lookup plus only the requested record's clone. */
   getPropertyName(id:string):string|undefined{return this.#propertiesStore.get(id)?.name;}
   getHandler(id:string):HandlerRuntime|undefined{

@@ -8,7 +8,9 @@ This is the **historical changelog**, not the current roadmap. Statements such a
 - `Engine.require()` now returns a detached Property. Added `getPropertyName()`, `getHandler()` and `propertyCount` for targeted reads without whole-registry copies on normal calculation/Encounter paths.
 - Protected Library definition records from out-of-band mutation while preserving indexed definition preparation.
 - Added validated `Encounter.replaceAction()` for idle rule updates and retained `Engine.reviseOperation()` for controlled payload/Speed changes.
-- Added corruption regression cases and migrated former direct-mutating tests to supported APIs. State encapsulation is improved; account authorization, distributed transactions, production persistence and safe browser assets remain open release blockers.
+- Protected object-valued `read`/`eval` results and per-subscriber notification objects against mutation of live caches.
+- Added narrow safe hierarchy accessors to keep container moves O(depth) and avoid whole-character snapshots on the hot path.
+- Added corruption regression cases and migrated former direct-mutating tests to supported APIs. Verified suite: **247/247 tests**. State encapsulation is improved; account authorization, distributed transactions, production persistence and safe browser assets remain open release blockers.
 
 ## v0.20 — GM party management and configurable Encounter rounds
 

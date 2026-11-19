@@ -108,6 +108,9 @@ test('declarative metadata and remove constraints are enforced independently',()
   ]});
  assert.equal(runtime.canMove('potion','chest').accepted,false);
  assert.throws(()=>e.move('sword',undefined),/locked/);
+ assert.equal(runtime.canRemove('sword').accepted,false);
+ assert.throws(()=>e.remove('sword'),/locked/);
+ assert.equal(e.properties.has('sword'),true);
  e.set('chest.unlocked',true);
  e.move('sword',undefined);
  assert.equal(e.require('sword').parent,undefined);
@@ -163,5 +166,36 @@ test('cached move checks do not traverse 1000 descendants on every move',()=>{
  }
  assert.equal(runtime.total('root','load'),1000);
  assert.ok(reads<100,'moving cached leaves must not reread every descendant weight');
+ runtime.dispose();
+});
+
+test('root and unrelated containers do not reject calculated source fields',()=>{
+ const e=new Engine();
+ e.addMany([
+  {id:'managed',fields:{capacity:{type:'number',value:300}}},
+  {id:'free',fields:{}},
+  {id:'base',fields:{weight:{type:'number',value:12}}}
+ ]);
+ const r=new ContainerRuntime(e,{version:1,
+  aggregates:[{id:'mass',sourceField:'weight'}],
+  constraints:[{id:'max',container:'managed',phase:'state',
+   allowWhen:E('lte',R('proposed.mass'),R('container.capacity'))}]
+ });
+ e.add({id:'derived',fields:{weight:{type:'number',formula:E('mul',R('base.weight'),C(2))}}});
+ e.add({id:'derived2',parent:'free',fields:{weight:{type:'number',formula:R('base.weight')}}});
+ assert.equal(r.total('derived','mass'),24);
+ assert.equal(r.total('free','mass'),12);
+ assert.equal(r.total('managed','mass'),0);
+ r.dispose();
+});
+test('rearranging items inside an already-overloaded ancestor is allowed when its load stays unchanged',()=>{
+ const {e,runtime}=cart();
+ e.set('stone.weight',410);
+ e.add({id:'bag2',parent:'cart',fields:fields(1)});
+ assert.equal(runtime.total('cart','load'),416);
+ assert.deepEqual(runtime.violations('cart').map(x=>x.constraint),['cart-state']);
+ assert.equal(runtime.canMove('stone','bag2').accepted,true);
+ e.move('stone','bag2');
+ assert.equal(runtime.total('cart','load'),416);
  runtime.dispose();
 });

@@ -18,7 +18,8 @@
     "benchmark:scenario": "npm run build && node dist/examples/stress-rpg.js",
     "demo:encounter": "npm run build && node dist/examples/encounter-life-siphon.js",
     "benchmark:encounter": "npm run build && node dist/examples/benchmark-encounter.js",
-    "benchmark:editor": "npm run build && node dist/examples/benchmark-editor.js"
+    "benchmark:editor": "npm run build && node dist/examples/benchmark-editor.js",
+    "benchmark:containers": "npm run build && node dist/examples/benchmark-containers.js"
   },
   "devDependencies": {
     "typescript": "5.8.3"

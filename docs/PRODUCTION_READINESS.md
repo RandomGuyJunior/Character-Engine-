@@ -1,4 +1,4 @@
-# Production-readiness gates — Character Engine v0.19
+# Production-readiness gates — Character Engine v0.20
 
 **Current verdict: NOT PRODUCTION-CERTIFIED.** This repository is a tested, performance-oriented framework prototype. CI demonstrates only its covered invariants, not complete safety, correctness, security or deployment readiness. The following is an acceptance checklist, not an assertion that the missing functionality is already implemented.
 
@@ -22,6 +22,7 @@
 | Save and version migration | Partial; hostile input preflight implemented | Schema upgrades and cross-version compatibility; strong semantic snapshot validation and deterministic resume/replay at every supported cursor |
 | Input and asset security | Partial; snapshot bounds improved in v0.19 | Semantic validation of nested save structures; SVG/CSS/URL safety, hostile rule packages and complete import coverage |
 | Mutable-state encapsulation | **Open blocker** | Prevent out-of-band edits to public property Maps, nested fields, queue records and registration indexes |
+| GM party and round authority | Partial: party registry, overview, initiative and explicit clock; no server-side authorization or persistent synced state | Authenticate/authorize GM edits, atomic multi-entity saves, browser E2E and multiplayer updates |
 | Concurrency and authorization | **Open blocker** | Authorized per-actor decisions, race-free concurrent transfers and submissions, replay protection and trusted game authority |
 | Conditions and merging | Partial | Strongest-of-distinct-instances, advanced expiry/reapplication clocks and customizable merging strategies |
 | Generic containers | Partial | Custom aggregate reducers, concurrent moves, transactional admission with complex field changes |

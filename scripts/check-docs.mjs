@@ -3,7 +3,7 @@ import {resolve,dirname} from 'node:path';
 const root=process.cwd();
 const read=(p)=>readFileSync(resolve(root,p),'utf8');
 const errors=[];
-const docs=['README.md','docs/API.md','docs/CONTRIBUTING.md','docs/MERGING.md','docs/OPERATIONS.md','docs/REQUIREMENTS.md'];
+const docs=['README.md','docs/API.md','docs/CONTRIBUTING.md','docs/MERGING.md','docs/OPERATIONS.md','docs/REQUIREMENTS.md','docs/VISUAL.md'];
 for(const file of docs) {
   if(!existsSync(resolve(root,file))) {errors.push('Missing '+file);continue;}
   const source=read(file);
@@ -17,6 +17,7 @@ const methods={
 'src/engine.ts':['addMany','setFormula','addModifier','registerEventHandler','registerOperationDefinition','registerHandler','handlerPlan','beginOperation','sealOperation','submit','reviseOperation','run','decide','retryOperation','exportCharacter','exportSession','exportGame','restoreSession','fromGame','choose','coordinate','attachOperationQueue','registerMergeGroup','addMergeContribution','removeMergeContribution','registerCondition','applyCondition','removeCondition','setConditionActive','advanceConditions'],
 'src/encounter.ts':['addCharacter','join','registerAction','eligible','begin','seal','submit','submitFromCharacter','registerQueueFilter','unregisterQueueFilter','listQueueFilters','run','decide','exportSession','restoreSession'],
 'src/presentation.ts':['view','addElement','moveElement','removeElement','dispatch','exportLayout','dispose'],
+'src/visual.ts':['sync','view','press','reset','snapshot','restore','animated','takeDirty','dispose'],
 'src/library.ts':['prepare','select','add']
 };
 const api=existsSync(resolve(root,'docs/API.md'))?read('docs/API.md'):'';

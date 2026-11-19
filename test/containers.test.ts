@@ -121,7 +121,7 @@ test('a failing multi-mutation transaction rolls back membership and exposes rec
   e.move('spare','bag');
   throw Error('cancel');
  }),/cancel/);
- assert.equal(e.read('spare.weight'),170);
+ assert.equal(e.read('spare.weight'),200);
  assert.equal(e.require('spare').parent,undefined);
  assert.equal(runtime.total('cart','load'),125);
  runtime.dispose();

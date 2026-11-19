@@ -1,4 +1,4 @@
-# Design requirements and acceptance matrix (v0.14)
+# Design requirements and acceptance matrix (v0.15)
 
 Source of truth: our Ajourney character-engine design decisions, plus the actual current code. **Implemented** does not mean formally verified; verification status is tracked separately. The prior verified v0.11 scheduler suite passed **150 of 150 tests**. v0.12 visual-runtime verification is tracked separately; passing tests establish specific behavior, not formal proof.
 
@@ -28,7 +28,7 @@ Status definitions: **Implemented** = code exists for the agreed central behavio
 | Condition duration | Partial | Named-event tick counters only | Duration from operation completion, save result, clock policy |
 | Condition reapplication/stacking policies | Not implemented | Independent instances available; no refresh, extend, strongest, etc. | Repeated applications per source and precedence |
 | Binary Potency aggregation | Implemented | Independent contributions; safe integer then BigInt internally | Random add/remove/activate oracle |
-| Other generic merge strategies | Partial | Modifier modes exist; merge registry supports binary only | Sum/max/min/custom aggregate reference tests |
+| Cached hierarchy sums and admission constraints | Partial | Opt-in `ContainerRuntime` over existing hierarchy with sum metrics, per-node child inclusion, insert/remove/state validation; custom reducers/concurrency missing | Randomized aggregate oracle, direct Engine.add/move/remove rejection and rollback tests |\n| Other generic merge strategies | Partial | Modifier modes exist; merge registry supports binary only | Sum/max/min/custom aggregate reference tests |
 | Comprehensive condition/source lifecycle | Partial | Owned effects clean up on expiry; more source linking needed | Delete/equip/unequip/redefine while operations suspended |
 | Character and operation save/load | Partial | JSON snapshots, cursors, plans, timers; no general migrations | Save at every runtime state and deterministic replay |
 | Strong API encapsulation/untrusted data validation | Partial | AST/payload validation; many public mutable Maps remain | Reject malformed/cyclic/oversized snapshots and direct writes |
@@ -46,13 +46,13 @@ The current generic visual pipeline is [CompositionRuntime](COMPOSITION.md) with
 
 ## Additional proposed requirement: containers
 
-**Not implemented:** container-owned inventory membership, reverse-parent indexing for inventory, cached nested aggregate totals, optional exclusion of children's contribution, and configurable insert/remove/state constraints (for example, a cart that rejects a move exceeding its weight limit). The property hierarchy already has parent/children links, but these do **not** implement container capacity enforcement. See [Roadmap](../ROADMAP.md).
+**Initially implemented:** numeric recursive aggregate caching, child exclusion, and declarative insert/remove/state rules on the existing parent/children hierarchy. No second item registry is stored. **Still missing:** arbitrary reducers, multiplayer transfer authorization, fully encapsulated public hierarchy/maps, and UI/editor integration. See [Containers](CONTAINERS.md) and [Roadmap](../ROADMAP.md).
 
 ## Priority and delivery gates
 
 **Gate A — correctness:** Complete action-level atomicity, safe property mutation boundaries, comprehensive rollback invariants, and strict snapshot validation. Requires randomized stateful models, not only examples.
 
-**Gate B — game functionality:** complete condition stacking/expiration policies, configurable merge strategies, container aggregate/admission constraints, source ownership and dynamic choice eligibility. Encounter-attached operation submissions already share its queue. Requires end-to-end multi-actor/condition/reference tests.
+**Gate B — game functionality:** complete condition stacking/expiration policies, configurable merge strategies beyond binary Potency and sum, arbitrary container policies, source ownership and dynamic choice eligibility. Encounter-attached operation submissions already share its queue. Requires end-to-end multi-actor/condition/reference tests.
 
 **Gate C — calculation speed:** Conditional dependency pruning; expression compilation; index changes; benchmarked dense and sparse workloads. No optimization ships unless reference-result equality is preserved.
 

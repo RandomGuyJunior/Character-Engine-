@@ -391,6 +391,11 @@ export class Engine {
   /** External inspection is isolated from authoritative character state. */
   require(id:string):Property{return structuredClone(this.mutableProperty(id));}
   get propertyCount():number{return this.propertiesStore.size;}
+  /** Targeted inspection is O(1) lookup plus only the requested record's clone. */
+  getPropertyName(id:string):string|undefined{return this.propertiesStore.get(id)?.name;}
+  getHandler(id:string):HandlerRuntime|undefined{
+   const value=this.handlersStore.get(id);return value?structuredClone(value):undefined;
+  }
   active(id:string){if(id.startsWith('@condition-source:'))return this.merging.getCondition(id.slice('@condition-source:'.length))?.active??false;
     const p=this.propertiesStore.get(id);return !!p&&p.enabled&&p.suppressions.size===0;}
   inspect(key:string){const [id,field]=parts(key),p=this.propertiesStore.get(id);if(!p)return {exists:false,active:false,value:undefined,reasons:['missing']};return {exists:field in p.fields,active:this.active(id),value:p.last.get(field)??p.fields[field]?.value,reasons:[...p.suppressions]};}

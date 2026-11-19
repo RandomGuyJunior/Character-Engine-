@@ -342,7 +342,9 @@ Initiative score sources support supplied roll totals or a numeric character fie
 
 ## Safe inspection and mutation boundary (v0.21)
 
-Engine inspection collections (`properties`, `indexes`, `fieldIndexes`, `modifiers`, `events`, `eventHandlers`, `handlers`, `operations`, `definitions`, `choices`, `groups`, `diagnostics`, `log`) now return detached copies; `Engine.require(id)` clones the requested property. Edits to these copies **do not change authoritative state**. They are not live write-through references.
+Engine `read(key)` and `eval(expr)` clone object-valued results (numbers, strings and booleans are returned directly); change subscription payloads are isolated per listener, so callbacks cannot alter character caches or one another's event data.
+
+Engine inspection collections (`properties`, `indexes`, `fieldIndexes`, `modifiers`, `events`, `eventHandlers`, `handlers`, `operations`, `definitions`, `choices`, `groups`, `diagnostics`, `log`) now return detached copies; `Engine.require(id)` clones the requested property. `hasProperty(id)`, `rootPropertyIds()`, `parentOf(id)`, `childrenOf(id)`, `fieldSpec(id,field)` and `metadataValue(id,key)` give narrow safe hierarchy access without cloning full records; `ContainerRuntime` uses these for its hot path. Edits to these copies **do not change authoritative state**. They are not live write-through references.
 
 Use public, validated Engine mutation methods. For queued operation setup/payload changes use `reviseOperation(id,{payload,speed})`, not `engine.operations.get(id).payload...`. `Engine.getPropertyName(id)` and `Engine.getHandler(id)` provide targeted O(1) lookups plus a single-record copy where needed; `propertyCount` avoids materializing the property map.
 

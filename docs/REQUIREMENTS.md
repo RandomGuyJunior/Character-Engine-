@@ -1,6 +1,6 @@
-# Design requirements and acceptance matrix (v0.11)
+# Design requirements and acceptance matrix (v0.12)
 
-Source of truth: our Ajourney character-engine design decisions, plus the actual current code. **Implemented** does not mean formally verified; verification status is tracked separately. The current GitHub Actions regression suite passed **134 of 134 automated tests**, and the documentation check passed, for the coordinated-transaction milestone (2026-11-18).
+Source of truth: our Ajourney character-engine design decisions, plus the actual current code. **Implemented** does not mean formally verified; verification status is tracked separately. The prior verified v0.11 scheduler suite passed **150 of 150 tests**. v0.12 visual-runtime verification is tracked separately; passing tests establish specific behavior, not formal proof.
 
 Status definitions: **Implemented** = code exists for the agreed central behavior; **Partial** = works but important designed variants are missing; **Not implemented** = still requires a subsystem. Tests named below establish limited properties, not universal proof.
 
@@ -33,7 +33,7 @@ Status definitions: **Implemented** = code exists for the agreed central behavio
 | Character and operation save/load | Partial | JSON snapshots, cursors, plans, timers; no general migrations | Save at every runtime state and deterministic replay |
 | Strong API encapsulation/untrusted data validation | Partial | AST/payload validation; many public mutable Maps remain | Reject malformed/cyclic/oversized snapshots and direct writes |
 | UI tabs, bindings, selectors, layouts, themes | Implemented | \`Presentation\`; minimal web renderer | Browser E2E bind/unbind and moving UI elements |
-| Visual effects and interactive unlocks | Not implemented | Requires a presentation-only animation/interaction runtime | Engraved connector, chains, multi-click seal, circles |
+| Visual effects and interactive unlocks | Partial | Renderer-independent runtime plus SVG demo now support glowing connectors, chains, circles and multi-click unlocks; general choreography and particles still missing | Browser E2E visual parity, reduced motion, repeated clicks and frame budgets |
 | Measured optimization and leak freedom | Partial | Synthetic benchmarks and bounded log/queue | p50/p95/p99, GC, low-end devices; reference parity |
 | Deterministic randomized CI and replay seeds | Partial | Seeded merger and queue tests introduced | All subsystems property-based fuzzed and shrunk |
 | Cross-version schema migrations | Not implemented | Snapshot version 1, rejects incompatible plans | Upgrade old saves without changing game meaning |
@@ -51,6 +51,14 @@ Status definitions: **Implemented** = code exists for the agreed central behavio
 - Waiting policy can halt or continue independent work; policies are persisted and validated.
 - Operations created during execution retain their parent ID and ancestry depth. A configurable depth bound stops unbounded nested reaction chains.
 - See [OPERATIONS.md](OPERATIONS.md) for operational contracts and the three new scheduler test suites.
+
+## v0.12 visual runtime
+
+- Existing visual runtime extended with committed-command non-replay, separate versioned interaction snapshots, fine-grained animated-effect tracking, and validation.
+- Browser Core demo renders glowing engraved paths, chained seals, circles, and repeated-click unlocks with a single SVG ornament layer.
+- Browser renderer caches path samples at layout/resize; core-engine fields are never read per animation frame.
+- Added visual state, persistence and 500-effect no-engine-read tests. Actual browser/GPU performance and accessible UI testing remain outstanding.
+- See [VISUAL.md](VISUAL.md) for design boundaries and renderer guidance.
 
 ## Priority and delivery gates
 

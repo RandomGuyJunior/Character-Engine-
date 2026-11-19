@@ -1,4 +1,4 @@
-# Ajourney Character Engine — v0.19
+# Ajourney Character Engine — v0.20
 
 A framework-independent TypeScript prototype for **configurable RPG character state, incremental calculations, events, operations, and presentation**. Game-specific rules (attributes, damage types, Origins, inventory policies) are data, not hardcoded engine types.
 
@@ -36,12 +36,19 @@ console.log(engine.read('modifier.value')); // 3
 
 The implemented capabilities and remaining gaps are traced in [Design alignment](docs/DESIGN_ALIGNMENT.md). The generic [container and aggregate system](docs/CONTAINERS.md) now provides cached recursive numeric totals, optional child exclusion and declarative insert/remove/state constraints using the existing property hierarchy. A cart's 300 kg limit is **configuration**, not an Engine-defined inventory rule.
 
+## Parties and Encounter rounds (v0.20)
+
+An opt-in [PartyRegistry](docs/PARTIES.md) associates stable character IDs with party names and GM-configurable overview fields (for example Health and maximum Health). The [EncounterRounds](docs/PARTIES.md) wrapper attaches one or more parties to an Encounter and supports either character-owned initiative positions or Ajourney-style **party-owned slots**, where the party chooses who fills its positions every round.
+
+Initiative ordering and tiebreakers are configured as data, not hardcoded to a single game's attribute. Explicit round transitions tick participant conditions once through the existing transactional machinery. **No wall-clock or offline ticking exists.** The GM [browser prototype](web/parties.html) demonstrates the workflow.
+
 ## Architecture and supported behavior
 
 | Layer | Present implementation |
 | --- | --- |
 | **Character state** | Typed properties, metadata, optional parent/children hierarchy, independent rule ownership, activation/suppression and reusable definitions |
 | **Calculation** | Formula dependency graph, cached incremental reads, indexed selectors, ordered modifiers and guarded cycle handling |
+| **Parties and rounds** | Persistent party identities/member references, configurable GM overview, multi-party Encounter attachment, custom initiative and explicit round clocks |
 | **Containers and aggregates** | Optional cached subtree sums over the existing hierarchy; named additive metrics, per-container child-exclusion fields and declarative placement/removal limits | 
 | **Events and conditions** | Configurable event triggers and commands; lightweight condition instances with source-owned merge contributions, configurable same-instance reapplication, temporary modifiers, suppression and handlers |
 | **Operations** | Named action definitions, target-owned response groups, Speed/creation ordering, setup barriers, higher-priority reactions, resumable cursors and player decisions |
@@ -56,6 +63,7 @@ For an attached actor, character-originated operation commands are routed to its
 ## User interfaces and examples
 
 - [Character-sheet browser demo](web/index.html) — engine-driven, reactive sheet.
+- [GM parties and rounds](web/parties.html) — configurable initiative positions, party overview and explicit round controls.
 - [Multi-character Encounter demo](web/encounter.html) — shared scheduling and targets.
 - [Configurable visual composition demo](web/composition.html) — generic HTML/SVG nodes, bindings, keyframe tracks, timelines and triggers.
 - [Visual composition editor](web/editor.html) — creator-facing inspector, node selection, authoring/interaction modes, drag positioning of HTML nodes, undo/redo and JSON import/export.
@@ -67,7 +75,11 @@ The editor and browser demos are prototypes. Passing TypeScript tests and JavaSc
 
 | Guide | Scope |
 | --- | --- |
-| [Production-readiness gates](docs/PRODUCTION_READINESS.md) | Tested invariants, open blockers and measurable acceptance criteria |\n| [Design alignment](docs/DESIGN_ALIGNMENT.md) | Decisions from the discussion and current implementation/gap status |\n| [Containers and admission](docs/CONTAINERS.md) | Cached hierarchical sums, optional exclusions and declarative constraints |\n| [API reference](docs/API.md) | Public methods, usage, persistence and caveats |
+| [Production-readiness gates](docs/PRODUCTION_READINESS.md) | Tested invariants, open blockers and measurable acceptance criteria |
+| [Design alignment](docs/DESIGN_ALIGNMENT.md) | Decisions from the discussion and current implementation/gap status |
+| [Containers and admission](docs/CONTAINERS.md) | Cached hierarchical sums, optional exclusions and declarative constraints |
+| [Parties and rounds](docs/PARTIES.md) | GM overview fields, group initiative and round clocks |
+| [API reference](docs/API.md) | Public methods, usage, persistence and caveats |
 | [Design](DESIGN.md) | Architecture and established separation of responsibilities |
 | [Requirements matrix](docs/REQUIREMENTS.md) | Implemented, partial and missing functionality |
 | [Roadmap](ROADMAP.md) | **Current** risks and priorities; no stale version-by-version to-do items |
@@ -82,7 +94,7 @@ The editor and browser demos are prototypes. Passing TypeScript tests and JavaSc
 
 ## Validation and performance
 
-`npm test` runs the **current** suite, not a fixed historical test count. The v0.19 CI run passed **225 tests** (v0.16 baseline: 195), including randomized container aggregation checks and the earlier 5,000-edit document stress test. The editor benchmark measured 4,000 updates to a 3,000-node document in approximately **595 ms** on one GitHub runner (about 149 microseconds per edit). These are **workload-specific measurements**, not guaranteed latency or GPU results.
+`npm test` runs the **current** suite, not a fixed historical test count. The v0.20 CI run passed **237 tests** (v0.19 baseline: 225), including randomized container aggregation checks and the earlier 5,000-edit document stress test. The editor benchmark measured 4,000 updates to a 3,000-node document in approximately **595 ms** on one GitHub runner (about 149 microseconds per edit). These are **workload-specific measurements**, not guaranteed latency or GPU results.
 
 The character Engine never runs animation frames in the recommended composition architecture. `DOMComposition` delegates animation to the Web Animations API, while value bindings subscribe to targeted Presentation changes. See [Performance](PERFORMANCE.md) for limitations and measurement instructions.
 

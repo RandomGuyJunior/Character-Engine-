@@ -1,4 +1,4 @@
-# Ajourney Character Engine — current roadmap (v0.19)
+# Ajourney Character Engine — current roadmap (v0.20)
 
 This is the **current-state** planning document. For what earlier releases added or lacked, see [Release notes](RELEASE_NOTES.md). For a requirement-by-requirement status, see [Requirements matrix](docs/REQUIREMENTS.md). Design history must not be mistaken for today's implementation state.
 
@@ -13,6 +13,12 @@ This is the **current-state** planning document. For what earlier releases added
 - Lightweight conditions with independent Potency contributions, temporary modifiers, suppression and response handlers; event-ticked expiry, snapshot restoration and per-definition `reject`/`refresh`/`extend`/`replace` same-instance reapplication.
 - Character/game and Encounter-session snapshots with compatibility checks for registered handlers, rule signatures and queue policies.
 - Separate Presentation bindings, generic configurable HTML/SVG composition and native browser animations; copy-on-write composition editor with bounded history, undo/redo and live preview.
+
+## Parties and round-based combat (v0.20)
+
+The first generic party/initiative layer is implemented: party ID/member registry; configurable GM overview projections; multiple parties attached to an Encounter; fixed individual or party-owned turn slots; customizable score inputs, sorting and tiebreaks; explicit end-of-round condition ticks. No real-time timers or offline effects exist.
+
+Remaining: authoritative GM/player permissions, full character identity service, turn-start/end clocks when explicitly designed, forced/skipped turn semantics, safe persistence of round/Encounter/characters as one server save unit, and real browser E2E checks. See [Parties](docs/PARTIES.md).
 
 ## Priority 0 — correctness and safety
 

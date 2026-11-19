@@ -1,6 +1,6 @@
-# Design requirements and acceptance matrix (v0.19)
+# Design requirements and acceptance matrix (v0.20)
 
-Source of truth: [Design alignment](DESIGN_ALIGNMENT.md), the actual current code, and executable tests. **Implemented** does not mean formally verified. The v0.19 CI suite passed **225 of 225 tests** on GitHub Actions, including randomized hierarchy aggregation tests. Passing tests establish verified scenarios, not universal correctness or browser/GPU performance.
+Source of truth: [Design alignment](DESIGN_ALIGNMENT.md), the actual current code, and executable tests. **Implemented** does not mean formally verified. The v0.20 CI suite passed **236 of 237 tests** on GitHub Actions, including randomized hierarchy aggregation tests. Passing tests establish verified scenarios, not universal correctness or browser/GPU performance.
 
 For release acceptance, see [Production-readiness gates](PRODUCTION_READINESS.md). The matrix distinguishes implemented behavior from test coverage and outstanding risks.
 
@@ -39,6 +39,18 @@ Status definitions: **Implemented** = code exists for the agreed central behavio
 | Measured optimization and leak freedom | Partial | Synthetic benchmarks and bounded log/queue | p50/p95/p99, GC, low-end devices; reference parity |
 | Deterministic randomized CI and replay seeds | Partial | Seeded merger and queue tests introduced | All subsystems property-based fuzzed and shrunk |
 | Cross-version schema migrations | Not implemented | Snapshot version 1, rejects incompatible plans | Upgrade old saves without changing game meaning |
+
+## Party/round requirements (v0.20)
+
+| Requirement | Status | Evidence/limitation |
+| --- | --- | --- |
+| Parties with stable member IDs | Initial implementation | `PartyRegistry` and membership indexes; no global user account authorization |
+| GM-selected overview properties | Initial implementation | Configurable field path/maximum projected from one authoritative Engine per character |
+| Several parties per Encounter | Implemented in wrapper | Registers party members and `party:<id>` target groups, rejects duplicate ownership |
+| Configurable initiative order and tie breakers | Initial implementation | Provided rolls or numeric fields, highest/lowest, optional secondary fields |
+| Ajourney-style party-owned initiative spots | Initial implementation | Original rolls determine spots; party assigns unused member each round |
+| Explicit round clock for conditions | Initial implementation | Once-per-round coordinated named event; no real-time/offline ticking |
+| GM multiplayer controls and service save unit | Not implemented | Web prototype has no authentication, multi-browser sync or unified persistence |
 
 ## Version history and verification
 

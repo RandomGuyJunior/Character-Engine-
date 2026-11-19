@@ -1,4 +1,4 @@
-# Ajourney Engine — performance and reproducibility (v0.19)
+# Ajourney Engine — performance and reproducibility (v0.20)
 
 **Scope:** benchmark-backed engineering baseline, not a claim of production performance. Historical results below were measured on earlier builds; only the commands below describe the current repository. Node.js benchmarks do **not** measure browser animation frame times, GPU workload, accessibility or low-end device responsiveness.
 
@@ -71,6 +71,10 @@ Event/handler rule validation runs once at definition registration. No additiona
 ## Snapshot validation boundary (v0.19)
 
 Save/import validation is a cold-path, bounded iterative traversal with a default cap of 200,000 visited nodes and nesting depth 128, including limits for keys, strings and arrays. It is not executed during character calculations, event processing or browser animation frames. No large-scale import throughput benchmark has been recorded yet.
+
+## Party and round performance (v0.20)
+
+A party stores only character IDs and overview configuration. A GM overview field read goes directly to the owned character Engine, while an initiative round transition touches only its participating actor Engines. Sorting initiative is O(participants log participants), membership lookup uses indexes, and condition expiry ticks use event-indexed condition sets. Browser GUI and multiplayer benchmarks are **not** yet measured; do not infer throughput from test counts.
 
 ## Profiling priorities
 

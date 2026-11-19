@@ -1,4 +1,4 @@
-# Production-readiness gates — Character Engine v0.19
+# Production-readiness gates — Character Engine v0.20
 
 **Current verdict: NOT PRODUCTION-CERTIFIED.** This repository is a tested, performance-oriented framework prototype. CI demonstrates only its covered invariants, not complete safety, correctness, security or deployment readiness. The following is an acceptance checklist, not an assertion that the missing functionality is already implemented.
 
@@ -22,6 +22,7 @@
 | Save and version migration | Partial; hostile input preflight implemented | Schema upgrades and cross-version compatibility; strong semantic snapshot validation and deterministic resume/replay at every supported cursor |
 | Input and asset security | Partial; snapshot bounds improved in v0.19 | Semantic validation of nested save structures; SVG/CSS/URL safety, hostile rule packages and complete import coverage |
 | Mutable-state encapsulation | **Open blocker** | Prevent out-of-band edits to public property Maps, nested fields, queue records and registration indexes |
+| GM party and round authority | Partial: party registry, overview, initiative and explicit clock; no server-side authorization or persistent synced state | Authenticate/authorize GM edits, atomic multi-entity saves, browser E2E and multiplayer updates |
 | Concurrency and authorization | **Open blocker** | Authorized per-actor decisions, race-free concurrent transfers and submissions, replay protection and trusted game authority |
 | Conditions and merging | Partial | Strongest-of-distinct-instances, advanced expiry/reapplication clocks and customizable merging strategies |
 | Generic containers | Partial | Custom aggregate reducers, concurrent moves, transactional admission with complex field changes |
@@ -35,6 +36,7 @@
 - A rejected duplicate operation ID does not consume an Engine or Encounter scheduling sequence number.
 - Event definitions and handlers now validate declarative triggers, threshold data, policies, commands and selector comparisons **at registration**. A failed validation cannot partially register those rules.
 - Regression tests cover commit-time event failure, subscriber silence, nested revision recovery, derived container cache after rollback, independent queue ordering, malformed definitions, and a 350-step randomized mutation reference model.
+- v0.20 adds configurable GM party and Encounter round systems; its initial **236-test** CI suite passed. It does not change the unimplemented multiplayer authorization, storage coordination or UI security boundaries.
 - v0.18 introduces bounded, opt-in `transaction:'atomic'` Encounter actions, with multi-stage/target failure rollback, no-suspension policy, and snapshot work-limit compatibility. The v0.18 verified suite contained **218 automated tests**. The v0.19 snapshot preflight adds bounded input and unsafe-key/prototype rejection; its **225-test CI suite passed**. This is not a production certification.
 
 ## Required release procedure

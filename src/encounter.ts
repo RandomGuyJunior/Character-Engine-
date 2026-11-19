@@ -198,8 +198,9 @@ export class Encounter {
     if(depth>this.maxOperationDepth)
       throw Error(`Operation ancestry depth limit exceeded: ${parent?.id??'root'} at depth ${depth}`);
     // Partial setup can fill required targets and payload before seal().
-    const sequence=++this.sequence,id=input.id??`enc_op_${sequence}`;
+    const sequence=this.sequence+1,id=input.id??`enc_op_${sequence}`;
     if(this.operations.has(id))throw Error(`Duplicate encounter operation ${id}`);
+    this.sequence=sequence;
     const op:EncounterOperation={id,definition:input.definition,sequence,source:input.source,targets:structuredClone(input.targets),
       speed:input.speed,payload:structuredClone(input.payload),parentId:parent?.id,depth,state:'setup',stageIndex:0,targetIndex:0,handlerIndex:0};
     this.operations.set(id,op);this.setupCount++;this.liveCount++;return op;

@@ -15,6 +15,7 @@ npm run demo               # Fire Strike / Counter Strike
 npm run demo:encounter     # multi-actor action
 npm run web                # build and serve locally at http://localhost:4173
 npm run benchmark:editor   # 3,000-node authoring benchmark
+npm run benchmark:containers # 5,000-item cached hierarchy transfer benchmark
 ```
 
 Use `npm run build` before running compiled `dist/` examples directly. The demo server binds to `127.0.0.1`. For a copyable TypeScript API walkthrough, start with [Developer API](docs/API.md).

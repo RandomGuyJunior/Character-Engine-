@@ -1,4 +1,4 @@
-# Ajourney Engine — performance and reproducibility (v0.21)
+# Ajourney Engine — performance and reproducibility (v0.22)
 
 **Scope:** benchmark-backed engineering baseline, not a claim of production performance. Historical results below were measured on earlier builds; only the commands below describe the current repository. Node.js benchmarks do **not** measure browser animation frame times, GPU workload, accessibility or low-end device responsiveness.
 
@@ -83,6 +83,10 @@ Internal property, modifier and handler lookups keep direct access to private in
 A v0.21 implementation-branch Node 22 CI run measured about **29.5 ms** to construct the 5,000-item aggregate cache and **20.3 µs per move** for 1,000 shallow-tree transfers; results vary with runner load and were measured after targeted accessors eliminated an accidental 1,624 µs/move full-snapshot regression. This result does **not** establish large/deep-container scaling or a production p99 latency.
 
 **To validate for production:** benchmark memory and p95/p99 under realistic repeated external API reads, large character imports, GM party overview updates and concurrent Encounter turns. Synthetically fast prior workloads are not production guarantees.
+
+## Character Studio local service (v0.22)
+
+The localhost development API serializes writes to a JSON file and reconstructs an Engine from its saved snapshot for each edit. This is intentionally **not** the future scale architecture. Production must use a per-character state manager with active caching, transactional revisions and measured idle eviction, plus dedicated network and account-store latency benchmarks. No current test measures 100 concurrent authenticated browser clients.
 
 ## Profiling priorities
 

@@ -149,6 +149,11 @@ export class MergeRuntime{
   }
   return expired;
  }
+ /** Read a hot-path immutable policy without cloning the entire effect definition. */
+ reapplicationPolicy(id:string):ConditionReapplication{
+  const d=this.definitions.get(id);if(!d)throw Error('Unknown condition definition '+id);
+  return d.reapply??'reject';
+ }
  definition(id:string):ConditionDefinition|undefined{const d=this.definitions.get(id);return d?structuredClone(d):undefined;}
  getCondition(id:string):ConditionInstance|undefined{const c=this.conditions.get(id);return c?{...c}:undefined;}
  getContribution(id:string):MergeContribution|undefined{const c=this.contributions.get(id);return c?{...c}:undefined;}

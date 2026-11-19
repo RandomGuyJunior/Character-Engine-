@@ -83,9 +83,9 @@ An expression may reference:
 
 The rules execute the existing declarative expression AST. No user-supplied JavaScript is evaluated.
 
-**Direct calls to `Engine.move` and `Engine.add` are guarded** while a `ContainerRuntime` is attached. A failed admission throws before hierarchy membership changes. `containers.canMove(id,destination)` previews acceptance and returns structured violations without changing state.
+**Direct calls to `Engine.move`, `Engine.add` and leaf `Engine.remove` are guarded** while a `ContainerRuntime` is attached. A failed admission throws before hierarchy membership changes. `containers.canMove(id,destination)` previews transfer acceptance and `containers.canRemove(id)` previews leaf removal without changing state.
 
-Moving between compartments of the same cart will not double-count its shared ancestor. A subtree's aggregate is cached, so moving 1,000 contained items together does not require inspecting each child to calculate the new load.
+Moving between compartments of the same cart will not double-count its shared ancestor. A state rule is not rerun on an ancestor whose total stays unchanged, so rearrangement inside an already-overloaded cart is possible; it does not add more load. A subtree's aggregate is cached, so moving 1,000 contained items together does not require inspecting each child to calculate the new load.
 
 ## Violations after existing contents change
 
@@ -111,7 +111,7 @@ This is the initial generic container implementation, **not** complete inventory
 - Only numeric sum aggregates are implemented, not min/max/custom hierarchical reducers.
 - Constraints are synchronous; multiplayer authorization and concurrent transfer isolation are not complete.
 - Direct mutation of public `engine.properties`, `parent` or `children` bypasses mutation APIs and remains unsafe.
-- `Engine.remove` is not a move/admission policy. Removal triggers cache reconstruction; removal permissions need separate design.
+- Leaf `Engine.remove` is checked against configured removal and affected state rules. Subtree removal calls those same guards for its individual leaves. Deletion has no separate asynchronous authorization layer.
 - Changes to an existing item's weight can violate a state rule without being rejected. Violations are reported instead of automatically repairing state.
 - To change aggregate definitions or constraints, construct a new runtime with a new configuration.
 - Browser UI and nested game operation integration need application-level wiring; this subsystem does not invent game-specific commands.

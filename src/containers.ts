@@ -139,11 +139,11 @@ export class ContainerRuntime{
   while(current){
    const cache=this.totals.get(current);
    if(!cache)throw Error('Missing container aggregate cache '+current);
+   const def=this.aggregateDefs.get(metric)!;
+   if(!this.include(current,def))break;
    const next=(cache.get(metric)??0)+delta;
    if(!finite(next))throw Error('Aggregate overflow '+current+'.'+metric);
    cache.set(metric,next);
-   const def=this.aggregateDefs.get(metric)!;
-   if(!this.include(current,def))break;
    current=this.engine.require(current).parent;
   }
  }
@@ -208,9 +208,9 @@ export class ContainerRuntime{
    let current=start;const contribution=sign*(values.get(def.id)??0);
    if(!contribution)continue;
    while(current){
+    if(!this.include(current,def))break;
     let row=deltas.get(current);if(!row)deltas.set(current,row=new Map());
     row.set(def.id,(row.get(def.id)??0)+contribution);
-    if(!this.include(current,def))break;
     current=this.engine.require(current).parent;
    }
   }

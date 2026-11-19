@@ -231,3 +231,23 @@ test('round restore rejects malformed initiative rule without starting the clock
  assert.throws(()=>rounds.restore(bad),/Invalid initiative rule/);
  assert.equal(rounds.round,0);
 });
+
+test('party and round snapshot preflight reject hostile object keys and cyclic inputs',()=>{
+ const {parties,rounds}=setup();
+ const polluted=JSON.parse('{"version":1,"parties":[],"__proto__":{"malicious":true}}');
+ assert.throws(()=>PartyRegistry.restore(polluted),/unsafe key/);
+ const cyclic={version:1,parties:[]} as unknown as {version:1;parties:PartyRegistry['list'] extends (...a:never[])=>infer R?R:never};
+ (cyclic as unknown as Record<string,unknown>).loop=cyclic;
+ assert.throws(()=>PartyRegistry.restore(cyclic),/cycle/);
+ rounds.start({source:{kind:'provided'},order:'highest'},{a:4,b:3,c:2,d:1});
+ const snap=rounds.snapshot();
+ const malformed=JSON.parse(JSON.stringify(snap));
+ malformed.slots[0]['__proto__']=undefined;
+ const hostile=JSON.parse(JSON.stringify(snap).replace('"cursor":0','"cursor":0,"__proto__":{"x":true}'));
+ const encounter=new Encounter('arena'),fresh=new EncounterRounds(encounter);
+ const other=makeResolver();
+ fresh.attachParty(parties.require('heroes'),other);
+ fresh.attachParty(parties.require('enemies'),other);
+ assert.throws(()=>fresh.restore(hostile),/unsafe key/);
+ assert.equal(fresh.started,false);
+});

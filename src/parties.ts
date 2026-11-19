@@ -2,6 +2,7 @@
  * A party is a grouping of stable character IDs, not another Engine or property graph.
  */
 import type {Engine} from './engine.js';
+import {validateSnapshotInput} from './validate.js';
 export type PartyOverviewField={
  id:string;label:string;path:string;
  /** Optional second field for a bar; absent means a textual scalar. */
@@ -109,6 +110,7 @@ export class PartyRegistry {
  }
  export():{version:1;parties:PartySpec[]}{return {version:1,parties:this.list()};}
  static restore(snapshot:{version:1;parties:PartySpec[]}):PartyRegistry{
+  validateSnapshotInput(snapshot,'Party snapshot');
   if(!snapshot||snapshot.version!==1||!Array.isArray(snapshot.parties)||snapshot.parties.length>10000)
    throw Error('Invalid party snapshot');
   const registry=new PartyRegistry();

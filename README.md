@@ -1,8 +1,8 @@
-# Ajourney Character Engine — v0.16
+# Ajourney Character Engine — v0.17
 
 A framework-independent TypeScript prototype for **configurable RPG character state, incremental calculations, events, operations, and presentation**. Game-specific rules (attributes, damage types, Origins, inventory policies) are data, not hardcoded engine types.
 
-**Project maturity:** tested engineering baseline, **not production-certified**. The automated suite verifies defined scenarios; it does not establish complete transactional, security, browser, or performance correctness. See [Current limitations and roadmap](ROADMAP.md).
+**Project maturity:** tested engineering baseline, **NOT production-certified**. See [Production-readiness gates](docs/PRODUCTION_READINESS.md) for the evidence and blockers required before deployment. The automated suite verifies defined scenarios; it does not establish complete transactional, security, browser, or performance correctness. See [Current limitations and roadmap](ROADMAP.md).
 
 ## Getting started
 
@@ -42,7 +42,8 @@ The implemented capabilities and remaining gaps are traced in [Design alignment]
 | --- | --- |
 | **Character state** | Typed properties, metadata, optional parent/children hierarchy, independent rule ownership, activation/suppression and reusable definitions |
 | **Calculation** | Formula dependency graph, cached incremental reads, indexed selectors, ordered modifiers and guarded cycle handling |
-| **Containers and aggregates** | Optional cached subtree sums over the existing hierarchy; named additive metrics, per-container child-exclusion fields and declarative placement/removal limits |\n| **Events and conditions** | Configurable event triggers and commands; lightweight condition instances with source-owned merge contributions, configurable same-instance reapplication, temporary modifiers, suppression and handlers |
+| **Containers and aggregates** | Optional cached subtree sums over the existing hierarchy; named additive metrics, per-container child-exclusion fields and declarative placement/removal limits | 
+| **Events and conditions** | Configurable event triggers and commands; lightweight condition instances with source-owned merge contributions, configurable same-instance reapplication, temporary modifiers, suppression and handlers |
 | **Operations** | Named action definitions, target-owned response groups, Speed/creation ordering, setup barriers, higher-priority reactions, resumable cursors and player decisions |
 | **Encounters** | Multiple character Engines in one shared operation queue, target slots/groups, eligibility rules, per-effect-step coordinated commits and session restoration |
 | **Presentation** | Sheet tabs, independent UI elements and bindings; configurable HTML/SVG compositions with native browser animations; copy-on-write visual authoring editor |
@@ -66,7 +67,7 @@ The editor and browser demos are prototypes. Passing TypeScript tests and JavaSc
 
 | Guide | Scope |
 | --- | --- |
-| [Design alignment](docs/DESIGN_ALIGNMENT.md) | Decisions from the discussion and current implementation/gap status |\n| [Containers and admission](docs/CONTAINERS.md) | Cached hierarchical sums, optional exclusions and declarative constraints |\n| [API reference](docs/API.md) | Public methods, usage, persistence and caveats |
+| [Production-readiness gates](docs/PRODUCTION_READINESS.md) | Tested invariants, open blockers and measurable acceptance criteria |\n| [Design alignment](docs/DESIGN_ALIGNMENT.md) | Decisions from the discussion and current implementation/gap status |\n| [Containers and admission](docs/CONTAINERS.md) | Cached hierarchical sums, optional exclusions and declarative constraints |\n| [API reference](docs/API.md) | Public methods, usage, persistence and caveats |
 | [Design](DESIGN.md) | Architecture and established separation of responsibilities |
 | [Requirements matrix](docs/REQUIREMENTS.md) | Implemented, partial and missing functionality |
 | [Roadmap](ROADMAP.md) | **Current** risks and priorities; no stale version-by-version to-do items |
@@ -81,7 +82,7 @@ The editor and browser demos are prototypes. Passing TypeScript tests and JavaSc
 
 ## Validation and performance
 
-`npm test` runs the **current** suite, not a fixed historical test count. The v0.16 CI run passed **195 tests** (v0.15 baseline: 186), including randomized container aggregation checks and the earlier 5,000-edit document stress test. The editor benchmark measured 4,000 updates to a 3,000-node document in approximately **595 ms** on one GitHub runner (about 149 microseconds per edit). These are **workload-specific measurements**, not guaranteed latency or GPU results.
+`npm test` runs the **current** suite, not a fixed historical test count. The v0.17 CI run passed **208 tests** (v0.16 baseline: 195), including randomized container aggregation checks and the earlier 5,000-edit document stress test. The editor benchmark measured 4,000 updates to a 3,000-node document in approximately **595 ms** on one GitHub runner (about 149 microseconds per edit). These are **workload-specific measurements**, not guaranteed latency or GPU results.
 
 The character Engine never runs animation frames in the recommended composition architecture. `DOMComposition` delegates animation to the Web Animations API, while value bindings subscribe to targeted Presentation changes. See [Performance](PERFORMANCE.md) for limitations and measurement instructions.
 

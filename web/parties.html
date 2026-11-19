@@ -71,6 +71,10 @@ fieldset{border:0;margin:0;padding:0}input[type=checkbox]{width:auto;accent-colo
  <div class="divider"></div>
  <div class="row" style="justify-content:space-between"><h3>Round <span id="round-number">—</span></h3><button id="next-round" disabled>Next round</button></div>
  <div id="turns" class="stack"></div>
+ <h3>Round-based condition demo</h3>
+ <label for="condition-target">Apply a three-round Slow condition to</label>
+ <div class="row"><select id="condition-target"></select><button id="apply-slow" disabled>Apply Slow</button></div>
+ <div id="condition-status" class="help"></div>
  <button id="complete-turn" class="primary full" disabled>Complete current turn</button>
  <p class="help">Round-end advances each participant's configured “round” condition clock once. Completing a turn does not skip unresolved Encounter actions.</p>
  <div id="status" role="status">Choose parties and begin initiative.</div>

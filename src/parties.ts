@@ -26,6 +26,8 @@ function validateOverview(fields:readonly PartyOverviewField[]):void{
  const ids=new Set<string>();
  for(const field of fields){
   name(field?.id,'overview field ID');name(field.label,'overview label');
+  if(['__proto__','prototype','constructor'].includes(field.id))
+   throw Error('Unsafe overview field identifier');
   name(field.path,'overview property path');
   if(!field.path.includes('.'))throw Error('Overview path requires property.field');
   if(field.maximumPath!==undefined){

@@ -1,4 +1,4 @@
-# Production-readiness gates — Character Engine v0.20
+# Production-readiness gates — Character Engine v0.21
 
 **Current verdict: NOT PRODUCTION-CERTIFIED.** This repository is a tested, performance-oriented framework prototype. CI demonstrates only its covered invariants, not complete safety, correctness, security or deployment readiness. The following is an acceptance checklist, not an assertion that the missing functionality is already implemented.
 
@@ -21,7 +21,7 @@
 | Whole-action Encounter atomicity | Partial; no-suspension atomic mode implemented | Prove rollback across all handlers, targets, stages and commit-time events; design durable compensation across decisions, reactions and nested submissions |
 | Save and version migration | Partial; hostile input preflight implemented | Schema upgrades and cross-version compatibility; strong semantic snapshot validation and deterministic resume/replay at every supported cursor |
 | Input and asset security | Partial; snapshot bounds improved in v0.19 | Semantic validation of nested save structures; SVG/CSS/URL safety, hostile rule packages and complete import coverage |
-| Mutable-state encapsulation | **Open blocker** | Prevent out-of-band edits to public property Maps, nested fields, queue records and registration indexes |
+| Mutable-state encapsulation | **Partial; primary Engine, Encounter and Library registries protected in v0.21** | Audit remaining public runtime objects, callback payload aliasing and explicitly authorized writes; no shared unguarded mutable state |
 | GM party and round authority | Partial: party registry, overview, initiative and explicit clock; no server-side authorization or persistent synced state | Authenticate/authorize GM edits, atomic multi-entity saves, browser E2E and multiplayer updates |
 | Concurrency and authorization | **Open blocker** | Authorized per-actor decisions, race-free concurrent transfers and submissions, replay protection and trusted game authority |
 | Conditions and merging | Partial | Strongest-of-distinct-instances, advanced expiry/reapplication clocks and customizable merging strategies |
@@ -38,6 +38,14 @@
 - Regression tests cover commit-time event failure, subscriber silence, nested revision recovery, derived container cache after rollback, independent queue ordering, malformed definitions, and a 350-step randomized mutation reference model.
 - v0.20 adds configurable GM party and Encounter round systems; its initial **236-test** CI suite passed. It does not change the unimplemented multiplayer authorization, storage coordination or UI security boundaries.
 - v0.18 introduces bounded, opt-in `transaction:'atomic'` Encounter actions, with multi-stage/target failure rollback, no-suspension policy, and snapshot work-limit compatibility. The v0.18 verified suite contained **218 automated tests**. The v0.19 snapshot preflight adds bounded input and unsafe-key/prototype rejection; its **225-test CI suite passed**. This is not a production certification.
+
+## Verified v0.21 encapsulation milestone
+
+- Engine and Encounter authoritative collection fields now use ECMAScript `#private` storage, not merely TypeScript visibility; inspectable public maps return detached copies.
+- Internal formula evaluation continues using direct private indexes, rather than cloning the whole character for calculation. Encounter's common handler and membership lookups use targeted APIs to avoid cloning the whole registry.
+- `Engine.require(id)` and `Library.get(id)` return detached property/definition records. Safe queued-operation updates go through `reviseOperation`; Encounter rule replacement is validated and blocked while dependent operations are live.
+- Corruption tests cover property relationships, metadata, modifiers, Library definitions, Encounter roster/operation records and container admission.
+- Passing CI does **not** mean account permissions, production persistence, replay/migrations, browser security, or server concurrency are complete. Do not mark the overall gate as passed.
 
 ## Required release procedure
 

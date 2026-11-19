@@ -83,7 +83,7 @@ test('imports validate references, and returned item changes cannot mutate histo
  const e=new CompositionEditor(initial());
  const copy=e.get<VisualNode>('nodes','path')!;
  copy.attributes!.d='changed';
- assert.equal(e.get('nodes','path')!.attributes!.d,'M 0 0 L 100 100');
+ assert.equal(e.get<VisualNode>('nodes','path')!.attributes!.d,'M 0 0 L 100 100');
  const broken=initial();broken.tracks![0].node='absent';
  assert.throws(()=>e.replace(broken),/Missing animation target/);
  assert.equal(e.revision,0);

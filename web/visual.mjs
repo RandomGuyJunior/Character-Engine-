@@ -61,7 +61,9 @@ function geometry(){
   const halo=svgEl('path',{d,class:'trail-glow',pathLength:1,'stroke-dasharray':1,'stroke-dashoffset':1},panel);
   const filled=svgEl('path',{d,class:'trail-fill',pathLength:1,'stroke-dasharray':1,'stroke-dashoffset':1},panel);
   const spark=svgEl('circle',{r:3.5,class:'spark',opacity:0},panel);
-  drawing[id]={engraved,halo,filled,spark,length:filled.getTotalLength()};
+  const length=filled.getTotalLength(),samples=[];
+  for(let i=0;i<=64;i++){const p=filled.getPointAtLength(length*i/64);samples.push({x:p.x,y:p.y});}
+  drawing[id]={engraved,halo,filled,spark,samples};
  }
  const origin=elementCenter('origin'),ring=svgEl('g',{},circleLayer);
  for(let i=0;i<4;i++){
@@ -85,9 +87,11 @@ function apply(id,time){
  const v=visual.view(id,time),g=drawing[id];
  if(id.startsWith('path-')){
   const offset=1-v.progress;g.halo.style.strokeDashoffset=String(offset);g.filled.style.strokeDashoffset=String(offset);
-  g.halo.style.opacity=String(v.visible?.42+Math.sin(v.phase*2*Math.PI)*.07:0);
+  g.halo.style.opacity=String(v.visible ? .42+Math.sin(v.phase*2*Math.PI)*.07 : 0);
   if(v.visible&&v.progress>.001){
-   const p=g.filled.getPointAtLength(Math.min(g.length,v.progress*g.length));
+   const position=v.progress*64,index=Math.min(63,Math.floor(position)),fraction=position-index;
+   const a=g.samples[index],b=g.samples[index+1];
+   const p={x:a.x+(b.x-a.x)*fraction,y:a.y+(b.y-a.y)*fraction};
    g.spark.setAttribute('cx',String(p.x));g.spark.setAttribute('cy',String(p.y));g.spark.setAttribute('opacity','1');
   }else g.spark.setAttribute('opacity','0');
  }
@@ -150,8 +154,8 @@ for(const [name,id] of [['core','tab-core'],['details','tab-details']]){
   $('heading').textContent=name==='core'?'The Ember Path':'Visual and character state';
  });
 }
-window.addEventListener('resize',geometry,{passive:true});
 if('ResizeObserver' in window)new ResizeObserver(()=>geometry()).observe(stage);
+else window.addEventListener('resize',geometry,{passive:true});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&raf){cancelAnimationFrame(raf);raf=0;}else schedule();});
 $('reduced').setAttribute('aria-pressed',String(reducedMotion));
 $('reduced').textContent=reducedMotion?'Enable motion':'Reduce motion';

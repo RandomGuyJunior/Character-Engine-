@@ -151,7 +151,7 @@ test('wide container transfers never materialize public whole-character snapshot
   {id:'left',parent:'root',fields:{mass:{type:'number',value:0}}},
   {id:'right',parent:'root',fields:{mass:{type:'number',value:0}}},
   ...Array.from({length:400},(_,i)=>({
-   id:'item_'+i,parent:'left',fields:{mass:{type:'number',value:1}}
+   id:'item_'+i,parent:'left',fields:{mass:{type:'number' as const,value:1}}
   }))
  ]);
  // A full-record public inspection must not be on this aggregate hot path.

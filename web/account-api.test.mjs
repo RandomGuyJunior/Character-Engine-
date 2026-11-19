@@ -66,14 +66,34 @@ test('local accounts own characters; mutations are revisioned, validated and per
   const might=savedProps.find(p=>p.id==='might');
   assert.equal(might.fields.value.value,16);
   assert.equal(after.data.character.sheet.elements[0].props.tooltip,'A strength-like score');
+  const tabAdd=await call('characters/'+id,'PATCH',{revision:3,mutations:[
+   {kind:'tab.add',id:'inventory',title:'Inventory'}
+  ]},userCookie);
+  assert.equal(tabAdd.status,200);
+  assert.equal(tabAdd.data.character.sheet.tabs.length,2);
+  const tabRename=await call('characters/'+id,'PATCH',{revision:4,mutations:[
+   {kind:'tab.rename',id:'inventory',title:'Equipment'}
+  ]},userCookie);
+  assert.equal(tabRename.status,200);
+  assert.equal(tabRename.data.character.sheet.tabs[1].title,'Equipment');
+  const tabRemove=await call('characters/'+id,'PATCH',{revision:5,mutations:[
+   {kind:'tab.remove',id:'inventory'}
+  ]},userCookie);
+  assert.equal(tabRemove.status,200);
   const second=await call('register','POST',{username:'Mira',password:'another-local-test-password'});
   assert.equal(second.status,201);
   const otherCookie=second.cookie;
   assert.deepEqual((await call('characters','GET',undefined,otherCookie)).data.characters,[]);
   assert.equal((await call('characters/'+id,'GET',undefined,otherCookie)).status,404);
-  assert.equal((await call('characters/'+id,'PATCH',{revision:3,mutations:[]},otherCookie)).status,404);
+  assert.equal((await call('characters/'+id,'PATCH',{revision:6,mutations:[]},otherCookie)).status,404);
   const badOrigin=await call('characters','POST',{name:'Attack'},userCookie,{origin:'https://evil.example'});
   assert.equal(badOrigin.status,403);
+  const rootPage=await fetch(base+'/');
+  assert.equal(rootPage.status,200);
+  assert.match(await rootPage.text(),/CHARACTER STUDIO/);
+  for(const secretPath of ['/web/account-api.mjs','/web/serve.mjs','/.ajourney-dev-data/accounts.json']){
+   assert.equal((await fetch(base+secretPath)).status,404);
+  }
   const logout=await call('logout','POST',{},userCookie);
   assert.equal(logout.status,200);
   assert.equal((await call('characters','GET',undefined,userCookie)).status,401);

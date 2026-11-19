@@ -1,4 +1,4 @@
-# Ajourney Character Engine — v0.11
+# Ajourney Character Engine — v0.12
 
 An executable, framework-independent TypeScript foundation for a configurable, incremental RPG character engine and an **independent presentation layer**. It implements the architecture developed through the Ajourney character-engine design conversation.
 
@@ -6,6 +6,9 @@ An executable, framework-independent TypeScript foundation for a configurable, i
 
 
 ## Documentation
+
+**Interactive presentation effects:** [Visual Runtime and Core Demo](docs/VISUAL.md) — animated engravings, condition-controlled chains, progressive magic circles, multi-press unlock sequences, reduced motion, and separate visual state persistence.
+
 
 **Operation queue and scheduling:** [Named Actions and Shared Operation Scheduler](docs/OPERATIONS.md) — Speed ordering, counterattack preemption, setup barriers, event-generated operations, configurable eligibility filters, player decisions and save/resume.
 
@@ -17,7 +20,18 @@ An executable, framework-independent TypeScript foundation for a configurable, i
 
 **For contributors:** [Documentation maintenance checklist](docs/CONTRIBUTING.md) — update examples, tests, and docs in the same change. A CI docs check catches broken relative links and missing core method signatures.
 
-The API reference tracks the **current v0.11 GitHub codebase**. The older standalone v0.3 ZIP is not the source of truth for this repository.
+The API reference tracks the **current v0.12 GitHub codebase**. The older standalone v0.3 ZIP is not the source of truth for this repository.
+
+## NEW in v0.12: performance-first interactive Core presentation
+
+- Retains the existing renderer-independent `VisualRuntime` and adds a real [interactive browser Core demo](web/visual.html) using an SVG ornament overlay.
+- Progress-bound engraving paths fill with orange light; chains and magic circles react to character state; a press-to-break seal commits game commands transactionally.
+- Visual frame scheduling tracks only animated/ambient effects and does not re-read character fields during animation.
+- Unlock interaction state has a separate validated snapshot, and completed commands cannot be replayed by a visual reset.
+- Browser geometry is sampled at layout/resize time, not on animation frames. Reduced-motion preferences are honored.
+- Added semantic and performance-oriented tests; details and limits are in [VISUAL.md](docs/VISUAL.md).
+
+**Outstanding:** general timeline choreography, richer particles, browser E2E and actual GPU/device profiling. The demo is a prototype renderer, not the final editor.
 
 ## NEW in v0.11: shared operation dispatch and modular scheduling
 

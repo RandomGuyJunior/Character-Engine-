@@ -24,7 +24,7 @@ test('atomic multi-target failure rolls back all earlier targets and their obser
  const op=encounter.submit({definition:'area',source:'source',targets:{targets:['first','second']},speed:5,
   payload:{path:'stats.hp'}});
  // Make the second selected target's effect fail during commit.
- second.registerEvent({id:'fail',triggers:[{kind:'field',path:'stats.hp',test:'increased'}],
+ second.registerEvent({id:'fail',triggers:[{kind:'field',path:'stats.hp',test:'decreased'}],
   actions:[{kind:'set',path:'unknown.value',value:C(4)}]});
  const result=encounter.run();
  assert.equal(result.status,'error');

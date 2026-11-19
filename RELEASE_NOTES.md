@@ -1,4 +1,52 @@
-# v0.7 release — action-owned targeting and shared encounters
+# Ajourney Character Engine — release history
+
+This is the **historical changelog**, not the current roadmap. Statements such as “not implemented,” “current limitations,” and historical test counts apply **at the time of that release**. For the present v0.14 state, see [README](README.md), [API](docs/API.md), [Requirements](docs/REQUIREMENTS.md) and [Roadmap](ROADMAP.md).
+
+## v0.14 — generic visual composition editor
+
+- Added `CompositionEditor` with copy-on-write document edits, bounded undo/redo, safe reference-aware rename/move/remove and JSON import/export.
+- Added the authoring workspace (`web/editor.html`) with inspector, live preview, HTML node positioning and separate interaction-testing mode.
+- Added a 3,000-node/4,000-edit benchmark and editor regression tests; the corresponding CI run passed **171 tests**. Browser E2E and GPU benchmarking remain future validation.
+
+## v0.13 — generic browser-native visual composition
+
+- Added `CompositionRuntime` and `DOMComposition`: generic HTML/SVG nodes, property bindings, native Web Animations tracks, timelines and UI triggers.
+- Visual effects are **configurations**, not hardcoded magic-circle/chain types. The v0.12 shape-specific runtime remains for compatibility.
+- CI verification at this milestone passed **165 tests**.
+
+## v0.12 — original visual prototype
+
+- Introduced shape-specific `VisualRuntime` and SVG demo, interaction state snapshots, non-replayed unlock commands and focused animation tests.
+- This path is **legacy** relative to v0.13+ generic composition. Historical CI verification passed **159 tests**.
+
+## v0.11 — Encounter queue integration
+
+- Attached actor event commands route to the shared Encounter queue; setup barriers, Speed preemption and resumable cursors remain.
+- Introduced action-specific `queueWhen`, queue-wide eligibility filters, configurable waiting policies, causal ancestry and depth limits.
+- Historical verified suite: **150 tests**.
+
+## v0.10 — coordinated actor effect steps
+
+- Added `Engine.coordinate()` to commit one cross-character effect list with rollback on participant failure and delayed notifications.
+- This is **effect-step**, not complete multi-stage action, atomicity. Historical verified suite: **134 tests**.
+
+## v0.9 — condition-owned effects
+
+- Lightweight conditions gained temporary modifiers, property suppression and handler registrations, with source-aware cleanup and restore.
+- Historical verified suite: **132 tests**.
+
+## v0.8 — binary Potency merging
+
+- Added separately owned contributions, incremental binary Potency aggregation, optional per-group caps and condition tick/expiration support.
+- The merge registry supports **binary** strategy, not arbitrary aggregate policies.
+
+---
+
+## Earlier release records (v0.7 and before)
+
+The following entries are preserved as historical evidence. Their “remaining work” and test counts **must not** be interpreted as current v0.14 claims.
+
+##### v0.7 release — action-owned targeting and shared encounters
 
 - One shared encounter scheduler routes a single action to several **independent character Engines**.
 - Named slots (`victim`, `recipient`, or anything else) specify group eligibility, min/max targets, source exclusion, target sharing and validation policy.
@@ -13,7 +61,7 @@
 
 ---
 
-# v0.6 release notes — resumable game saves, rule validation and independent UI editing
+##### v0.6 release notes — resumable game saves, rule validation and independent UI editing
 
 - Added versioned `exportSession`, `restoreSession`, `exportGame` and `Engine.fromGame`. Saves preserve queued/suspended/setup/waiting/failed operations, their cursors, player choices, Speed order and event firing counters separately from the character sheet layout.
 - Rehydration validates operation IDs, sequence counters, event registrations and saved handler-group ordering before changing a fresh engine. Incompatible handler plans are **rejected** rather than guessed.
@@ -28,11 +76,11 @@
 
 ---
 
-# v0.5 release notes — correctness, hierarchy imports, indexing and queue cleanup
+##### v0.5 release notes — correctness, hierarchy imports, indexing and queue cleanup
 
 **Release scope:** targeted changes to v0.4, preserving the existing JSON-compatible property/operation/presentation concepts and external API. No hardcoded equipment, inventory, damage or saving throw rules were introduced.
 
-### Changes
+##### Changes
 
 - Restorable property deletions and subtree rollbacks in the tested cases, including event handlers, target-owned operation handlers and modifier relationships.
 - Undo for event-handler removals, handler removals and newly added character choices; tied-priority operation handlers restore their original registration order.
@@ -43,17 +91,17 @@
 - Ten new regression tests, including a deterministic independently evaluated mathematical DAG; the total test count is **68**.
 - Two new standalone, bounded benchmark commands, documented in `PERFORMANCE.md`.
 
-### Limitations
+##### Limitations
 
 The calculation graph still propagates invalidations across reachable dependents even when red-green evaluation later avoids their recalculation. Expression compilation, full session snapshot/rehydration, schema migration, all-structure transaction fuzzing, cross-character transaction isolation, and browser e2e tests remain unimplemented. See `ROADMAP.md`.
 
 ---
 
-# Ajourney Character Engine v0.4 — release notes
+##### Ajourney Character Engine v0.4 — release notes
 
 **Status:** tested reference implementation, not production-certified.
 
-## New since v0.3
+#### New since v0.3
 
 - Red-green math early cutoff: unchanged computed values stop downstream expression *evaluation*. Reverse graph traversal remains.
 - Generalized indexed selectors: `where` searches metadata; `fields` searches ordinary scalar subvalues, including booleans such as `equipped` and nulls. Calculated scalar fields are indexed on demand.
@@ -65,7 +113,7 @@ The calculation graph still propagates invalidations across reachable dependents
 - Presentation subscriptions avoid rebuilding fixed-binding indexes after routine value changes. Layout updates only rebuild the relevant element bindings and propagate nested visibility.
 - Browser demo includes a drag/drop inventory tab. It represents containers and equipped state as normal property subvalues; there is no engine-level equipment subsystem.
 
-## Verification in this environment
+#### Verification in this environment
 
 - `npm test`: **58 passed, 0 failed**.
 - `npm run demo`: Fire Strike + player reaction + higher-Speed Counter Strike + Heat Resistance = attacker Health 27, defender Health 25. The original operation resumes at its next handler.
@@ -73,7 +121,7 @@ The calculation graph still propagates invalidations across reachable dependents
 - `npm run benchmark:math`: 2,000-property chain; unchanged intermediate math result requires **4** expression calls in v0.4 versus **6,004** in v0.3 under the comparison method.
 - `node --check web/app.mjs`: passed. Local demo server returned HTTP 200 for HTML and compiled JavaScript. Full headless browser test **not completed** because this environment blocked local browser navigation.
 
-## Limitations
+#### Limitations
 
 - Full rollback is not guaranteed for every structural removal and registration edge case.
 - Current invalidation traverses the reverse graph even when the change eventually stops at an unchanged intermediate result.

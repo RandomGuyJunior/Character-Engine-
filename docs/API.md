@@ -1,6 +1,6 @@
 # Developer API reference (v0.14)
 
-This guide documents the **current repository source**, not the older v0.3 release ZIP. All named methods below are implemented in `src/engine.ts`, `src/encounter.ts`, `src/presentation.ts`, or `src/library.ts`. The complete data contracts are in [`src/types.ts`](../src/types.ts).
+This guide documents the **current repository source**, not the older v0.3 release ZIP. The character and Encounter APIs live in `src/engine.ts`, `src/encounter.ts`, `src/presentation.ts`, and `src/library.ts`. The generic composition/editor APIs live in `src/visual-composition.ts`, `src/visual-dom.ts`, and `src/visual-editor.ts`. Core game contracts are in [`src/types.ts`](../src/types.ts); visual contracts are defined in their respective visual modules. Imports for visual modules currently use their direct source paths (they are not all re-exported by `src/index.ts`).
 
 > Status: engineering prototype. See [`ROADMAP.md`](../ROADMAP.md) for known limitations. Prefer documented methods over mutating public Maps: direct mutation can bypass indexes, transactions, and event propagation.
 
@@ -50,7 +50,7 @@ console.log(e.read('modifier.value')); // 3
 | `transaction(() => { ... })` | Batch writes with savepoint/rollback handling for supported mutations. |
 | `subscribeChanges(callback)` | Observe committed changes. Returns an unsubscribe function. |
 
-`FieldSpec` supports `number`, `string`, `boolean`, and `json`, plus a stored `value` or formula AST. Property names, metadata, hierarchy and fields are application-defined, not Ajourney-hardcoded.
+`FieldSpec` supports `number`, `string`, `boolean`, and `json`, plus a stored `value` or formula AST. Property names, metadata, hierarchy and fields are application-defined, not Ajourney-hardcoded. The current hierarchy keeps both `parent` and direct `children` references; neither implies inventory capacity rules. The `owner` relation is independent of `parent`. General cached container aggregates and item-admission/rejection constraints have been **proposed but not implemented**.
 
 Example of a selector:
 
@@ -262,23 +262,24 @@ A suspended operation must resume against compatible handler registrations. The 
 - **Multi-actor action does not share Speed queue:** use `Encounter`, not independent `Engine.run()` calls.
 - **Unexpected rollback limits:** review [`ROADMAP.md`](../ROADMAP.md) for transaction/structural limitations.
 
-## Documentation maintenance
+## 8. Legacy visual runtime: shape-specific effects (v0.12 compatibility)
 
-When a public API or behavior changes, update this reference, a runnable example, and a regression test **in the same commit**. Also update the README and [`docs/CONTRIBUTING.md`](CONTRIBUTING.md) as needed. The repository's docs check verifies that API names in this reference still exist in source; it cannot prove that example semantics are correct, so tests remain authoritative.
-
-
-## 9. Visual runtime: interactive effects (v0.12)
-
-The rendering-independent `VisualRuntime` reads subscribed `Presentation` views, not character rules during animation frames. It supports `connector`, `chains`, `circle` and `unlock` effect definitions, and the `VisualSheet` JSON contract.
+The **legacy** rendering-independent `VisualRuntime` reads subscribed `Presentation` views, not character rules during animation frames. It supports `connector`, `chains`, `circle` and `unlock` effect definitions. For new authoring, use the generic [composition model](COMPOSITION.md) and [editor](EDITOR.md) below; shapes are not hardcoded concepts in that architecture.
 
 Key API: `new VisualRuntime(presentation, sheet)`, `sync(now)`, `view(id,now)`, `animated(now)`, `takeDirty()`, `press(id,now)`, `reset(id,now)`, `snapshot()`, `restore(snapshot,now)`, and `dispose()`. Visual snapshots are separate from character and sheet-layout snapshots. A visual reset cannot replay an already-committed unlock command. See [Visual Runtime and Core Demo](VISUAL.md).
 
 
-## 10. Configurable visual compositions (v0.13)
+## 9. Configurable visual compositions (introduced v0.13)
 
 `new CompositionRuntime(presentation, spec, host)` provides renderer-independent JSON-defined visual nodes, Presentation bindings, keyframe tracks, reusable timelines and UI triggers. Methods: `dispatch(node,event,key?)`, `snapshot()`, `restore(snapshot)`, `dispose()`. The host implements `patch`, `play` and `control`. `new DOMComposition(presentation, rootElement, spec)` supplies a browser adapter using native DOM, SVG and Web Animations API; it exposes `runtime`, `play`, `control` and `dispose`. No character Engine reads occur during native animation frames. See [Configurable Visual Compositions](COMPOSITION.md).
 
 
-## 11. Generic visual composition editor (v0.14)
+## 10. Generic visual composition editor (v0.14)
 
 `CompositionEditor` from `src/visual-editor.ts` edits a `CompositionSpec` without touching the character engine or running animations. Core methods: `items(collection)`, `count(collection)`, `get(collection,id)`, `insert(collection,item,index?)`, `update(collection,id,patch)`, `replaceItem(collection,id,item)`, `move(nodeId,parentId?,index?)`, `rename(collection,oldId,newId)`, `remove(collection,id,cascade?)`, `replace(spec)`, `undo()`, `redo()`, `subscribe(listener)`, `exportJSON()` and `snapshot`. History is bounded and snapshots are cloned on retrieval; referential renames update dependent records. Full documentation: [Editor](EDITOR.md).
+
+## Documentation maintenance
+
+When a public API or behavior changes, update this reference, a runnable example, and a regression test **in the same commit**. Also update the README and [`docs/CONTRIBUTING.md`](CONTRIBUTING.md) as needed. The repository's documentation check verifies relative links, basic Markdown formatting, and selected public method signatures. It does not prove prose semantics, browser behavior or API completeness; source inspection and tests remain authoritative.
+
+

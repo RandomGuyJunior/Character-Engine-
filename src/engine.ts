@@ -262,7 +262,7 @@ export class Engine {
   private commit(publish=true):Change[][]{if(this.committing)return [];this.committing=true;let rounds=0;const notifications:Change[][]=[];try{
     while(this.pendingOld.size||this.pendingStructural.length){if(++rounds>this.options.maxEventFirings)throw Error('Change/event propagation limit reached');
       const previous=[...this.pendingOld];this.pendingOld.clear();const changes=this.pendingStructural.splice(0);const sources=this.pendingSource;this.pendingSource=new Map();
-      for(const [key,old] of previous){const value=this.readInternal(key);if(!equal(old,value)){const [id,field]=parts(key);changes.push({kind:'value',path:key,property:id,field,old,value,source:sources.get(key)});}}
+      for(const [key,old] of previous){const value=this.#readInternal(key);if(!equal(old,value)){const [id,field]=parts(key);changes.push({kind:'value',path:key,property:id,field,old,value,source:sources.get(key)});}}
       if(!changes.length)continue;
       notifications.push(changes);
       for(const change of changes)if(change.kind==='value'){
@@ -286,32 +286,32 @@ export class Engine {
   }
   /** Merge outputs are normal stored number fields, initialized to zero. */
   registerMergeGroup(def:MergeGroupDefinition):void{this.transaction(()=>{
-    const [id,field]=parts(def.output),p=this.mutableProperty(id),f=p.fields[field];
+    const [id,field]=parts(def.output),p=this.#mutableProperty(id),f=p.fields[field];
     if(!f||f.type!=='number'||f.formula)throw Error('Merge output must be a stored number field: '+def.output);
-    if(this.readInternal(def.output)!==0)throw Error('New merge output must start at zero');
+    if(this.#readInternal(def.output)!==0)throw Error('New merge output must start at zero');
     this.merging.registerGroup(def);
     this.mergeOutputs.add(def.output);this.recordUndo(()=>this.mergeOutputs.delete(def.output));
   });}
   addMergeContribution(input:Omit<MergeContribution,'active'> & {active?:boolean}):void{this.transaction(()=>{
-    this.mutableProperty(input.source);this.merging.add({...input,active:input.active??this.active(input.source)});
+    this.#mutableProperty(input.source);this.merging.add({...input,active:input.active??this.active(input.source)});
   });}
   removeMergeContribution(id:string):void{this.transaction(()=>this.merging.remove(id));}
   private conditionReason(id:string){return 'condition:'+id;}
   private conditionSource(id:string){return '@condition-source:'+id;}
   private isRuntimeSource(id:string){return id.startsWith('@condition-source:')&&!!this.merging.getCondition(id.slice('@condition-source:'.length));}
-  private requireSource(id:string){if(!this.isRuntimeSource(id))this.mutableProperty(id);}
+  private requireSource(id:string){if(!this.isRuntimeSource(id))this.#mutableProperty(id);}
   private conditionEffectId(id:string,i:number,kind:string){return '@condition:'+id+':'+kind+':'+i;}
   private validateConditionEffects(def:ConditionDefinition){
     for(const effect of def.effects??[])switch(effect.kind){
       case'modifier':{
-        if(effect.owner)this.mutableProperty(effect.owner);const [id,field]=parts(effect.target);
-        if(!this.mutableProperty(id).fields[field])throw Error('Missing modifier target '+effect.target);
+        if(effect.owner)this.#mutableProperty(effect.owner);const [id,field]=parts(effect.target);
+        if(!this.#mutableProperty(id).fields[field])throw Error('Missing modifier target '+effect.target);
         if(!['add','replace','min','max'].includes(effect.mode))throw Error('Invalid condition modifier mode');
         validateExpr(effect.amount);break;
       }
-      case'suppress':this.mutableProperty(effect.property);break;
+      case'suppress':this.#mutableProperty(effect.property);break;
       case'handler':
-        if(effect.owner)this.mutableProperty(effect.owner);
+        if(effect.owner)this.#mutableProperty(effect.owner);
         if(!effect.target||!effect.group||!Number.isFinite(effect.order))throw Error('Invalid condition handler');
         if(effect.when)validateExpr(effect.when);
         validateEffects(effect.effects);break;
@@ -389,11 +389,11 @@ export class Engine {
     if(c?.active)this.uninstallConditionEffects(id,c.definition);
   }));}
   /** Internal mutable lookup for formula, hierarchy, and modifier paths. */
-  private mutableProperty(id:string):Property{
+  #mutableProperty(id:string):Property{
    const p=this.#propertiesStore.get(id);if(!p)throw Error(`Missing property ${id}`);return p;
   }
   /** External inspection is isolated from authoritative character state. */
-  require(id:string):Property{return structuredClone(this.mutableProperty(id));}
+  require(id:string):Property{return structuredClone(this.#mutableProperty(id));}
   get propertyCount():number{return this.#propertiesStore.size;}
   /** Safe scalar/indexed views. None expose mutable runtime records. */
   hasProperty(id:string):boolean{return this.#propertiesStore.has(id);}
@@ -403,13 +403,13 @@ export class Engine {
    for(const p of this.#propertiesStore.values())if(!p.parent)ids.push(p.id);
    return ids;
   }
-  parentOf(id:string):string|undefined{return this.mutableProperty(id).parent;}
-  childrenOf(id:string):string[]{return [...this.mutableProperty(id).children];}
+  parentOf(id:string):string|undefined{return this.#mutableProperty(id).parent;}
+  childrenOf(id:string):string[]{return [...this.#mutableProperty(id).children];}
   fieldSpec(id:string,field:string):FieldSpec|undefined{
-   const spec=this.mutableProperty(id).fields[field];return spec?structuredClone(spec):undefined;
+   const spec=this.#mutableProperty(id).fields[field];return spec?structuredClone(spec):undefined;
   }
   metadataValue(id:string,key:string):Scalar|undefined{
-   return this.mutableProperty(id).metadata?.[key];
+   return this.#mutableProperty(id).metadata?.[key];
   }
   /** Targeted inspection is O(1) lookup plus only the requested record's clone. */
   getPropertyName(id:string):string|undefined{return this.#propertiesStore.get(id)?.name;}
@@ -422,10 +422,10 @@ export class Engine {
   /** Inactive/missing fields are absent from EFFECTIVE computations; inspect retains the snapshot. */
   /** External reads never return a live mutable JSON object from the cache. */
   read(key:string):Json|undefined{
-   const value=this.readInternal(key);
+   const value=this.#readInternal(key);
    return value!==null&&typeof value==='object'?structuredClone(value):value;
   }
-  private readInternal(key:string):Json|undefined{const [id,field]=parts(key),p=this.#propertiesStore.get(id);if(!p||!this.active(id)||!p.fields[field])return undefined;
+  #readInternal(key:string):Json|undefined{const [id,field]=parts(key),p=this.#propertiesStore.get(id);if(!p||!this.active(id)||!p.fields[field])return undefined;
     if(!p.dirty.has(field))return this.badFields.has(key)?undefined:p.last.get(field);
     return this.calculateIterative(key);
   }
@@ -455,11 +455,11 @@ export class Engine {
     return p&&this.active(id)&&!this.badFields.has(key)?p.last.get(field):undefined;
   }
   private computeNode(key:string,p:Property,field:string){const wasBad=this.badFields.has(key),hadValue=p.last.has(field),previous=p.last.get(field);
-    try{const spec=p.fields[field];let value:Json|undefined=spec.formula?this.evalInternal(spec.formula,{self:p.id},true):spec.value??null;
+    try{const spec=p.fields[field];let value:Json|undefined=spec.formula?this.#evalInternal(spec.formula,{self:p.id},true):spec.value??null;
       if(value===undefined)throw Error(`Dependency missing in ${key}`);
       const mids=this.modifiersByTarget.get(key);
       if(mids)for(const id of mids){const modifier=this.#modifiersStore.get(id);if(!modifier||!this.active(modifier.source))continue;
-        const amt=this.evalInternal(modifier.amount,{self:modifier.source},true);if(amt===undefined)throw Error(`Modifier operand missing: ${id}`);
+        const amt=this.#evalInternal(modifier.amount,{self:modifier.source},true);if(amt===undefined)throw Error(`Modifier operand missing: ${id}`);
         switch(modifier.mode){case'add':value=number(value)+number(amt);break;case'min':value=Math.min(number(value),number(amt));break;
           case'max':value=Math.max(number(value),number(amt));break;case'replace':value=amt;break;}
       }
@@ -475,48 +475,48 @@ export class Engine {
   }
   /** Evaluation is externally safe without cloning intermediate operands. */
   eval(expr:Expr,ctx?:{op?:Operation;self?:string;resolve?:(kind:'ref'|'self'|'source'|'target',field:string)=>Json|undefined},cachedOnly=false):Json|undefined{
-    const result=this.evalInternal(expr,ctx,cachedOnly);
+    const result=this.#evalInternal(expr,ctx,cachedOnly);
     return result!==null&&typeof result==='object'?structuredClone(result):result;
   }
-  private evalInternal(expr:Expr,ctx?:{op?:Operation;self?:string;resolve?:(kind:'ref'|'self'|'source'|'target',field:string)=>Json|undefined},cachedOnly=false):Json|undefined{
+  #evalInternal(expr:Expr,ctx?:{op?:Operation;self?:string;resolve?:(kind:'ref'|'self'|'source'|'target',field:string)=>Json|undefined},cachedOnly=false):Json|undefined{
     if('const'in expr)return expr.const;
-    if('ref'in expr)return ctx?.resolve?ctx.resolve('ref',expr.ref):cachedOnly?this.cached(expr.ref):this.readInternal(expr.ref);
+    if('ref'in expr)return ctx?.resolve?ctx.resolve('ref',expr.ref):cachedOnly?this.cached(expr.ref):this.#readInternal(expr.ref);
     if('payload'in expr)return ctx?.op?.payload[expr.payload];
     if('actor'in expr)return ctx?.op?.[expr.actor];
     if('selection'in expr)return ctx?.op?.targets?.[expr.selection.slot]?.[expr.selection.index??0];
-    if('self'in expr)return ctx?.resolve?ctx.resolve('self',expr.self):ctx?.self?(cachedOnly?this.cached(path(ctx.self,expr.self)):this.readInternal(path(ctx.self,expr.self))):undefined;
-    if('source'in expr)return ctx?.resolve?ctx.resolve('source',expr.source):ctx?.op?(cachedOnly?this.cached(path(ctx.op.source,expr.source)):this.readInternal(path(ctx.op.source,expr.source))):undefined;
-    if('target'in expr)return ctx?.resolve?ctx.resolve('target',expr.target):ctx?.op?(cachedOnly?this.cached(path(ctx.op.target,expr.target)):this.readInternal(path(ctx.op.target,expr.target))):undefined;
+    if('self'in expr)return ctx?.resolve?ctx.resolve('self',expr.self):ctx?.self?(cachedOnly?this.cached(path(ctx.self,expr.self)):this.#readInternal(path(ctx.self,expr.self))):undefined;
+    if('source'in expr)return ctx?.resolve?ctx.resolve('source',expr.source):ctx?.op?(cachedOnly?this.cached(path(ctx.op.source,expr.source)):this.#readInternal(path(ctx.op.source,expr.source))):undefined;
+    if('target'in expr)return ctx?.resolve?ctx.resolve('target',expr.target):ctx?.op?(cachedOnly?this.cached(path(ctx.op.target,expr.target)):this.#readInternal(path(ctx.op.target,expr.target))):undefined;
     const op=expr.op,args=expr.args;
     // Short circuit avoids evaluating invalid/unneeded branches.
-    if(op==='if')return this.evalInternal(args[0],ctx,cachedOnly)?this.evalInternal(args[1],ctx,cachedOnly):this.evalInternal(args[2],ctx,cachedOnly);
-    if(op==='coalesce'){for(const arg of args){const result=this.evalInternal(arg,ctx,cachedOnly);if(result!==null&&result!==undefined)return result;}return null;}
-    if(op==='and'){for(const arg of args)if(!this.evalInternal(arg,ctx,cachedOnly))return false;return true;}
-    if(op==='or'){for(const arg of args)if(this.evalInternal(arg,ctx,cachedOnly))return true;return false;}
+    if(op==='if')return this.#evalInternal(args[0],ctx,cachedOnly)?this.#evalInternal(args[1],ctx,cachedOnly):this.#evalInternal(args[2],ctx,cachedOnly);
+    if(op==='coalesce'){for(const arg of args){const result=this.#evalInternal(arg,ctx,cachedOnly);if(result!==null&&result!==undefined)return result;}return null;}
+    if(op==='and'){for(const arg of args)if(!this.#evalInternal(arg,ctx,cachedOnly))return false;return true;}
+    if(op==='or'){for(const arg of args)if(this.#evalInternal(arg,ctx,cachedOnly))return true;return false;}
     // Hot path: evaluate operands directly without allocating an args.map array.
-    const v=(i:number)=>this.evalInternal(args[i],ctx,cachedOnly);
+    const v=(i:number)=>this.#evalInternal(args[i],ctx,cachedOnly);
     switch(op){
-      case'add':{let result=0;for(const arg of args)result+=number(this.evalInternal(arg,ctx,cachedOnly));return result;}
-      case'mul':{let result=1;for(const arg of args)result*=number(this.evalInternal(arg,ctx,cachedOnly));return result;}
+      case'add':{let result=0;for(const arg of args)result+=number(this.#evalInternal(arg,ctx,cachedOnly));return result;}
+      case'mul':{let result=1;for(const arg of args)result*=number(this.#evalInternal(arg,ctx,cachedOnly));return result;}
       case'sub':return number(v(0))-number(v(1));
       case'div':{const numerator=number(v(0)),denominator=number(v(1));if(denominator===0)throw Error('Divide by zero');return numerator/denominator;}
       case'floor':return Math.floor(number(v(0)));case'ceil':return Math.ceil(number(v(0)));
       case'abs':return Math.abs(number(v(0)));case'neg':return -number(v(0));
-      case'min':{let result=Infinity;for(const arg of args)result=Math.min(result,number(this.evalInternal(arg,ctx,cachedOnly)));return result;}
-      case'max':{let result=-Infinity;for(const arg of args)result=Math.max(result,number(this.evalInternal(arg,ctx,cachedOnly)));return result;}
+      case'min':{let result=Infinity;for(const arg of args)result=Math.min(result,number(this.#evalInternal(arg,ctx,cachedOnly)));return result;}
+      case'max':{let result=-Infinity;for(const arg of args)result=Math.max(result,number(this.#evalInternal(arg,ctx,cachedOnly)));return result;}
       case'eq':return equal(v(0),v(1));case'ne':return !equal(v(0),v(1));
       case'lt':return number(v(0))<number(v(1));case'lte':return number(v(0))<=number(v(1));
       case'gt':return number(v(0))>number(v(1));case'gte':return number(v(0))>=number(v(1));
       case'not':return !v(0);
-      case'concat':{let result='';for(const arg of args)result+=String(this.evalInternal(arg,ctx,cachedOnly)??'');return result;}
+      case'concat':{let result='';for(const arg of args)result+=String(this.#evalInternal(arg,ctx,cachedOnly)??'');return result;}
       default:throw Error(`Unknown expression operator: ${String(op)}`);
     }
   }
   set(key:string,value:Json,source?:string):void{
     if(!this.transactionDepth&&!this.committing)return this.transaction(()=>this.set(key,value,source));
     if(this.mergeOutputs.has(key)&&!this.mergeWrite)throw Error('Merge output is registry-managed: '+key);
-    const [id,field]=parts(key),p=this.mutableProperty(id),spec=p.fields[field];if(!spec)throw Error(`Missing field ${key}`);if(spec.formula)throw Error(`Calculated field cannot be directly set: ${key}`);checkType(spec,value);
-    this.readInternal(key);
+    const [id,field]=parts(key),p=this.#mutableProperty(id),spec=p.fields[field];if(!spec)throw Error(`Missing field ${key}`);if(spec.formula)throw Error(`Calculated field cannot be directly set: ${key}`);checkType(spec,value);
+    this.#readInternal(key);
     if(equal(spec.value,value))return;
     const previous=structuredClone(spec.value),revision=this.version;
     this.recordUndo(()=>{spec.value=previous;this.version=revision;this.invalidate(key);this.refreshSelectorsFor(id,undefined,field);});
@@ -525,7 +525,7 @@ export class Engine {
     this.refreshSelectorsFor(id,undefined,field);
   }
   addField(id:string,field:string,config:FieldSpec):void{if(!this.transactionDepth&&!this.committing){this.transaction(()=>this.addField(id,field,config));return;}
-    const p=this.mutableProperty(id),key=path(id,field);if(p.fields[field])throw Error(`Duplicate field ${key}`);
+    const p=this.#mutableProperty(id),key=path(id,field);if(p.fields[field])throw Error(`Duplicate field ${key}`);
     if(config.formula)validateExpr(config.formula);else if(config.value!==undefined)checkType(config,config.value);
     this.recordUndo(()=>{if(p.fields[field])this.removeField(id,field);});
     p.fields[field]=structuredClone(config);p.dirty.add(field);
@@ -534,25 +534,25 @@ export class Engine {
     this.structural({kind:'structure',path:`@field:${key}`,property:id,field,value:'added'});
   }
   removeField(id:string,field:string):void{if(!this.transactionDepth&&!this.committing){this.transaction(()=>this.removeField(id,field));return;}
-    const p=this.mutableProperty(id),key=path(id,field);if(this.mergeOutputs.has(key))throw Error('Cannot remove merge output: '+key);if(!p.fields[field])throw Error(`Missing field ${key}`);
-    if(this.eventBindings.has(key))this.pendingOld.set(key,this.readInternal(key));
+    const p=this.#mutableProperty(id),key=path(id,field);if(this.mergeOutputs.has(key))throw Error('Cannot remove merge output: '+key);if(!p.fields[field])throw Error(`Missing field ${key}`);
+    if(this.eventBindings.has(key))this.pendingOld.set(key,this.#readInternal(key));
     const original=structuredClone(p.fields[field]);this.recordUndo(()=>{if(!p.fields[field])this.addField(id,field,original);});
     delete p.fields[field];this.markFieldIndexDirty(key);p.dirty.delete(field);p.last.delete(field);this.badFields.delete(key);
     this.rebind(key);this.refreshSelectorsFor(id);this.reconsiderCycles();
     this.structural({kind:'structure',path:`@field:${key}`,property:id,field,value:'removed'});
   }
-  rename(id:string,name:string){const p=this.mutableProperty(id);if(p.name===name)return;const old=p.name??null;
+  rename(id:string,name:string){const p=this.#mutableProperty(id);if(p.name===name)return;const old=p.name??null;
     this.recordUndo(()=>{p.name=old===null?undefined:String(old);});p.name=name;
     this.structural({kind:'name',path:`@name:${id}`,property:id,old,value:name});
   }
   setFormula(key:string,formula?:Expr):void{
     if(this.mergeOutputs.has(key))throw Error('Cannot set formula on merge output: '+key);
     if(!this.transactionDepth&&!this.committing){this.transaction(()=>this.setFormula(key,formula));return;}
-    const [id,field]=parts(key),p=this.mutableProperty(id),spec=p.fields[field];if(!spec)throw Error(`Missing field ${key}`);
+    const [id,field]=parts(key),p=this.#mutableProperty(id),spec=p.fields[field];if(!spec)throw Error(`Missing field ${key}`);
     if(formula)validateExpr(formula);
     const previous=spec.formula?structuredClone(spec.formula):undefined,revision=this.version;
     this.recordUndo(()=>{spec.formula=previous;this.rebind(key);this.reconsiderCycles();this.version=revision;});
-    this.readInternal(key);this.invalidate(key);spec.formula=formula?structuredClone(formula):undefined;this.rebind(key);this.reconsiderCycles(id);this.version++;
+    this.#readInternal(key);this.invalidate(key);spec.formula=formula?structuredClone(formula):undefined;this.rebind(key);this.reconsiderCycles(id);this.version++;
   }
   /** Graph maintenance happens on STRUCTURAL changes, never on ordinary field-value changes. */
   private rebind(key:string){const old=this.forward.get(key)??new Set<string>();const refs=new Set<string>();const [id,field]=parts(key),p=this.#propertiesStore.get(id);
@@ -592,15 +592,15 @@ export class Engine {
       const victim=culprit&&(owners.has(culprit)||fromModifier)?culprit:[...previouslySuppressed].find(id=>owners.has(id)||cycle.some(node=>[...this.modifiersByTarget.get(node)??[]].some(mid=>this.#modifiersStore.get(mid)?.source===id)));
       if(!victim){this.#diagnosticStore.push({code:'ambiguous_cycle',message:`Cannot attribute dependency cycle: ${cycle.join(' -> ')}`});throw Error(`Ambiguous dependency cycle: ${cycle.join(' -> ')}`);}
       if(this.isRuntimeSource(victim))throw Error('Condition-owned modifier introduced dependency cycle');
-      this.mutableProperty(victim).suppressions.add('dependency_cycle');
+      this.#mutableProperty(victim).suppressions.add('dependency_cycle');
       this.#diagnosticStore.push({code:'dependency_cycle',property:victim,message:`Suppressed ${victim}: ${cycle.join(' -> ')}`});
     }
-    for(const id of previouslySuppressed){const p=this.mutableProperty(id);if(p.suppressions.has('dependency_cycle'))continue;
+    for(const id of previouslySuppressed){const p=this.#mutableProperty(id);if(p.suppressions.has('dependency_cycle'))continue;
       for(const field of Object.keys(p.fields))this.invalidate(path(id,field));
       this.structural({kind:'activation',path:`@active:${id}`,property:id,old:false,value:this.active(id)});
     }
     if(culprit&&!previouslySuppressed.has(culprit)&&this.#propertiesStore.get(culprit)?.suppressions.has('dependency_cycle')){
-      const p=this.mutableProperty(culprit);for(const field of Object.keys(p.fields))this.invalidate(path(culprit,field));
+      const p=this.#mutableProperty(culprit);for(const field of Object.keys(p.fields))this.invalidate(path(culprit,field));
       this.structural({kind:'activation',path:`@active:${culprit}`,property:culprit,old:true,value:false});
     }
   }
@@ -644,15 +644,15 @@ export class Engine {
   }
   move(id:string,parent?:string){
     if(!this.transactionDepth&&!this.committing){this.transaction(()=>this.move(id,parent));return;}
-    const p=this.mutableProperty(id);if(parent)this.mutableProperty(parent);if(id===parent)throw Error('Cannot parent property to itself');
-    for(let cursor=parent;cursor;cursor=this.mutableProperty(cursor).parent)if(cursor===id)throw Error('Parent cycle');
+    const p=this.#mutableProperty(id);if(parent)this.#mutableProperty(parent);if(id===parent)throw Error('Cannot parent property to itself');
+    for(let cursor=parent;cursor;cursor=this.#mutableProperty(cursor).parent)if(cursor===id)throw Error('Parent cycle');
     if(p.parent===parent)return;const previous=p.parent;
     if(!this.rollingBack)for(const guard of this.hierarchyGuards)guard({kind:'move',id,oldParent:previous,newParent:parent});
     this.recordUndo(()=>{if(p.parent)this.#propertiesStore.get(p.parent)?.children.delete(id);p.parent=previous;if(previous)this.#propertiesStore.get(previous)?.children.add(id);});
-    if(p.parent)this.mutableProperty(p.parent).children.delete(id);p.parent=parent;if(parent)this.mutableProperty(parent).children.add(id);
+    if(p.parent)this.#mutableProperty(p.parent).children.delete(id);p.parent=parent;if(parent)this.#mutableProperty(parent).children.add(id);
     this.structural({kind:'parent',path:`@parent:${id}`,property:id,old:previous??null,value:parent??null});
   }
-  remove(id:string){if(!this.transactionDepth&&!this.committing){this.transaction(()=>this.remove(id));return;}const p=this.mutableProperty(id);if(p.children.size)throw Error('Remove children first or call removeSubtree');
+  remove(id:string){if(!this.transactionDepth&&!this.committing){this.transaction(()=>this.remove(id));return;}const p=this.#mutableProperty(id);if(p.children.size)throw Error('Remove children first or call removeSubtree');
     if(!this.rollingBack)for(const guard of this.hierarchyGuards)guard({kind:'remove',id,oldParent:p.parent});
     for(const field of Object.keys(p.fields))if(this.mergeOutputs.has(path(id,field)))throw Error('Cannot remove merge output');
     // An active condition cannot retain a modifier/handler/suppression pointing at a removed property.
@@ -663,7 +663,7 @@ export class Engine {
           effect.kind==='modifier'?effect.owner===id||effect.target.startsWith(id+'.'):
           effect.owner===id||effect.target===id))this.removeCondition(condition.id);
     }
-    for(const field of Object.keys(p.fields)){const key=path(id,field);if(this.eventBindings.has(key))this.pendingOld.set(key,this.readInternal(key));}
+    for(const field of Object.keys(p.fields)){const key=path(id,field);if(this.eventBindings.has(key))this.pendingOld.set(key,this.#readInternal(key));}
     this.transaction(()=>{for(const hid of [...this.ownerHandlers.get(id)??[]])this.unregisterHandler(hid);
       for(const h of [...this.#eventHandlersStore.values()])if(h.owner===id)this.unregisterEventHandler(h.id);
       for(const [mid,m]of [...this.#modifiersStore])if(m.source===id)this.removeModifier(mid);
@@ -678,13 +678,13 @@ export class Engine {
         this.refreshSelectorsFor(id);
         this.reconsiderCycles();
       });
-      if(p.parent)this.mutableProperty(p.parent).children.delete(id);this.unindexProperty(p);this.#propertiesStore.delete(id);
+      if(p.parent)this.#mutableProperty(p.parent).children.delete(id);this.unindexProperty(p);this.#propertiesStore.delete(id);
       for(const field of Object.keys(p.fields)){const key=path(id,field),refs=this.forward.get(key);if(refs)for(const ref of refs)this.reverse.get(ref)?.delete(key);this.forward.delete(key);this.invalidate(key);}
       this.merging.removeSource(id);
       this.refreshSelectorsFor(id);this.reconsiderCycles();this.structural({kind:'structure',path:`@property:${id}`,property:id,value:'removed'});
     });
   }
-  removeSubtree(id:string){const visit=(p:string)=>{for(const child of [...this.mutableProperty(p).children])visit(child);this.remove(p);};this.transaction(()=>visit(id));}
+  removeSubtree(id:string){const visit=(p:string)=>{for(const child of [...this.#mutableProperty(p).children])visit(child);this.remove(p);};this.transaction(()=>visit(id));}
   private indexProperty(p:Property){for(const field of Object.keys(p.fields))if(this.indexedFieldNames.has(field))this.markFieldIndexDirty(path(p.id,field));for(const [field,value]of Object.entries(p.metadata??{})){let map=this.#indexesStore.get(field);if(!map)this.#indexesStore.set(field,map=new Map());let set=map.get(value);if(!set)map.set(value,set=new Set());set.add(p.id);}}
   private unindexProperty(p:Property){for(const field of Object.keys(p.fields)){const key=path(p.id,field);this.markFieldIndexDirty(key);}for(const [field,value]of Object.entries(p.metadata??{})){const set=this.#indexesStore.get(field)?.get(value);set?.delete(p.id);}}
   // The first query for a field costs O(properties); subsequent queries use inverted indexes.
@@ -701,7 +701,7 @@ export class Engine {
     if(old!==undefined){const values=this.#fieldIndexesStore.get(field)!,ids=values.get(old);ids?.delete(id);if(ids?.size===0)values.delete(old);this.fieldIndexValues.delete(key);}
     if(!p?.fields[field])return;
     // Inactive instances remain indexed for explicit includeInactive inspection.
-    const value=this.active(id)?this.readInternal(key):p.last.get(field)??p.fields[field].value;
+    const value=this.active(id)?this.#readInternal(key):p.last.get(field)??p.fields[field].value;
     if(value!==undefined&&(value===null||typeof value!=='object')){
       const scalar=value as Scalar,values=this.#fieldIndexesStore.get(field)!;
       let ids=values.get(scalar);if(!ids)values.set(scalar,ids=new Set());ids.add(id);this.fieldIndexValues.set(key,scalar);
@@ -725,14 +725,14 @@ export class Engine {
     return [...lists[0]].filter(id=>(selector.activeOnly===false||this.active(id))&&lists.every(set=>set.has(id)));
   }
   setMetadata(id:string,field:string,value:Scalar):void{if(!this.transactionDepth&&!this.committing){this.transaction(()=>this.setMetadata(id,field,value));return;}
-    const p=this.mutableProperty(id),old=p.metadata?.[field];if(equal(old,value))return;
+    const p=this.#mutableProperty(id),old=p.metadata?.[field];if(equal(old,value))return;
     const previous={...p.metadata};this.recordUndo(()=>{this.unindexProperty(p);p.metadata=previous;this.indexProperty(p);this.refreshSelectorsFor(id,field);});
     this.unindexProperty(p);p.metadata={...p.metadata,[field]:value};this.indexProperty(p);
     const changedSources=this.refreshSelectorsFor(id,field);if(changedSources.length)this.reconsiderCycles(changedSources.length===1?changedSources[0]:undefined);
     this.structural({kind:'metadata',path:`@metadata:${id}.${field}`,property:id,field,old,value});
   }
   activate(id:string,enabled:boolean,reason='manual'):void{if(!this.transactionDepth&&!this.committing){this.transaction(()=>this.activate(id,enabled,reason));return;}
-    const p=this.mutableProperty(id),was=this.active(id);
+    const p=this.#mutableProperty(id),was=this.active(id);
     const priorEnabled=p.enabled,priorSuppressions=new Set(p.suppressions);
     this.recordUndo(()=>{p.enabled=priorEnabled;p.suppressions=priorSuppressions;
       for(const field of Object.keys(p.fields)){const key=path(id,field);this.invalidate(key);this.fieldGeneration.set(key,++this.generation);}
@@ -754,7 +754,7 @@ export class Engine {
         Object.entries(m.selector.where).every(([k,v])=>p.metadata?.[k]===v)&&
         Object.entries(m.selector.fields??{}).every(([k,v])=>{
           const spec=p.fields[k];if(!spec)return false;
-          const got=this.active(id)?this.readInternal(path(id,k)):p.last.get(k)??spec.value;
+          const got=this.active(id)?this.#readInternal(path(id,k)):p.last.get(k)??spec.value;
           return Object.is(got,v);
         });
       let members=this.selectorMembership.get(mid);if(!members)this.selectorMembership.set(mid,members=new Set());const before=members.has(id);
@@ -774,14 +774,14 @@ export class Engine {
   addModifier(input:Modifier):void{
     if(!this.transactionDepth&&!this.committing){this.transaction(()=>this.addModifier(input));return;}
     if(this.#modifiersStore.has(input.id))throw Error(`Duplicate modifier ${input.id}`);validateExpr(input.amount);this.requireSource(input.source);
-    if('target'in input&&input.target){const [pid,field]=parts(input.target);if(!this.mutableProperty(pid).fields[field])throw Error(`Unknown modifier field ${input.target}`);}
+    if('target'in input&&input.target){const [pid,field]=parts(input.target);if(!this.#mutableProperty(pid).fields[field])throw Error(`Unknown modifier field ${input.target}`);}
     this.recordUndo(()=>this.removeModifier(input.id));
     const m=structuredClone(input);this.#modifiersStore.set(m.id,m);
     let owners=this.selectorsBySource.get(m.source);if(!owners)this.selectorsBySource.set(m.source,owners=new Set());owners.add(m.id);
-    if('target'in m&&m.target){const [id,field]=parts(m.target);if(!this.mutableProperty(id).fields[field])throw Error(`Unknown modifier field ${m.target}`);this.setTargetMembership(m.id,m.target,true);}else if('selector'in m&&m.selector){
+    if('target'in m&&m.target){const [id,field]=parts(m.target);if(!this.#mutableProperty(id).fields[field])throw Error(`Unknown modifier field ${m.target}`);this.setTargetMembership(m.id,m.target,true);}else if('selector'in m&&m.selector){
       for(const field of Object.keys(m.selector.where)){let ids=this.selectorsByMetadata.get(field);if(!ids)this.selectorsByMetadata.set(field,ids=new Set());ids.add(m.id);}
       for(const field of Object.keys(m.selector.fields??{})){let ids=this.selectorsByField.get(field);if(!ids)this.selectorsByField.set(field,ids=new Set());ids.add(m.id);this.ensureFieldIndex(field);}
-      this.selectorMembership.set(m.id,new Set());for(const id of this.select(m.selector)){if(!this.mutableProperty(id).fields[m.field])continue;this.selectorMembership.get(m.id)!.add(id);this.setTargetMembership(m.id,path(id,m.field),true);}
+      this.selectorMembership.set(m.id,new Set());for(const id of this.select(m.selector)){if(!this.#mutableProperty(id).fields[m.field])continue;this.selectorMembership.get(m.id)!.add(id);this.setTargetMembership(m.id,path(id,m.field),true);}
     }
     this.reconsiderCycles(m.source);this.version++;if(!this.transactionDepth&&!this.committing)this.commit();
   }
@@ -804,7 +804,7 @@ export class Engine {
   choose(choiceId:string,definitions:string[],instanceIds:string[],sourceParent?:string,chosenParent?:string):string[]{const choice=this.#choicesStore.get(choiceId);if(!choice)throw Error(`Unknown choice ${choiceId}`);
     if(definitions.length!==instanceIds.length||definitions.length!==(choice.count??1))throw Error('Choice count mismatch');
     const eligible=new Set(this.optionsForChoice(choiceId));const parent=choice.placement==='root'?undefined:choice.placement==='fixedParent'?choice.parent:choice.placement==='sourceParent'?sourceParent:chosenParent;
-    if(parent)this.mutableProperty(parent);if(choice.choiceProperty){this.mutableProperty(choice.choiceProperty);if(!this.active(choice.choiceProperty))throw Error('Choice already consumed');}
+    if(parent)this.#mutableProperty(parent);if(choice.choiceProperty){this.#mutableProperty(choice.choiceProperty);if(!this.active(choice.choiceProperty))throw Error('Choice already consumed');}
     const specs:PropertySpec[]=[];for(let i=0;i<definitions.length;i++){if(!eligible.has(definitions[i]))throw Error(`Ineligible choice ${definitions[i]}`);specs.push(...this.library.prepare(definitions[i],instanceIds[i],parent).map(p=>({...p,owner:choice.choiceProperty??sourceParent}))); }
     const distinct=new Set(specs.map(x=>x.id));if(distinct.size!==specs.length||specs.some(x=>this.#propertiesStore.has(x.id)))throw Error('Duplicate instance ID');
     this.transaction(()=>{this.addMany(specs);if(choice.choiceProperty)this.activate(choice.choiceProperty,false,'choice_consumed');});
@@ -821,7 +821,7 @@ export class Engine {
     }
   }
   registerEventHandler(h:EventHandlerSpec){validateEventHandlerSpec(h);
-    if(this.#eventHandlersStore.has(h.id))throw Error(`Duplicate event handler ${h.id}`);this.mutableProperty(h.owner);if(!this.#eventsStore.has(h.event))throw Error(`Unknown event ${h.event}`);this.#eventHandlersStore.set(h.id,structuredClone(h));const before=this.handlersByEvent.get(h.event)??[];this.handlersByEvent.set(h.event,Object.freeze([...before,h.id].sort((a,b)=>(this.#eventHandlersStore.get(a)?.order??0)-(this.#eventHandlersStore.get(b)?.order??0)||a.localeCompare(b))));
+    if(this.#eventHandlersStore.has(h.id))throw Error(`Duplicate event handler ${h.id}`);this.#mutableProperty(h.owner);if(!this.#eventsStore.has(h.event))throw Error(`Unknown event ${h.event}`);this.#eventHandlersStore.set(h.id,structuredClone(h));const before=this.handlersByEvent.get(h.event)??[];this.handlersByEvent.set(h.event,Object.freeze([...before,h.id].sort((a,b)=>(this.#eventHandlersStore.get(a)?.order??0)-(this.#eventHandlersStore.get(b)?.order??0)||a.localeCompare(b))));
     this.recordUndo(()=>this.unregisterEventHandler(h.id));
   }
   unregisterEventHandler(id:string){const h=this.#eventHandlersStore.get(id);if(!h)return;
@@ -846,8 +846,8 @@ export class Engine {
       this.trace(`Event ${id}${change?` from ${change.path}`:''}`);
     }finally{this.eventRecursion--;}
   }
-  command(action:Command):void {switch(action.kind){case'set':{const value=this.evalInternal(action.value);if(value===undefined)throw Error('Command value missing');this.set(action.path,value);break;}
-    case'add':{this.set(action.path,number(this.readInternal(action.path))+number(this.evalInternal(action.value)));break;}
+  command(action:Command):void {switch(action.kind){case'set':{const value=this.#evalInternal(action.value);if(value===undefined)throw Error('Command value missing');this.set(action.path,value);break;}
+    case'add':{this.set(action.path,number(this.#readInternal(action.path))+number(this.#evalInternal(action.value)));break;}
     case'activate':this.activate(action.property,action.active,action.reason);break;
     case'event':this.fireEvent(action.id);break;
     case'instantiate':this.instantiate(action.definition,action.instance,action.parent);break;
@@ -858,7 +858,7 @@ export class Engine {
       }else this.submit(action.input);
       break;
     }
-    case'selectSet':case'selectAdd':this.transaction(()=>{const operand=this.evalInternal(action.value);if(operand===undefined)throw Error('Selector operation missing value');for(const id of this.select(action.selector)){const p=this.mutableProperty(id),field=p.fields[action.field];if(!field||field.formula)continue;const dest=path(id,action.field);const v=action.kind==='selectAdd'?number(this.readInternal(dest))+number(operand):operand;this.set(dest,v);}});break;
+    case'selectSet':case'selectAdd':this.transaction(()=>{const operand=this.#evalInternal(action.value);if(operand===undefined)throw Error('Selector operation missing value');for(const id of this.select(action.selector)){const p=this.#mutableProperty(id),field=p.fields[action.field];if(!field||field.formula)continue;const dest=path(id,action.field);const v=action.kind==='selectAdd'?number(this.#readInternal(dest))+number(operand):operand;this.set(dest,v);}});break;
   }}
   // Each operation is action-specific. Handler registrations live in TARGET-side indexes only.
   registerOperationDefinition(def:OperationDefinition){if(this.#definitionsStore.has(def.id))throw Error(`Duplicate operation definition ${def.id}`);if(!def.triggers.every(t=>Boolean(t.group)!==Boolean(t.property)))throw Error('Each trigger needs exactly one of group/property');
@@ -958,26 +958,26 @@ export class Engine {
     for(let i=0;i<effects.length;i++){
       const step=effects[i];
       switch(step.kind){
-        case'payloadSet':{const value=this.evalInternal(step.value,ctx);if(value===undefined)throw Error(`Missing operation payload value: ${step.key}`);
+        case'payloadSet':{const value=this.#evalInternal(step.value,ctx);if(value===undefined)throw Error(`Missing operation payload value: ${step.key}`);
           const had=Object.hasOwn(op.payload,step.key),previous=had?structuredClone(op.payload[step.key]):undefined;
           this.recordUndo(()=>{if(had)op.payload[step.key]=previous!;else delete op.payload[step.key];});
           op.payload[step.key]=structuredClone(value);break;}
-        case'fieldSet':{const key=text(this.evalInternal(step.path,ctx)),value=this.evalInternal(step.value,ctx);if(value===undefined)throw Error('FieldSet produced undefined');this.set(key,value,op.id);break;}
-        case'fieldAdd':{const key=text(this.evalInternal(step.path,ctx)),v=number(this.evalInternal(step.value,ctx));this.set(key,number(this.readInternal(key))+v,op.id);break;}
-        case'activate':this.activate(text(this.evalInternal(step.property,ctx)),step.active,step.reason);break;
+        case'fieldSet':{const key=text(this.#evalInternal(step.path,ctx)),value=this.#evalInternal(step.value,ctx);if(value===undefined)throw Error('FieldSet produced undefined');this.set(key,value,op.id);break;}
+        case'fieldAdd':{const key=text(this.#evalInternal(step.path,ctx)),v=number(this.#evalInternal(step.value,ctx));this.set(key,number(this.#readInternal(key))+v,op.id);break;}
+        case'activate':this.activate(text(this.#evalInternal(step.property,ctx)),step.active,step.reason);break;
         case'submit':{const payload:Record<string,Json>={};for(const [key,value] of Object.entries(step.payload)){
-            const result=this.evalInternal(value,ctx);if(result===undefined)throw Error(`Missing child payload: ${key}`);payload[key]=result;
+            const result=this.#evalInternal(value,ctx);if(result===undefined)throw Error(`Missing child payload: ${key}`);payload[key]=result;
           }
-          this.submit({definition:step.definition,source:text(this.evalInternal(step.source,ctx)),target:text(this.evalInternal(step.target,ctx)),speed:number(this.evalInternal(step.speed,ctx)),payload});break;
+          this.submit({definition:step.definition,source:text(this.#evalInternal(step.source,ctx)),target:text(this.#evalInternal(step.target,ctx)),speed:number(this.#evalInternal(step.speed,ctx)),payload});break;
         }
         case'decision':{if(!step.choices.length)throw Error('Decision has no choices');op.waiting={prompt:step.prompt,choices:Object.freeze([...step.choices]),effects:step.onChoice,handlerOwner:owner,remaining:effects.slice(i+1)};
           op.state='waiting';this.trace(`${op.id} waiting: ${step.prompt}`);return;}
         case'submitTargets':throw Error('Multi-target submissions require the Encounter scheduler');
         case'applyCondition':{
-          const id=text(this.evalInternal(step.id,ctx)),source=step.source?text(this.evalInternal(step.source,ctx)):op.id;
+          const id=text(this.#evalInternal(step.id,ctx)),source=step.source?text(this.#evalInternal(step.source,ctx)):op.id;
           this.applyCondition({id,source,definition:step.definition});break;
         }
-        case'tickConditions':{this.advanceConditions(text(this.evalInternal(step.event,ctx)));break;}
+        case'tickConditions':{this.advanceConditions(text(this.#evalInternal(step.event,ctx)));break;}
         case'cancel':op.state='cancelled';return;
       }
     }
@@ -1015,7 +1015,7 @@ export class Engine {
               }
               if(op.handlerIndex<op.plan.length){
                 const id=op.plan[op.handlerIndex++],h=this.#handlersStore.get(id);
-                if(h&&this.active(h.owner)&&(!h.when||Boolean(this.evalInternal(h.when,{op,self:h.owner})))){
+                if(h&&this.active(h.owner)&&(!h.when||Boolean(this.#evalInternal(h.when,{op,self:h.owner})))){
                   this.transaction(()=>this.effects(op,h.owner,h.effects));
                 }
               }else{op.triggerIndex++;op.handlerIndex=0;op.plan=undefined;}

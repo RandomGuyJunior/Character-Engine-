@@ -1,0 +1,101 @@
+# Character Studio and local account prototype (v0.22)
+
+## What starts now
+
+Run `npm.cmd install`, then `npm.cmd run web` in Windows PowerShell.
+Open **http://localhost:4173/**. The root now opens the account-first
+**Character Studio** instead of the static Fire Strike example. The old
+examples remain at `/web/index.html`, `/web/editor.html`, and
+`/web/parties.html`.
+
+The workspace deliberately uses the Visual Composer's charcoal, warm amber,
+subtle bronze borders, serif headlines, and restrained typography. The
+toolbar switches between complete light and dark palettes. No account
+passwords are stored in browser storage; only the non-sensitive theme choice
+is remembered locally.
+
+## User workflow
+
+1. Register a **local development** account and sign in.
+2. View character cards belonging to that account.
+3. Create or select a character. Every character has a stable random ID,
+   distinct display name, revision, separate Engine save and a presentation.
+4. Click **Edit Mode**. The interface exposes a property tree, `+ Add`
+   property and `+ UI Element`, plus add/rename/remove tab actions.
+5. Select a **property** to rename/reparent/remove it; edit arbitrary
+   typed field values, formulas (expression AST JSON), metadata, and add/remove
+   subfields. Parent/child structure uses the Engine's own hierarchy.
+6. Select a **sheet element**, on-screen or via the inspector, to edit type,
+   label, main field binding, maximum field, description, tooltip, display
+   ordering, click-to-expand behavior, icon, text template, grid span, and
+   position. The advanced JSON inspector exposes additional supported
+   `ElementSpec` options like selector collections, visibility, children
+   and game commands.
+7. In view mode, card tooltips are available by hover/focus and cards with
+   expansion enabled can show property fields, dependent child element values,
+   and collection member names. The sheet uses values calculated by that
+   character's Engine.
+
+The Editor updates one character at a time. A command is submitted with the
+character's last-known revision. The service validates ownership and
+rejects outdated revisions with HTTP 409 instead of overwriting another edit.
+A failed batch is never written to disk. Sheets are persisted separately
+from a character's game data.
+
+## Local account and password storage — not public production auth
+
+The development HTTP service listens on `127.0.0.1:4173`. Users live in the
+gitignored `.ajourney-dev-data/accounts.json`. Passwords are individually
+salted, hashed with Node's asynchronous scrypt (N=32768, r=8, p=1), and
+compared using timing-safe equality. Browser cookies contain only a
+random 256-bit opaque session token: sessions are held in server memory,
+and cookies are `HttpOnly`, `SameSite=Strict`, with a maximum age of
+seven days. The HTTP development cookie does not use `Secure` because this
+local server is not TLS. Login has a limited in-memory brute-force throttle,
+and write requests are checked for same-origin browser context. JSON requests
+are size/shape bounded. The service uses a serialized in-process mutation
+queue and a temporary-file rename for storage writes.
+
+**This is a functional, security-conscious LOCAL DEVELOPMENT demonstration,
+not an internet-deployable account service.** It deliberately does not
+provide public networking, TLS termination, vetted framework session
+management, database transactions, distributed locking, persistent
+rate-limit enforcement, account recovery, email verification, multi-device
+session management, admin audit logs, backup/restore, penetration testing,
+or production threat modeling.
+
+Never expose this port publicly. Never enter a real reused password.
+For production, place the same account/character ownership contract behind
+a maintained authentication provider or security-reviewed identity service,
+a transactional database (for example PostgreSQL), encrypted transport with
+secure cookies, authenticated GM permissions, idempotency controls, and
+operational security monitoring. Do not replace this disclaimer with a
+production-ready badge until those controls are tested.
+
+**Game time is entirely separate.** Account session expiration uses server
+time; game conditions and actions still only advance through explicit
+Encounter game events and rounds. There are no offline character effects.
+
+## Design constraints and known gaps
+
+- Engine state stays one-per-character. An account owns a collection of
+  independent character records, not Engine copies for every UI tab.
+- Sheets are configurable presentations of that character; no character
+  value is stored in a sheet layout. The initial app supports one associated
+  sheet per character; multiple independent sheet views remain future work.
+- The account JSON file is only a small single-process development store;
+  its full-record rewrite and rehydration of a complete Engine on every
+  editing request are **not** the intended production performance model.
+  A production Character Manager should keep active character Engines
+  loaded, persist revisions transactionally, and unload inactive ones.
+- UI fields and layouts are editable today; general-purpose authoring of
+  every RuleDefinition, Modifier, Event, Handler, and complex Encounter
+  action still needs a dedicated rules editor.
+- An advanced element JSON editor is available, but arbitrary untrusted
+  visual HTML/CSS/SVG must be separately sanitized and approved. The
+  character editor uses text-based rendering, not user-generated raw HTML.
+- Authentication, concurrency and data integrity need deployment-scale
+  verification; actual browser E2E and accessibility tests remain open.
+
+See [Production Readiness](PRODUCTION_READINESS.md),
+[Design Alignment](DESIGN_ALIGNMENT.md), and [Developer API](API.md).

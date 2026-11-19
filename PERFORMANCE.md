@@ -1,4 +1,4 @@
-# Ajourney Engine — performance and reproducibility (v0.20)
+# Ajourney Engine — performance and reproducibility (v0.21)
 
 **Scope:** benchmark-backed engineering baseline, not a claim of production performance. Historical results below were measured on earlier builds; only the commands below describe the current repository. Node.js benchmarks do **not** measure browser animation frame times, GPU workload, accessibility or low-end device responsiveness.
 
@@ -75,6 +75,12 @@ Save/import validation is a cold-path, bounded iterative traversal with a defaul
 ## Party and round performance (v0.20)
 
 A party stores only character IDs and overview configuration. A GM overview field read goes directly to the owned character Engine, while an initiative round transition touches only its participating actor Engines. Sorting initiative is O(participants log participants), membership lookup uses indexes, and condition expiry ticks use event-indexed condition sets. Browser GUI and multiplayer benchmarks are **not** yet measured; do not infer throughput from test counts.
+
+## Encapsulation performance (v0.21)
+
+Internal property, modifier and handler lookups keep direct access to private indexed Maps. Public `require()` and inspection collections now return **detached copies**, so obtaining every property snapshot costs O(character property count) in both allocations and traversal; this is an explicit *external inspection* boundary, not a calculation hot path. Encounter uses targeted `getHandler()` and membership lookup methods rather than cloning whole registries for each operation. Library instantiation reads its private definition catalog directly.
+
+**To validate for production:** benchmark memory and p95/p99 under realistic repeated external API reads, large character imports, GM party overview updates and concurrent Encounter turns. Synthetically fast prior workloads are not production guarantees.
 
 ## Profiling priorities
 

@@ -1,4 +1,4 @@
-# Merging and Conditions (current v0.14)
+# Merging and Conditions (current v0.16)
 
 Binary stacking and temporary conditions share one **source-preserving contribution registry**. They are independent of character-property hierarchy and do not duplicate property objects per condition.
 
@@ -61,6 +61,35 @@ engine.removeCondition('ward_001'); // cleans up its contribution
 
 A condition can have multiple contributions to different merge groups. Each instance expires independently, even when it merges into a stronger effective result. Duration `event` names are game-defined, e.g. `turn_end`, `round`, or `long_rest`. No automatic clock is hardcoded into the engine.
 
+### Reapplying existing condition instances (v0.16)
+
+A definition can configure what happens when the **same instance ID and definition** are applied again:
+
+| `reapply` value | Behavior |
+| --- | --- |
+| `reject` (default) | Existing duplicate-ID error; original instance untouched |
+| `refresh` | Reset remaining ticks to the definition duration or explicit `remaining` |
+| `extend` | Add the supplied/default duration to the existing remaining ticks |
+| `replace` | Transactionally remove and recreate this instance with its new source and duration |
+
+Example:
+
+```ts
+engine.registerCondition({
+  id:'slow',
+  contributions:[],
+  duration:{event:'turn_end',ticks:3},
+  reapply:'refresh'
+});
+engine.applyCondition({id:'slow_on_target',definition:'slow',source:'caster'});
+engine.advanceConditions('turn_end'); // 2 ticks remaining
+engine.applyCondition({id:'slow_on_target',definition:'slow',source:'caster'}); // 3 again
+```
+
+`refresh` and `extend` require a timed definition and the **same source ID**; their update only journals the remaining duration and does not recreate any modifier, handler, suppression or merged contribution. They preserve inactive/suppressed state. `replace` can switch source and restores all previous state on transactional failure; the recreated instance is active.
+
+Different instance IDs are **always separate, accumulating contributions**, even when they share a definition. `reapply` does not pick a stronger definition or convert one source into another. Strongest-of-distinct-instances, custom reapplication precedence and richer duration clocks are not implemented.
+
 ### Operations can apply or advance conditions
 
 Both single-Engine actions and multi-character Encounter actions accept these new declarative effects:
@@ -108,7 +137,7 @@ The registry stores condition instances and duration state; the character engine
 | `engine.merging.value(groupId)` | Read the cached effective Potency |
 | `engine.merging.count(groupId)` | Count registered contributions |
 | `registerCondition(def)` | Install a reusable temporary-condition definition |
-| `applyCondition({id,definition,source,remaining?})` | Apply one independent condition instance |
+| `applyCondition({id,definition,source,remaining?})` | Apply or reapply according to the definition's declared policy |
 | `removeCondition(id)` | Remove instance and all its contributions |
 | `setConditionActive(id,boolean)` | Suppress/restore without losing remaining duration |
 | `advanceConditions(event)` | Decrement only conditions indexed for the matching event |
@@ -125,7 +154,7 @@ The registry is persisted with `engine.exportCharacter()` and `engine.exportGame
 - Merging avoids repeated processing of many identical source handlers: register one *effective* response handler that reads the merged output field.
 - Suppressed conditions continue their timers, by the current rule. This can be extended with per-condition expiration policies.
 - Only **binary Potency stacking** is implemented in this module. The generic architecture can support other strategies in the future.
-- This condition runtime now supports condition-owned temporary **modifiers**, **property suppressions**, and **operation response handlers**, as well as merged contributions and tick-based expiration. It does **not** yet implement general reapplication/stacking policies, conditional-duration clocks, simultaneous multi-character transactions, or arbitrary future effect types.
+- This condition runtime now supports condition-owned temporary **modifiers**, **property suppressions**, and **operation response handlers**, as well as merged contributions and tick-based expiration. It supports same-instance reject/refresh/extend/replace and independent stacking by distinct IDs, but does **not** implement strongest/across-definition precedence, conditional-duration clocks, action-wide multi-character atomicity, or arbitrary future effect types.
 - Public registry Maps are private to reduce the chance of bypassing bookkeeping; all engine mutations should use documented methods.
 
 See [the full API guide](API.md), [current requirements](REQUIREMENTS.md) and [the roadmap](../ROADMAP.md).

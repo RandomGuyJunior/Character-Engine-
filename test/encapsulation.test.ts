@@ -134,3 +134,32 @@ test('safe action replacement rejects active queued use, but permits idle update
  assert.equal(encounter.run().status,'idle');
  assert.equal(engine.read('stats.hp'),8);
 });
+
+test('private state is not reachable as an ordinary JavaScript property',()=>{
+ const engine=new Engine(),encounter=new Encounter('privacy');
+ const library=new Library();
+ for(const internal of ['propertiesStore','modifiersStore','handlersStore','operationsStore'])
+  assert.equal(Object.hasOwn(engine,internal),false,internal);
+ for(const internal of ['characterStore','groupStore','actionStore','operationStore'])
+  assert.equal(Object.hasOwn(encounter,internal),false,internal);
+ assert.equal(Object.hasOwn(library,'definitionStore'),false);
+});
+test('wide container transfers never materialize public whole-character snapshots',()=>{
+ const engine=new Engine();
+ engine.addMany([
+  {id:'root',fields:{mass:{type:'number',value:0}}},
+  {id:'left',parent:'root',fields:{mass:{type:'number',value:0}}},
+  {id:'right',parent:'root',fields:{mass:{type:'number',value:0}}},
+  ...Array.from({length:400},(_,i)=>({
+   id:'item_'+i,parent:'left',fields:{mass:{type:'number',value:1}}
+  }))
+ ]);
+ // A full-record public inspection must not be on this aggregate hot path.
+ Object.defineProperty(engine,'properties',{get(){throw Error('Full Map snapshot on hot path');}});
+ const containers=new ContainerRuntime(engine,{version:1,aggregates:[{id:'load',sourceField:'mass'}],constraints:[]});
+ for(let i=0;i<100;i++)engine.move('item_'+i,'right');
+ assert.equal(containers.total('root','load'),400);
+ assert.equal(containers.total('left','load'),300);
+ assert.equal(containers.total('right','load'),100);
+ containers.dispose();
+});

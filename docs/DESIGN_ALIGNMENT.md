@@ -20,7 +20,7 @@ This is the current implementation-to-design map. The design is based on our cha
 | Visuals are customizable rather than magic-circle/chain types | Generic `CompositionRuntime`, `DOMComposition`, `CompositionEditor`; legacy v0.12 visual demo retained | Implemented foundation; authoring remains basic |
 | Containers own direct contents; items do not store full ancestor chains | Existing Engine `parent` index and `children` Set remain synchronized through APIs | Implemented structure; direct public mutation protection incomplete |
 | Recursive aggregate load must be cached and optional child contribution excluded | `ContainerRuntime` with generic numeric source fields, cached subtree sums, optional per-node child inclusion | Initial implementation |
-| A cart or arbitrary container can reject a proposed move using conditions | Declarative `insert`/`remove`/`state` expressions, proposed aggregate context, guarded Engine add/move | Initial implementation; state violations after a later weight change are reported |
+| A cart or arbitrary container can reject a proposed move using conditions | Declarative `insert`/`remove`/`state` expressions, proposed aggregate context, guarded Engine add/move/remove | Initial implementation; state violations after a later weight change are reported |
 | Performance and correctness take priority over ornamental functionality | Targeted dependency/index maintenance, bounded editor history, no engine work per animation frame, tests/benchmarks | Ongoing; do not claim maximum optimality |
 
 ## Explicitly not yet complete
@@ -31,7 +31,7 @@ The design is broader than the present implementation. The remaining work is rec
 2. **Computation:** branch-aware dynamic dependencies, compiler/VM evaluation only if benchmarked faster, highly blocked queue wake-up indexing.
 3. **Generic aggregation:** custom merge strategies and hierarchy reducers beyond additive sum; incremental source changes under every possible calculated/conditional branch; configurable source ownership policies.
 4. **Conditions:** refresh/extend/replace/strongest/reapplication behavior, more expiration policies and consistent multiplayer state.
-5. **Container policies:** removal authorization, concurrent moves, arbitrary reducer semantics, and stronger save-format/authorization guarantees. Cached sum and proposed rejection do not imply that all physical inventory rules are implemented.
+5. **Container policies:** async/multiuser authorization, concurrent moves, arbitrary reducer semantics, and stronger save-format/authorization guarantees. Cached sum and proposed rejection do not imply that all physical inventory rules are implemented.
 6. **Visual editor and browser:** parameterized reusable components, real graphical timeline/shape editing, DOM-diff preview, browser E2E, GPU and accessibility profiling.
 7. **Persistence:** secure/untrusted input handling, version migrations and deterministic replay.
 

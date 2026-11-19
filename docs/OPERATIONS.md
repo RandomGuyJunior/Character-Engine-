@@ -1,4 +1,4 @@
-# Named actions and the shared operation scheduler (current v0.14; introduced v0.11)
+# Named actions and the shared operation scheduler (current v0.18; introduced v0.11)
 
 ## Terminology and ownership
 
@@ -107,6 +107,14 @@ By default, `waitingPolicy:'halt'` returns to the caller immediately when a hand
 - When the maximum ancestry depth is exceeded, submission fails and the originating handler enters the existing retryable error state, instead of spawning an unbounded queue.
 - `exportSession()` stores unfinished operations, cursors, decisions, queue ordering, queue-wide filter definitions, waiting policy, ancestry metadata and depth limit. `restoreSession()` rejects changed action definitions, policies, target groups, and incompatible response plans instead of guessing.
 
+## Whole-action atomicity (v0.18)
+
+Declare `transaction:'atomic'` on an `EncounterAction` when all its stages and targets must succeed or fail together. The Encounter coordinates participating character Engines once, delays observers until successful commit and restores prior state if any stage, handler, target or commit-time event fails.
+
+For performance and consistent scheduler semantics, atomic actions are **synchronous and bounded**: no `decision`, `submit`, `submitTargets` or `cancel` effects in stages or target-owned handlers. Keep normal interruptible/reaction-based actions on the default `transaction:'sequential'`. `maxAtomicWork` defaults to 10,000 work units (selected target visits and effect evaluations); it can be configured in Encounter options and is checked during restoration.
+
+A full transaction spanning multiple turns, user decisions, reactions or remote workers is **not** implemented. That requires explicit durable compensation/commit semantics rather than holding transactions open while waiting.
+
 ## Tests
 
 - `test/world-queue.test.ts`: Event → shared queue, counterattack preemption, setup barriers, rollback, unbinding.
@@ -118,7 +126,7 @@ By default, `waitingPolicy:'halt'` returns to the caller immediately when a hand
 ## Remaining restrictions
 
 - A **handler's effect list** is one scheduling step: nested priority is reevaluated at handler boundaries, not after each individual effect.
-- Cross-character rollback applies to one effect list, **not** across a complete multi-stage action.
+- Default sequential actions commit each effect list; opt-in atomic actions can roll back **all selected targets and stages**, provided they do not contain direct scheduler controls/decisions. Long-running resumable action atomicity remains unsupported.
 - Actor permission management, simultaneous-stage semantics, asynchronous input coordination, generalized declarative queue subscriptions, and deterministic replay streams still require more work.
 - Public map encapsulation and adversarial untrusted-input validation are not production-complete.
 - Eligibility predicates are rechecked as needed; many blocked operations can cause a linear scan. Normal all-eligible execution retains priority-heap behavior.

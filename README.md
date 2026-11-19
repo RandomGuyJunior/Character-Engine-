@@ -1,4 +1,4 @@
-# Ajourney Character Engine — v0.17
+# Ajourney Character Engine — v0.18
 
 A framework-independent TypeScript prototype for **configurable RPG character state, incremental calculations, events, operations, and presentation**. Game-specific rules (attributes, damage types, Origins, inventory policies) are data, not hardcoded engine types.
 
@@ -51,7 +51,7 @@ The implemented capabilities and remaining gaps are traced in [Design alignment]
 
 **Important distinctions:** Property `parent`/`children` express a hierarchy and are not the same as the `owner` relation. Inventory and capacity behavior are **opt-in generic configuration**, not hardcoded kilogram, item, vehicle, or equipment rules. `ContainerRuntime` uses existing direct `children` and indexed `parent` membership; arbitrary custom reducers and multiplayer admission authorization remain future work. The original browser inventory demo still uses ordinary custom fields.
 
-For an attached actor, character-originated operation commands are routed to its **Encounter** scheduler; the attached Engine cannot silently run a separate local operation queue. A reaction's higher Speed is considered at handler boundaries, **not** between individual effects in one atomic effect list.
+For an attached actor, character-originated operation commands are routed to its **Encounter** scheduler; the attached Engine cannot silently run a separate local operation queue. A reaction's higher Speed is considered at handler boundaries for **sequential** actions. Opt-in `transaction:'atomic'` actions instead resolve all stages/targets as one coordinated commit without player-decision or direct queue-control effects.
 
 ## User interfaces and examples
 
@@ -82,8 +82,8 @@ The editor and browser demos are prototypes. Passing TypeScript tests and JavaSc
 
 ## Validation and performance
 
-`npm test` runs the **current** suite, not a fixed historical test count. The v0.17 CI run passed **208 tests** (v0.16 baseline: 195), including randomized container aggregation checks and the earlier 5,000-edit document stress test. The editor benchmark measured 4,000 updates to a 3,000-node document in approximately **595 ms** on one GitHub runner (about 149 microseconds per edit). These are **workload-specific measurements**, not guaranteed latency or GPU results.
+`npm test` runs the **current** suite, not a fixed historical test count. The v0.18 CI run passed **218 tests** (v0.16 baseline: 195), including randomized container aggregation checks and the earlier 5,000-edit document stress test. The editor benchmark measured 4,000 updates to a 3,000-node document in approximately **595 ms** on one GitHub runner (about 149 microseconds per edit). These are **workload-specific measurements**, not guaranteed latency or GPU results.
 
 The character Engine never runs animation frames in the recommended composition architecture. `DOMComposition` delegates animation to the Web Animations API, while value bindings subscribe to targeted Presentation changes. See [Performance](PERFORMANCE.md) for limitations and measurement instructions.
 
-The repository has no external runtime npm dependencies. It does **not** yet guarantee action-wide multi-stage rollback, complete mutable-state encapsulation, cross-version schema migrations, advanced condition precedence and conditional expiry policies, arbitrary hierarchical reducers/concurrent container authorization, or safe execution of arbitrary untrusted visual assets.
+The repository has no external runtime npm dependencies. It provides opt-in bounded atomic action resolution, but does **not** yet guarantee suspended/reaction-spanning action rollback, complete mutable-state encapsulation, cross-version schema migrations, advanced condition precedence and conditional expiry policies, arbitrary hierarchical reducers/concurrent container authorization, or safe execution of arbitrary untrusted visual assets.

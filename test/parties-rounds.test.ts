@@ -14,13 +14,16 @@ function character(hp=20,initiative=0,deftness=10){
  engine.registerCondition({id:'burning',contributions:[],duration:{event:'round',ticks:3}});
  return engine;
 }
-const characters=new Map<string,Engine>([
- ['a',character(17,4,14)],['b',character(12,9,12)],
- ['c',character(20,7,16)],['d',character(19,3,10)],
- ['e',character(11,6,9)]
-]);
-const byId=(id:string)=>{const e=characters.get(id);if(!e)throw Error('Unknown '+id);return e;};
+const makeResolver=()=>{
+ const characters=new Map<string,Engine>([
+  ['a',character(17,4,14)],['b',character(12,9,12)],
+  ['c',character(20,7,16)],['d',character(19,3,10)],
+  ['e',character(11,6,9)]
+ ]);
+ return (id:string)=>{const e=characters.get(id);if(!e)throw Error('Unknown '+id);return e;};
+};
 function setup(){
+ const byId=makeResolver();
  const parties=new PartyRegistry();
  parties.create({id:'heroes',name:'Heroes',initiative:'party',members:['a','b'],
   overview:[{id:'health',label:'Health',path:'stats.hp',maximumPath:'stats.maxHp'}]});
@@ -29,10 +32,10 @@ function setup(){
  const rounds=new EncounterRounds(encounter);
  rounds.attachParty(parties.require('heroes'),byId);
  rounds.attachParty(parties.require('enemies'),byId);
- return {parties,encounter,rounds};
+ return {parties,encounter,rounds,byId};
 }
 test('party overview reads chosen fields only and changes never duplicate character state',()=>{
- const {parties}=setup();
+ const {parties,byId}=setup();
  assert.deepEqual(parties.overview('heroes',byId),[
   {id:'a',values:{health:{value:17,maximum:20}}},
   {id:'b',values:{health:{value:12,maximum:20}}}
@@ -87,6 +90,7 @@ test('Ajourney party-owned slots are ranked by individual rolls but reassigned e
  assert.equal(rounds.turns()[0].rolledBy,'b','initiative order remains stable');
 });
 test('normal initiative pins actors to their rolled positions; configurable low-first and tie break',()=>{
+ const byId=makeResolver();
  const encounter=new Encounter('normal');
  const rounds=new EncounterRounds(encounter);
  rounds.attachCharacter('a',byId('a'));rounds.attachCharacter('b',byId('b'));
@@ -100,13 +104,14 @@ test('normal initiative pins actors to their rolled positions; configurable low-
  assert.equal(rounds.currentTurn()?.assigned,'a');
  const different=new Encounter('ties');
  const tieRounds=new EncounterRounds(different);
- tieRounds.attachCharacter('a',byId('a'));tieRounds.attachCharacter('b',byId('b'));
+ const tieById=makeResolver();
+ tieRounds.attachCharacter('a',tieById('a'));tieRounds.attachCharacter('b',tieById('b'));
  const ties=tieRounds.start({source:{kind:'provided'},order:'highest',
   ties:[{path:'stats.deftness',order:'highest'}]},{a:12,b:12});
  assert.deepEqual(ties.map(s=>s.rolledBy),['a','b']);
 });
 test('mixed party and individual initiative in one encounter',()=>{
- const {rounds,encounter}=setup();
+ const {rounds,encounter,byId}=setup();
  rounds.attachCharacter('e',byId('e'));
  const slots=rounds.start({source:{kind:'provided'},order:'highest'},{
   a:10,b:20,c:15,d:5,e:17
@@ -116,9 +121,9 @@ test('mixed party and individual initiative in one encounter',()=>{
  assert.equal(slots[1].assigned,'e');
 });
 test('round ticks conditions exactly once per actor and only at full round boundary',()=>{
+ const {rounds,byId}=setup();
  const e=byId('a');
  e.applyCondition({id:'test_round_a',definition:'burning',source:'fire'});
- const {rounds}=setup();
  rounds.start({source:{kind:'provided'},order:'highest'},{a:4,b:3,c:2,d:1});
  assert.equal(e.merging.getCondition('test_round_a')?.remaining,3);
  assert.throws(()=>rounds.nextRound(),/Finish all/);
@@ -154,8 +159,9 @@ test('round snapshot restores mid-round assignment and strict participant owners
  const p=new PartyRegistry();
  p.create({id:'heroes',name:'Heroes',initiative:'party',members:['a','b'],overview:[]});
  p.create({id:'enemies',name:'Enemies',initiative:'party',members:['c','d'],overview:[]});
- rounds2.attachParty(p.require('heroes'),byId);
- rounds2.attachParty(p.require('enemies'),byId);
+ const restoreById=makeResolver();
+ rounds2.attachParty(p.require('heroes'),restoreById);
+ rounds2.attachParty(p.require('enemies'),restoreById);
  rounds2.restore(JSON.parse(JSON.stringify(snapshot)));
  assert.equal(rounds2.round,1);
  assert.equal(rounds2.currentTurn()?.assigned,'a');
@@ -165,11 +171,13 @@ test('round snapshot restores mid-round assignment and strict participant owners
  assert.equal(rounds2.nextRound(),2);
  const bad=structuredClone(snapshot);bad.slots[1].owner={kind:'party',id:'enemies'};
  const third=new Encounter('arena'),rounds3=new EncounterRounds(third);
- rounds3.attachParty(p.require('heroes'),byId);rounds3.attachParty(p.require('enemies'),byId);
+ const thirdById=makeResolver();
+ rounds3.attachParty(p.require('heroes'),thirdById);rounds3.attachParty(p.require('enemies'),thirdById);
  assert.throws(()=>rounds3.restore(bad),/Invalid round slot/);
  assert.equal(rounds3.started,false);
 });
 test('all-party attachment is atomic on a failing participant and no duplicates in one Encounter',()=>{
+ const byId=makeResolver();
  const registry=new PartyRegistry();
  registry.create({id:'first',name:'First',initiative:'party',members:['a','missing'],overview:[]});
  registry.create({id:'second',name:'Second',initiative:'party',members:['a'],overview:[]});

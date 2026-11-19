@@ -167,7 +167,7 @@ function render(){
  $('editing-banner').hidden=!state.edit;
  $('property-explorer').hidden=!state.edit;
  $('inspector').hidden=!state.edit;
- $('add-element').hidden=!state.edit;
+ for(const id of ['add-element','add-tab','rename-tab','remove-tab'])$(id).hidden=!state.edit;
  $('edit-guidance').hidden=!state.edit;
  renderPropertyTree();renderTabs();renderSheet();renderInspector();
 }
@@ -438,6 +438,28 @@ function renderElementInspector(host,spec){
    return mutate({kind:'element.update',element});
   },{multiline:true,rows:12});
 }
+$('add-tab').addEventListener('click',async()=>{
+ const title=prompt('New tab title','New tab');
+ if(title===null)return;
+ try{
+  const id='tab_'+crypto.randomUUID().slice(0,8);
+  await mutate({kind:'tab.add',id,title});
+  state.tab=id;render();
+ }catch(e){notify(e.message,true);}
+});
+$('rename-tab').addEventListener('click',async()=>{
+ const current=state.presentation.tabs.get(state.tab);
+ if(!current)return;
+ const title=prompt('Rename tab',current.title);if(title===null)return;
+ try{await mutate({kind:'tab.rename',id:state.tab,title});}catch(e){notify(e.message,true);}
+});
+$('remove-tab').addEventListener('click',async()=>{
+ const current=state.presentation.tabs.get(state.tab);
+ if(!current)return;
+ if(!confirm('Remove tab "'+current.title+'"? It must be empty first.'))return;
+ try{await mutate({kind:'tab.remove',id:state.tab});state.tab='overview';render();}
+ catch(e){notify(e.message,true);}
+});
 $('add-property').addEventListener('click',async()=>{
  try{
   const id=prompt('Unique property ID, e.g. might or inventory.sword');

@@ -1,4 +1,4 @@
-# Design requirements and acceptance matrix (v0.12)
+# Design requirements and acceptance matrix (v0.13)
 
 Source of truth: our Ajourney character-engine design decisions, plus the actual current code. **Implemented** does not mean formally verified; verification status is tracked separately. The prior verified v0.11 scheduler suite passed **150 of 150 tests**. v0.12 visual-runtime verification is tracked separately; passing tests establish specific behavior, not formal proof.
 
@@ -33,7 +33,7 @@ Status definitions: **Implemented** = code exists for the agreed central behavio
 | Character and operation save/load | Partial | JSON snapshots, cursors, plans, timers; no general migrations | Save at every runtime state and deterministic replay |
 | Strong API encapsulation/untrusted data validation | Partial | AST/payload validation; many public mutable Maps remain | Reject malformed/cyclic/oversized snapshots and direct writes |
 | UI tabs, bindings, selectors, layouts, themes | Implemented | \`Presentation\`; minimal web renderer | Browser E2E bind/unbind and moving UI elements |
-| Visual effects and interactive unlocks | Partial | Renderer-independent runtime plus SVG demo now support glowing connectors, chains, circles and multi-click unlocks; general choreography and particles still missing | Browser E2E visual parity, reduced motion, repeated clicks and frame budgets |
+| Configurable visual effects and interactive unlocks | Partial | Generic composition nodes, bindings, tracks, timelines and triggers use native browser animation; authoring tools and E2E profiling still missing | Native keyframes, arbitrary SVG, transactional unlock, browser E2E and frame budgets |
 | Measured optimization and leak freedom | Partial | Synthetic benchmarks and bounded log/queue | p50/p95/p99, GC, low-end devices; reference parity |
 | Deterministic randomized CI and replay seeds | Partial | Seeded merger and queue tests introduced | All subsystems property-based fuzzed and shrunk |
 | Cross-version schema migrations | Not implemented | Snapshot version 1, rejects incompatible plans | Upgrade old saves without changing game meaning |
@@ -59,6 +59,10 @@ Status definitions: **Implemented** = code exists for the agreed central behavio
 - Browser renderer caches path samples at layout/resize; core-engine fields are never read per animation frame.
 - Added visual state, persistence and 500-effect no-engine-read tests. Actual browser/GPU performance and accessible UI testing remain outstanding.
 - See [VISUAL.md](VISUAL.md) for design boundaries and renderer guidance.
+
+## v0.13 configurable composition
+
+The v0.12 special-case effects have been retained for compatibility and replaced as the recommended architecture by generic `CompositionRuntime` and `DOMComposition`. Creators define HTML/SVG nodes, value mappings, animation tracks, timelines and interaction rules in structured data. Keyframe animation uses native Web Animations, not character calculation. See [COMPOSITION.md](COMPOSITION.md).
 
 ## Priority and delivery gates
 

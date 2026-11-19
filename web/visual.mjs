@@ -50,13 +50,13 @@ const panel=$('trails'),circleLayer=$('circles'),chainLayer=$('chains');
 const elementCenter=(id)=>{const node=nodes[id],r=node.getBoundingClientRect(),s=stage.getBoundingClientRect();
  return {x:r.left-s.left+r.width/2,y:r.top-s.top+r.height/2};};
 function geometry(){
- const rect=stage.getBoundingClientRect();svg.setAttribute('viewBox',\`0 0 \${rect.width} \${rect.height}\`);
+ const rect=stage.getBoundingClientRect();svg.setAttribute('viewBox',`0 0 ${rect.width} ${rect.height}`);
  panel.replaceChildren();circleLayer.replaceChildren();chainLayer.replaceChildren();drawing={};
  for(const [id,a,b] of [['path-one','origin','first'],['path-two','first','second'],['path-three','origin','bound']]){
   const u=elementCenter(a),v=elementCenter(b),dx=v.x-u.x,dy=v.y-u.y;
   const side=id==='path-three'?-1:1;
   const cx=(u.x+v.x)/2+dy*.12*side,cy=(u.y+v.y)/2-dx*.12*side;
-  const d=\`M \${u.x} \${u.y} Q \${cx} \${cy} \${v.x} \${v.y}\`;
+  const d=`M ${u.x} ${u.y} Q ${cx} ${cy} ${v.x} ${v.y}`;
   const engraved=svgEl('path',{d,class:'trail-engraved'},panel);
   const halo=svgEl('path',{d,class:'trail-glow',pathLength:1,'stroke-dasharray':1,'stroke-dashoffset':1},panel);
   const filled=svgEl('path',{d,class:'trail-fill',pathLength:1,'stroke-dasharray':1,'stroke-dashoffset':1},panel);
@@ -76,8 +76,8 @@ function geometry(){
  const bound=elementCenter('bound'),chains=svgEl('g',{},chainLayer);
  for(let i=-1;i<=1;i++){
   const off=i*17;
-  svgEl('path',{d:\`M \${bound.x-67} \${bound.y+off-45} L \${bound.x+67} \${bound.y+off+45}\`,class:'chain-mark'},chains);
-  svgEl('path',{d:\`M \${bound.x-67} \${bound.y+off+45} L \${bound.x+67} \${bound.y+off-45}\`,class:'chain-mark'},chains);
+  svgEl('path',{d:`M ${bound.x-67} ${bound.y+off-45} L ${bound.x+67} ${bound.y+off+45}`,class:'chain-mark'},chains);
+  svgEl('path',{d:`M ${bound.x-67} ${bound.y+off+45} L ${bound.x+67} ${bound.y+off-45}`,class:'chain-mark'},chains);
  }
  drawing['binding-chains']={chains};
  renderAll();
@@ -99,20 +99,20 @@ function apply(id,time){
   const visible=v.visible&&v.progress>0;
   for(let i=0;i<g.arcs.length;i++)g.arcs[i].style.strokeDashoffset=String(1-Math.min(1,Math.max(0,v.progress*4-i)));
   g.ring.style.opacity=visible?'1':'0';
-  g.ring.setAttribute('transform',\`rotate(\${v.phase*360} \${g.center.x} \${g.center.y})\`);
+  g.ring.setAttribute('transform',`rotate(${v.phase*360} ${g.center.x} ${g.center.y})`);
  }
  if(id==='binding-chains')g.chains.style.opacity=v.visible?String(v.progress):'0';
  if(id==='break-seal'){
   const el=$('seal-button');el.classList.toggle('finished',v.completed);
   $('seal-icon').textContent=v.completed?'✦':'⛓';
-  $('seal-label').textContent=v.completed?'The seal has awakened':\`Fracture the seal · \${Math.round(v.target*5)} / 5\`;
-  el.setAttribute('aria-label',v.completed?'Core awakened':\`Break seal: \${Math.round(v.target*5)} of 5 presses\`);
+  $('seal-label').textContent=v.completed?'The seal has awakened':`Fracture the seal · ${Math.round(v.target*5)} / 5`;
+  el.setAttribute('aria-label',v.completed?'Core awakened':`Break seal: ${Math.round(v.target*5)} of 5 presses`);
  }
 }
 function renderAll(){for(const id of ['path-one','path-two','path-three','core-circle','binding-chains','break-seal'])apply(id,currentTime);updateStatus();}
 function updateStatus(){
- $('progress-value').textContent=\`\${Math.round(Number(engine.read('core.progression'))*100)}%\`;
- $('debug-state').textContent=\`Core progress: \${engine.read('core.progression')}\nBound: \${engine.read('core.bound')}\nAwakened: \${engine.read('core.awakened')}\nCharacter revision: \${engine.revision}\`;
+ $('progress-value').textContent=`${Math.round(Number(engine.read('core.progression'))*100)}%`;
+ $('debug-state').textContent=`Core progress: ${engine.read('core.progression')}\nBound: ${engine.read('core.bound')}\nAwakened: ${engine.read('core.awakened')}\nCharacter revision: ${engine.revision}`;
 }
 function schedule(){
  if(raf||document.hidden)return;

@@ -1,4 +1,4 @@
-# Ajourney Engine — performance and reproducibility (v0.15)
+# Ajourney Engine — performance and reproducibility (v0.16)
 
 **Scope:** benchmark-backed engineering baseline, not a claim of production performance. Historical results below were measured on earlier builds; only the commands below describe the current repository. Node.js benchmarks do **not** measure browser animation frame times, GPU workload, accessibility or low-end device responsiveness.
 
@@ -10,7 +10,7 @@
 | Selectors/modifiers | Metadata and watched scalar-field indexes; targeted membership maintenance | Broad selectors necessarily enumerate many candidates |
 | Encounter operations | Binary heap for eligible scheduling; shared queue for attached actors | Blocked-operation eligibility can require scanning; heavy blocked workloads need profiling |
 | Potency merging | Incrementally maintained source contribution weight and cached effective rank | Only binary Potency strategy; source updates and custom aggregates are future work |\n| Hierarchy aggregates | Cached per-node numeric sums, deltas on ordinary moves/field updates | Rare structural and compound changes rebuild; generic reducers and concurrent policies remain unimplemented |
-| Conditions | Indexed expiry by event and source-owned registration cleanup | Not all duration/reapplication policies exist |
+| Conditions | Indexed expiry by event and source-owned registration cleanup; constant-time refresh/extend | Strongest/across-definition and complex duration policies remain unimplemented |
 | Generic visual composition | Indexed Presentation subscriptions and native Web Animations API | Native SVG filter effects may repaint; absence of JavaScript frame loops does not guarantee GPU acceleration |
 | Editor | Copy-on-write collection updates; bounded revision history; preview updates coalesced | Structural/rename/cascade/import operations can scan the whole document; preview reconstruction still costs DOM work |
 

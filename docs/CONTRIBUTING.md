@@ -52,3 +52,5 @@ The documentation checker verifies the root/docs Markdown inventory, relative li
 - Keep gameplay APIs separate from presentation and browser-native animation. Production claims require evidence against [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md). When the hierarchy container system changes, update `docs/CONTAINERS.md`, `docs/DESIGN_ALIGNMENT.md`, tests and benchmark coverage. Do not document a future container aggregate/constraint facility as implemented just because the property hierarchy exists.
 
 There is no background process that autonomously rewrites documentation. Keeping it up to date requires this check in future changes and reviewing semantics together with the code.
+
+For GM party and Encounter round changes, maintain `src/parties.ts`, `src/rounds.ts`, [Party/round API](PARTIES.md), the GM browser prototype, and the matching engine tests. No real-world-time condition progression should be added without a new explicit game design decision.

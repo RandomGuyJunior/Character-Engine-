@@ -2,6 +2,15 @@
 
 This is the **historical changelog**, not the current roadmap. Statements such as “not implemented,” “current limitations,” and historical test counts apply **at the time of that release**. For the present v0.14 state, see [README](README.md), [API](docs/API.md), [Requirements](docs/REQUIREMENTS.md) and [Roadmap](ROADMAP.md).
 
+## v0.17 — transactional savepoint and declarative input hardening
+
+- Aborted transactions now restore their public Engine revision after undo, including nested savepoints and failed event propagation.
+- Duplicate explicitly supplied operation IDs no longer consume Engine or Encounter scheduling sequence numbers.
+- Registered events and event handlers validate triggers, thresholds, policies, command lists and selectors at installation, rejecting malformed data before indexing it.
+- Added independent randomized rollback comparisons, nested container-cache and queue sequence tests, and hostile event-definition tests. First verified CI suite: **208 tests passed**.
+- New [Production Readiness](docs/PRODUCTION_READINESS.md) gate defines open blockers instead of treating a green test count as production certification.
+- Open risks include whole-action atomicity, mutable public Maps, schema migrations and concurrency/security.
+
 ## v0.16 — source-safe condition reapplication
 
 - Introduced per-definition duplicate-instance policies: `reject` (default), `refresh`, `extend`, and `replace`.

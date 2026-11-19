@@ -1,4 +1,4 @@
-# Ajourney Character Engine — design alignment (v0.18)
+# Ajourney Character Engine — design alignment (v0.19)
 
 This is the current implementation-to-design map. The design is based on our character-engine discussions and checked against the repository source and tests. **Do not treat a planned capability as implemented.** Ajourney's game rules are one consumer of a game-agnostic engine, not its hardcoded schema.
 
@@ -33,7 +33,7 @@ The design is broader than the present implementation. The remaining work is rec
 4. **Conditions:** same-instance refresh/extend/replace now implemented; strongest/across-definition reapplication, more expiration policies and consistent multiplayer state remain.
 5. **Container policies:** async/multiuser authorization, concurrent moves, arbitrary reducer semantics, and stronger save-format/authorization guarantees. Cached sum and proposed rejection do not imply that all physical inventory rules are implemented.
 6. **Visual editor and browser:** parameterized reusable components, real graphical timeline/shape editing, DOM-diff preview, browser E2E, GPU and accessibility profiling.
-7. **Persistence:** secure/untrusted input handling, version migrations and deterministic replay.
+7. **Persistence:** v0.19 now preflights character/game/session input shape and resource bounds; deeper semantic verification, migrations and deterministic replay remain.
 
 ## Design invariants to preserve in future changes
 

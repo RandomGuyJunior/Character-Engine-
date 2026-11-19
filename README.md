@@ -1,4 +1,4 @@
-# Ajourney Character Engine — v0.20
+# Ajourney Character Engine — v0.21
 
 A framework-independent TypeScript prototype for **configurable RPG character state, incremental calculations, events, operations, and presentation**. Game-specific rules (attributes, damage types, Origins, inventory policies) are data, not hardcoded engine types.
 
@@ -32,9 +32,15 @@ engine.set('might.value',16);
 console.log(engine.read('modifier.value')); // 3
 ```
 
-## Design fidelity (v0.15)
+## Design fidelity and release scope
 
 The implemented capabilities and remaining gaps are traced in [Design alignment](docs/DESIGN_ALIGNMENT.md). The generic [container and aggregate system](docs/CONTAINERS.md) now provides cached recursive numeric totals, optional child exclusion and declarative insert/remove/state constraints using the existing property hierarchy. A cart's 300 kg limit is **configuration**, not an Engine-defined inventory rule.
+
+## Encapsulated state boundary (v0.21)
+
+Engine properties, indexes, modifiers, handlers, events, operations and registered rules are stored in **runtime-private fields**, with detached inspection snapshots instead of writable public Maps. `Engine.require(id)` returns a defensive copy; modify character state with `add`, `set`, `setFormula`, `move`, `addModifier`, `reviseOperation` and other validated commands. `Encounter` similarly guards roster, groups, action definitions and queued operations; `replaceAction` updates a definition only when it has no pending dependent operation. The Library returns detached definition records.
+
+This reduces accidental state and cache corruption, but **does not implement server-side authorization, account ownership, a production save store or complete hostile-input security**. In particular, a caller holding a character's Engine still needs to be permission-checked by a trusted application boundary.
 
 ## Parties and Encounter rounds (v0.20)
 
@@ -94,7 +100,7 @@ The editor and browser demos are prototypes. Passing TypeScript tests and JavaSc
 
 ## Validation and performance
 
-`npm test` runs the **current** suite, not a fixed historical test count. The v0.20 CI run passed **237 tests** (v0.19 baseline: 225), including randomized container aggregation checks and the earlier 5,000-edit document stress test. The editor benchmark measured 4,000 updates to a 3,000-node document in approximately **595 ms** on one GitHub runner (about 149 microseconds per edit). These are **workload-specific measurements**, not guaranteed latency or GPU results.
+`npm test` runs the **current** suite, not a fixed historical test count. The v0.21 CI run passed **243 tests** (v0.20 baseline: 237), including randomized container aggregation checks and the earlier 5,000-edit document stress test. The editor benchmark measured 4,000 updates to a 3,000-node document in approximately **595 ms** on one GitHub runner (about 149 microseconds per edit). These are **workload-specific measurements**, not guaranteed latency or GPU results.
 
 The character Engine never runs animation frames in the recommended composition architecture. `DOMComposition` delegates animation to the Web Animations API, while value bindings subscribe to targeted Presentation changes. See [Performance](PERFORMANCE.md) for limitations and measurement instructions.
 

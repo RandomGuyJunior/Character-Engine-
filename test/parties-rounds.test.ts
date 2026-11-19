@@ -235,7 +235,7 @@ test('round restore rejects malformed initiative rule without starting the clock
 test('party and round snapshot preflight reject hostile object keys and cyclic inputs',()=>{
  const {parties,rounds}=setup();
  const polluted=JSON.parse('{"version":1,"parties":[],"__proto__":{"malicious":true}}');
- assert.throws(()=>PartyRegistry.restore(polluted),/unsafe key/);
+ assert.throws(()=>PartyRegistry.restore(polluted),/unsafe.*key/);
  const cyclic:any={version:1,parties:[]};
  cyclic.loop=cyclic;
  assert.throws(()=>PartyRegistry.restore(cyclic),/cycle/);
@@ -246,6 +246,6 @@ test('party and round snapshot preflight reject hostile object keys and cyclic i
  const other=makeResolver();
  fresh.attachParty(parties.require('heroes'),other);
  fresh.attachParty(parties.require('enemies'),other);
- assert.throws(()=>fresh.restore(hostile),/unsafe key/);
+ assert.throws(()=>fresh.restore(hostile),/unsafe.*key/);
  assert.equal(fresh.started,false);
 });

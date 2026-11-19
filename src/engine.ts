@@ -770,7 +770,7 @@ export class Engine {
   instantiate(definition:string,instance:string,parent?:string){const specs=this.library.prepare(definition,instance,parent);for(const spec of specs)if(this.propertiesStore.has(spec.id))throw Error(`Duplicate instance ${spec.id}`);this.addMany(specs);return specs.map(s=>s.id);}
   registerChoice(choice:ChoiceSpec){if(this.choicesStore.has(choice.id))throw Error(`Duplicate choice ${choice.id}`);this.choicesStore.set(choice.id,structuredClone(choice));this.recordUndo(()=>this.choicesStore.delete(choice.id));}
   optionsForChoice(id:string):string[]{const choice=this.choicesStore.get(id);if(!choice)throw Error(`Unknown choice ${id}`);const eligible=choice.eligibility?new Set(this.library.select(choice.eligibility)):undefined;
-    return (choice.options??[...this.library.definitions.keys()]).filter(id=>!eligible||eligible.has(id));}
+    return (choice.options??this.library.ids()).filter(id=>!eligible||eligible.has(id));}
   choose(choiceId:string,definitions:string[],instanceIds:string[],sourceParent?:string,chosenParent?:string):string[]{const choice=this.choicesStore.get(choiceId);if(!choice)throw Error(`Unknown choice ${choiceId}`);
     if(definitions.length!==instanceIds.length||definitions.length!==(choice.count??1))throw Error('Choice count mismatch');
     const eligible=new Set(this.optionsForChoice(choiceId));const parent=choice.placement==='root'?undefined:choice.placement==='fixedParent'?choice.parent:choice.placement==='sourceParent'?sourceParent:chosenParent;
@@ -1142,7 +1142,7 @@ export class Engine {
   }
   /** Portable game snapshot. A sheet layout stays a separate presentation artifact. */
   exportGame(){return {version:1 as const,character:this.exportCharacter(),
-    definitions:{library:[...this.library.definitions.values()].map(x=>structuredClone(x)),
+    definitions:{library:this.library.exportDefinitions(),
       operations:[...this.definitionsStore.values()].map(x=>structuredClone(x))},
     session:this.exportSession()};}
   static fromGame(snapshot:ReturnType<Engine['exportGame']>):Engine{

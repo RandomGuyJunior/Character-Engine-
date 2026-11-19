@@ -2,6 +2,14 @@
 
 This is the **historical changelog**, not the current roadmap. Statements such as “not implemented,” “current limitations,” and historical test counts apply **at the time of that release**. For the present v0.14 state, see [README](README.md), [API](docs/API.md), [Requirements](docs/REQUIREMENTS.md) and [Roadmap](ROADMAP.md).
 
+## v0.15 — generic hierarchy aggregation and placement policies
+
+- Added `ContainerRuntime` over the existing Engine parent/children hierarchy, with additive numeric metrics, per-container child exclusion and cached incremental totals.
+- Added data-defined insert, remove and state constraints evaluated against proposed totals before ordinary property moves or additions; an existing overload is reported rather than automatically ejecting contents.
+- Added hierarchy guard hooks for ordinary `Engine.add`, `Engine.move` and leaf `Engine.remove`; randomized reference-oracle and rollback tests.
+- Exported generic composition/editor modules and the container module from `src/index.ts`.
+- This is an initial generic implementation, not full inventory authorization, arbitrary hierarchy reducers, or full public-map encapsulation.
+
 ## v0.14 — generic visual composition editor
 
 - Added `CompositionEditor` with copy-on-write document edits, bounded undo/redo, safe reference-aware rename/move/remove and JSON import/export.

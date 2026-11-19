@@ -161,3 +161,5 @@ or provide drag-and-drop visual sheet property authoring.
 
 See [Operations](OPERATIONS.md), [Production Readiness](PRODUCTION_READINESS.md),
 and [Design Alignment](DESIGN_ALIGNMENT.md).
+
+**Save input safety (v0.21):** Party and round snapshot restore now applies the shared bounded preflight for cycles, invalid prototypes, oversized nesting and unsafe object keys before applying any state. This does not replace backend authorization or coordinated persistence.

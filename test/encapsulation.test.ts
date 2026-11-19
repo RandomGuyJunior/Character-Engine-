@@ -22,7 +22,7 @@ test('mutating inspected properties cannot bypass indices, formulas, hierarchy, 
  const snapshot=engine.properties;
  snapshot.delete('item');
  snapshot.get('root')?.children.clear();
- snapshot.get('item')!.fields.weight.value=777;
+ snapshot.get('root')!.fields.weight.value=777;
  const index=engine.indexes;index.clear();
  const fieldIndexes=engine.fieldIndexes;fieldIndexes.clear();
  assert.equal(engine.require('item').fields.weight.value,10);

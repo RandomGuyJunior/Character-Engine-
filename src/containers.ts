@@ -80,8 +80,7 @@ export class ContainerRuntime{
   const option=def.includeChildren;
   if(typeof option==='boolean')return option;
   if(!option)return true;
-  const property=proposed??this.engine.require(id);
-  const field=property.fields[option.field];
+  const field=proposed?proposed.fields[option.field]:this.engine.fieldSpec(id,option.field);
   if(!field)return option.default??true;
   const result=field.formula?this.engine.read(id+'.'+option.field):field.value;
   if(result===null||result===undefined)return option.default??true;
@@ -89,8 +88,7 @@ export class ContainerRuntime{
   return result;
  }
  private ownValue(id:string,def:HierarchyAggregate,proposed?:PropertySpec):number{
-  const property=proposed??this.engine.require(id);
-  const field=property.fields[def.sourceField];
+  const field=proposed?proposed.fields[def.sourceField]:this.engine.fieldSpec(id,def.sourceField);
   if(!field)return 0;
   let value:unknown;
   if(field.formula){
@@ -105,21 +103,21 @@ export class ContainerRuntime{
  rebuild():void{
   this.assertLive();
   const order:string[]=[];
-  for(const p of this.engine.properties.values())if(!p.parent){
-   const stack=[p.id];
+  for(const root of this.engine.rootPropertyIds()){
+   const stack=[root];
    while(stack.length){
     const id=stack.pop()!;order.push(id);
-    for(const child of this.engine.require(id).children)stack.push(child);
+    for(const child of this.engine.childrenOf(id))stack.push(child);
    }
   }
-  if(order.length!==this.engine.properties.size)throw Error('Invalid property hierarchy for aggregates');
+  if(order.length!==this.engine.propertyCount)throw Error('Invalid property hierarchy for aggregates');
   this.owned.clear();this.totals.clear();
   for(let i=order.length-1;i>=0;i--){
-   const id=order[i],property=this.engine.require(id),own=new Map<string,number>(),total=new Map<string,number>();
+   const id=order[i],children=this.engine.childrenOf(id),own=new Map<string,number>(),total=new Map<string,number>();
    for(const def of this.aggregateDefs.values()){
     const ownValue=this.ownValue(id,def);
     let value=ownValue;
-    if(this.include(id,def))for(const child of property.children)
+    if(this.include(id,def))for(const child of children)
       value+=this.totals.get(child)?.get(def.id)??0;
     if(!finite(value))throw Error('Aggregate overflow at '+id+'.'+def.id);
     own.set(def.id,ownValue);total.set(def.id,value);
@@ -130,7 +128,7 @@ export class ContainerRuntime{
  }
  private sync():void{if(this.lastRevision!==this.engine.revision)this.rebuild();}
  total(id:string,aggregate:string):number{
-  this.assertLive();this.sync();this.engine.require(id);
+  this.assertLive();this.sync();this.engine.parentOf(id);
   if(!this.aggregateDefs.has(aggregate))throw Error('Unknown aggregate '+aggregate);
   return this.totals.get(id)?.get(aggregate)??0;
  }
@@ -144,7 +142,7 @@ export class ContainerRuntime{
    const next=(cache.get(metric)??0)+delta;
    if(!finite(next))throw Error('Aggregate overflow '+current+'.'+metric);
    cache.set(metric,next);
-   current=this.engine.require(current).parent;
+   current=this.engine.parentOf(current);
   }
  }
  private applySingleMove(id:string,oldParent?:string,newParent?:string){
@@ -184,22 +182,22 @@ export class ContainerRuntime{
   if(dirty.size){
    // Recompute child-first so a parent's cached total sees updated descendant totals.
    const depths=new Map<string,number>();
-   const depth=(id:string)=>{let n=0;for(let p=this.engine.require(id).parent;p;p=this.engine.require(p).parent)n++;return n;};
+   const depth=(id:string)=>{let n=0;for(let p=this.engine.parentOf(id);p;p=this.engine.parentOf(p))n++;return n;};
    for(const id of dirty)depths.set(id,depth(id));
    for(const id of [...dirty].sort((a,b)=>depths.get(b)!-depths.get(a)!)){
-    const property=this.engine.require(id),cache=this.totals.get(id),own=this.owned.get(id);
+    const parent=this.engine.parentOf(id),children=this.engine.childrenOf(id),cache=this.totals.get(id),own=this.owned.get(id);
     if(!cache||!own){this.rebuild();return;}
     for(const def of this.aggregateDefs.values()){
      const ownValue=this.ownValue(id,def);
      let next=ownValue;
-     if(this.include(id,def))for(const child of property.children)
+     if(this.include(id,def))for(const child of children)
       next+=this.totals.get(child)?.get(def.id)??0;
      if(!finite(next))throw Error('Aggregate overflow '+id+'.'+def.id);
      const delta=next-(cache.get(def.id)??0);
      own.set(def.id,ownValue);
      if(delta){
       cache.set(def.id,next);
-      if(property.parent)this.contributionDelta(property.parent,def.id,delta);
+      if(parent)this.contributionDelta(parent,def.id,delta);
      }
     }
    }
@@ -214,7 +212,7 @@ export class ContainerRuntime{
     if(!this.include(current,def))break;
     let row=deltas.get(current);if(!row)deltas.set(current,row=new Map());
     row.set(def.id,(row.get(def.id)??0)+contribution);
-    current=this.engine.require(current).parent;
+    current=this.engine.parentOf(current);
    }
   }
  }
@@ -240,7 +238,7 @@ export class ContainerRuntime{
   // actually has an insertion/state admission rule.
   if(change.kind==='add'&&newParent){
    let controlled=false;
-   for(let cursor:string|undefined=newParent;cursor;cursor=this.engine.require(cursor).parent){
+   for(let cursor:string|undefined=newParent;cursor;cursor=this.engine.parentOf(cursor)){
     if((this.rulesByContainer.get(cursor)??[]).some(rule=>
       rule.phase==='state'||(cursor===newParent&&rule.phase==='insert'))){controlled=true;break;}
    }
@@ -285,7 +283,7 @@ export class ContainerRuntime{
     if(field==='id')return item;
     if(field.startsWith('metadata.')){
      const key=field.slice('metadata.'.length);
-     return (newProperty??this.engine.require(item)).metadata?.[key]??undefined;
+     return newProperty?newProperty.metadata?.[key]:this.engine.metadataValue(item,key);
     }
     return newProperty?fieldValue(newProperty,field) as Json|undefined:this.engine.read(item+'.'+field);
    }
@@ -295,30 +293,30 @@ export class ContainerRuntime{
  }
  /** Preview admission without changing authoritative hierarchy or aggregate state. */
  canMove(id:string,newParent?:string):ContainerDecision{
-  this.assertLive();const property=this.engine.require(id);
+  this.assertLive();const oldParent=this.engine.parentOf(id);
   if(newParent){
    this.engine.require(newParent);
-   for(let cursor:string|undefined=newParent;cursor;cursor=this.engine.require(cursor).parent)
+   for(let cursor:string|undefined=newParent;cursor;cursor=this.engine.parentOf(cursor))
     if(cursor===id)return {accepted:false,violations:[{constraint:'hierarchy_cycle',container:newParent,phase:'insert',message:'Parent cycle'}]};
   }
-  if(property.parent===newParent)return {accepted:true,violations:[]};
-  return this.checkChange({kind:'move',id,oldParent:property.parent,newParent});
+  if(oldParent===newParent)return {accepted:true,violations:[]};
+  return this.checkChange({kind:'move',id,oldParent,newParent});
  }
  /** Uses the regular Engine transaction and its installed admission guards. */
  move(id:string,parent?:string):void{this.assertLive();this.engine.move(id,parent);}
  canRemove(id:string):ContainerDecision{
-  this.assertLive();const property=this.engine.require(id);
-  if(property.children.size)return {accepted:false,violations:[{
+  this.assertLive();const oldParent=this.engine.parentOf(id);
+  if(this.engine.childrenOf(id).length)return {accepted:false,violations:[{
    constraint:'nonempty_container',container:id,phase:'remove',
    message:'Remove children first or remove the whole subtree'
   }]};
-  return this.checkChange({kind:'remove',id,oldParent:property.parent});
+  return this.checkChange({kind:'remove',id,oldParent});
  }
  /** Report broken state constraints separately from admission failures.
   * Changing an existing item's weight never ejects or silently deletes it.
   */
  violations(container:string):ContainerDecision['violations']{
-  this.assertLive();this.sync();this.engine.require(container);
+  this.assertLive();this.sync();this.engine.parentOf(container);
   const result:ContainerDecision['violations'][number][]=[];
   for(const rule of this.rulesByContainer.get(container)??[]){
    if(rule.phase!=='state')continue;

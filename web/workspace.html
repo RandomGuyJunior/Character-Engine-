@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en"><head>
+ <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <meta name="color-scheme" content="dark light">
+ <title>Ajourney — Characters</title>
+ <link rel="stylesheet" href="./web/workspace.css">
+</head>
+<body data-theme="dark">
+ <header class="topbar">
+  <a class="brand" href="/"><span class="brand-mark">A</span> AJOURNEY <span class="subbrand">CHARACTER STUDIO</span></a>
+  <nav class="head-actions"><a href="/web/editor.html">Visual Composer</a><a href="/web/parties.html">GM Parties</a>
+   <button type="button" id="theme" aria-label="Switch light and dark mode">☼ Light</button>
+   <button id="logout" type="button" hidden>Sign out</button></nav>
+ </header>
+ <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+ <section id="auth-screen" class="auth-shell">
+  <div class="auth-copy"><span class="eyebrow">YOUR ADVENTURES BEGIN HERE</span>
+   <h1>Every story starts with a character.</h1>
+   <p>Create distinct characters, configure their properties, and build their sheets. Game calculations and UI compositions remain independent.</p>
+   <div class="ornament" aria-hidden="true">✧ ◇ ✧</div>
+   <p class="notice">Local development accounts only. Passwords are hashed with scrypt and sessions use HttpOnly cookies. This server must not be deployed publicly.</p>
+  </div>
+  <div class="auth-card">
+   <div class="toggle-row"><button id="login-tab" class="selected" type="button">Sign in</button><button id="register-tab" type="button">Create account</button></div>
+   <h2 id="auth-title">Welcome back</h2>
+   <form id="auth-form"><label>Username<input id="username" autocomplete="username" required minlength="3" maxlength="64"></label>
+    <label>Password<input id="password" type="password" autocomplete="current-password" required></label>
+    <button class="primary full" id="auth-submit" type="submit">Sign in</button></form>
+   <p class="hint">Demo accounts are stored on your computer. Never reuse a real password here.</p>
+  </div>
+ </section>
+ <main id="studio" class="studio" hidden>
+  <aside class="library panel">
+   <div class="panel-head"><div><small>ACCOUNT LIBRARY</small><h2 id="account-label">My characters</h2></div></div>
+   <button class="primary full" id="create-character" type="button">+ New character</button>
+   <div id="characters" class="character-list" aria-label="Your characters"></div>
+   <div class="aside-footer">A character has one isolated Engine. Sheets are presentations of that character—not separate copies.</div>
+  </aside>
+  <section class="main-pane">
+   <div id="empty-state" class="empty">
+    <span class="empty-symbol">✧</span><h1>Your character library</h1>
+    <p>Choose a character or create your first one to begin.</p>
+    <button class="primary" id="empty-create" type="button">+ Create character</button>
+   </div>
+   <div id="character-area" hidden>
+    <div class="character-heading">
+     <div><span class="eyebrow">CHARACTER SHEET</span><h1 id="character-name"></h1><small id="character-id"></small></div>
+     <div class="header-buttons"><button id="rename-character" type="button">Rename</button><button id="edit-mode" type="button" class="primary" aria-pressed="false">✎ Edit Mode</button></div>
+    </div>
+    <div id="editing-banner" class="editing-banner" hidden>EDIT MODE · Select a property or a sheet element to configure it. All changes use the character's own Engine.</div>
+    <div class="character-workspace">
+     <aside id="property-explorer" class="property-panel panel" hidden>
+      <div class="panel-head"><strong>Properties</strong><button id="add-property" type="button" class="accent">+ Add</button></div>
+      <div id="property-tree" class="property-tree"></div>
+      <p class="hint">Add properties, child properties, fields, values, formulas and metadata. Each belongs only to this character.</p>
+     </aside>
+     <div class="sheet-pane">
+      <div class="sheet-toolbar"><div id="sheet-tabs" class="tab-strip" role="tablist"></div>
+       <button id="add-element" type="button" hidden>+ UI Element</button></div>
+      <div id="sheet-elements" class="sheet-elements"></div>
+      <div id="edit-guidance" class="hint" hidden>Select a card to edit its label, type, fields, display order, tooltip, expansion and position.</div>
+     </div>
+     <aside id="inspector" class="inspector panel" hidden>
+      <div class="panel-head"><strong>Inspector</strong><button id="inspector-close" type="button" aria-label="Close inspector">×</button></div>
+      <div id="inspector-content" class="inspector-content"><p class="hint">Choose a property or sheet element.</p></div>
+     </aside>
+    </div>
+    <details class="developer-details"><summary>Developer tools</summary>
+     <div class="dev-links"><a href="/web/index.html">Legacy combat demo</a><a href="/web/editor.html">Visual Composer</a>
+     <button id="export-character" type="button">Export character JSON</button></div></details>
+   </div>
+  </section>
+ </main>
+ <dialog id="create-dialog" class="dialog"><form id="create-form">
+  <h2>Create character</h2><p>Name your character. You can add any properties afterward.</p>
+  <label>Character name<input id="new-character-name" maxlength="100" required></label>
+  <div class="dialog-actions"><button id="cancel-create" type="button">Cancel</button><button class="primary" type="submit">Create character</button></div>
+ </form></dialog>
+ <script type="module" src="./web/workspace.mjs"></script>
+</body></html>

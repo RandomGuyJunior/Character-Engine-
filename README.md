@@ -1,4 +1,4 @@
-# Ajourney Character Engine — v0.13
+# Ajourney Character Engine — v0.14
 
 An executable, framework-independent TypeScript foundation for a configurable, incremental RPG character engine and an **independent presentation layer**. It implements the architecture developed through the Ajourney character-engine design conversation.
 
@@ -6,6 +6,9 @@ An executable, framework-independent TypeScript foundation for a configurable, i
 
 
 ## Documentation
+
+**Creator-facing visual editor:** [Visual Composition Editor](docs/EDITOR.md) — a generic document explorer, structured inspector, reference-safe editing, bounded undo/redo, live browser preview, and JSON import/export.
+
 
 **Recommended visual architecture:** [Configurable Visual Compositions](docs/COMPOSITION.md) — generic HTML/SVG nodes, value bindings, native animation keyframes, timelines, interaction triggers, and browser performance constraints.
 
@@ -23,7 +26,19 @@ An executable, framework-independent TypeScript foundation for a configurable, i
 
 **For contributors:** [Documentation maintenance checklist](docs/CONTRIBUTING.md) — update examples, tests, and docs in the same change. A CI docs check catches broken relative links and missing core method signatures.
 
-The API reference tracks the **current v0.13 GitHub codebase**. The older standalone v0.3 ZIP is not the source of truth for this repository.
+The API reference tracks the **current v0.14 GitHub codebase**. The older standalone v0.3 ZIP is not the source of truth for this repository.
+
+## NEW in v0.14: configurable visual composer
+
+The new `CompositionEditor` provides copy-on-write edits to generic visual composition documents. Its browser workspace at [`web/editor.html`](web/editor.html) lets creators author HTML/SVG nodes, bindings, native animations, timelines and triggers without changing the game engine.
+
+- Safe reference updates on renaming and conservative removal with explicit cascade.
+- Immutable returned snapshots, bounded undo/redo, and document revision notifications.
+- Native `DOMComposition` preview isolated from the character-rules engine.
+- Item inspector, layer explorer, JSON import/export, and responsive layout.
+- Tests cover 5,000 edits, history and structural integrity. Browser E2E and GPU profiling remain outstanding.
+
+See [Editor design](docs/EDITOR.md).
 
 ## NEW in v0.13: fully configurable visual compositions
 

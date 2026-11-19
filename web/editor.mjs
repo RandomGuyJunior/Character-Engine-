@@ -55,6 +55,7 @@ const example={
 };
 const editor=new CompositionEditor(example,{maxHistory:100});
 let collection='nodes',selected='glow',preview=null,queued=false,nextId=1;
+let testing=false,drag=null;
 const status=(message,error=false)=>{
  $('status').textContent=message;
  $('status').classList.toggle('error',error);
@@ -153,6 +154,7 @@ function createItem(){
  }
  editor.insert(collection,item);
  selected=item.id;
+ renderTree();
 }
 function applyInspector(){
  if(!selected)return;
@@ -171,7 +173,7 @@ $('apply').addEventListener('click',applyInspector);
 $('item-id').addEventListener('change',()=>{
  if(!selected)return;
  const value=$('item-id').value.trim();
- try{editor.rename(collection,selected,value);selected=value;}catch(error){status(String(error),true);}
+ try{editor.rename(collection,selected,value);selected=value;renderTree();}catch(error){status(String(error),true);}
 });
 $('delete').addEventListener('click',()=>{
  if(!selected)return;
@@ -197,6 +199,66 @@ for(const button of $('collections').querySelectorAll('button')){
   renderTree();
  });
 }
+/** Edit mode captures preview input before a node's game interaction triggers.
+ * HTML elements drag with direct DOM updates; one document commit on release.
+ */
+const previewRoot=$('preview'),stage=$('canvas-frame');
+const findNode=(event)=>{
+ const target=event.target;
+ return target instanceof Element?target.closest('[data-visual-id]'):null;
+};
+previewRoot.addEventListener('pointerdown',event=>{
+ if(testing)return;
+ const target=findNode(event);if(!target)return;
+ event.preventDefault();event.stopPropagation();
+ collection='nodes';selected=target.getAttribute('data-visual-id');
+ for(const button of $('collections').querySelectorAll('button'))
+  button.classList.toggle('selected',button.dataset.collection==='nodes');
+ renderTree();
+ const node=editor.get('nodes',selected);
+ if(node?.namespace!=='html')return;
+ drag={id:selected,element:target,pointer:event.pointerId};
+ stage.setPointerCapture?.(event.pointerId);
+},true);
+stage.addEventListener('pointermove',event=>{
+ if(!drag||event.pointerId!==drag.pointer)return;
+ const rect=stage.getBoundingClientRect();
+ const x=Math.min(100,Math.max(0,100*(event.clientX-rect.left)/rect.width));
+ const y=Math.min(100,Math.max(0,100*(event.clientY-rect.top)/rect.height));
+ drag.x=x;drag.y=y;
+ drag.element.style.left=x+'%';drag.element.style.top=y+'%';
+});
+stage.addEventListener('pointerup',event=>{
+ if(!drag||event.pointerId!==drag.pointer)return;
+ const move=drag;drag=null;
+ stage.releasePointerCapture?.(event.pointerId);
+ if(move.x===undefined)return;
+ const node=editor.get('nodes',move.id);
+ if(!node)return;
+ try{
+  editor.update('nodes',move.id,{styles:{...node.styles,position:'absolute',
+   left:move.x.toFixed(2)+'%',top:move.y.toFixed(2)+'%'}});
+ }catch(error){status(String(error),true);schedulePreview();}
+});
+stage.addEventListener('pointercancel',()=>{drag=null;schedulePreview();});
+previewRoot.addEventListener('click',event=>{
+ if(testing)return;
+ event.preventDefault();event.stopImmediatePropagation();
+ const target=findNode(event);if(!target)return;
+ collection='nodes';selected=target.getAttribute('data-visual-id');
+ renderTree();
+},true);
+$('preview-mode').addEventListener('click',()=>{
+ testing=!testing;
+ $('preview-mode').textContent=testing?'Return to editing':'Test interactions';
+ $('preview-mode').setAttribute('aria-pressed',String(testing));
+ status(testing?'Preview interactions enabled':'Selection and drag editing enabled');
+});
+function validateComposition(spec){
+ const staging=document.createElement('div');
+ const validator=new DOMComposition(presentation,staging,spec);
+ validator.dispose();
+}
 $('progress').addEventListener('input',event=>{
  const value=Number(event.target.value);
  $('progress-value').textContent=value+'%';
@@ -204,9 +266,7 @@ $('progress').addEventListener('input',event=>{
 });
 $('validate').addEventListener('click',()=>{
  try{
-  const staging=document.createElement('div');
-  const test=new DOMComposition(presentation,staging,editor.snapshot);
-  test.dispose();
+  validateComposition(editor.snapshot);
   status('Configuration valid');
  }catch(error){status(String(error),true);}
 });
@@ -214,6 +274,7 @@ $('reset-preview').addEventListener('click',()=>schedulePreview());
 const dialog=$('json-dialog'),jsonArea=$('document-json');
 $('export').addEventListener('click',()=>{
  try{
+  validateComposition(editor.snapshot);
   jsonArea.value=editor.exportJSON();
   $('dialog-title').textContent='Export composition';
   $('dialog-help').textContent='Download the complete reusable configuration.';
@@ -226,7 +287,7 @@ $('import').addEventListener('click',()=>{
  $('download').hidden=true;$('import-apply').hidden=false;dialog.showModal();
 });
 $('import-apply').addEventListener('click',()=>{
- try{const data=JSON.parse(jsonArea.value);editor.replace(data);dialog.close();}
+ try{const data=JSON.parse(jsonArea.value);validateComposition(data);editor.replace(data);dialog.close();}
  catch(error){status(String(error),true);}
 });
 $('download').addEventListener('click',()=>{

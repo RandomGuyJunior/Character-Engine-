@@ -32,6 +32,12 @@ function matches(trigger:ChangeTrigger,change:Change){if(change.kind!=='value'||
 export type QueueOrderRule = {key:'speed'|'sequence'|'payload';field?:string;direction:'asc'|'desc'};
 export type EngineOptions = {maxEventFirings?:number;maxLog?:number;retainCompletedOperations?:boolean;queueOrder?:readonly QueueOrderRule[]};
 export type RunResult = {status:'idle'|'setup'|'waiting'|'limit'|'error';operation?:Operation;steps:number;error?:string};
+/** Optional synchronous preflight for a hierarchy change, called before membership mutates.
+ * Constraints throw to reject; successful changes remain transactional.
+ */
+export type HierarchyChange =
+ | {kind:'add';id:string;newParent?:string;property:PropertySpec}
+ | {kind:'move';id:string;oldParent?:string;newParent?:string};
 /** Session state is saved separately from character properties and from UI layouts. */
 export type SessionSnapshot = {
   version:1;opSequence:number;queueOrder:QueueOrderRule[];
@@ -49,6 +55,14 @@ export class Engine {
     try{this.set(group.output,value,'merge:'+group.id);}finally{this.mergeWrite=previous;}
   },undo=>this.recordUndo(undo));
   readonly properties=new Map<string,Property>();
+  private readonly hierarchyGuards=new Set<(change:HierarchyChange)=>void>();
+  /** Install a scoped hierarchy admission policy; unregister it when its owner is disposed.
+   * This guards ordinary Engine.add/Engine.move callers, not direct Map mutations.
+   */
+  registerHierarchyGuard(guard:(change:HierarchyChange)=>void):()=>void{
+    this.hierarchyGuards.add(guard);
+    return ()=>this.hierarchyGuards.delete(guard);
+  }
   readonly indexes=new Map<string,Map<Scalar,Set<string>>>();
   // Subvalues are indexed lazily by field name, including calculated fields.
   readonly fieldIndexes=new Map<string,Map<Scalar,Set<string>>>();
@@ -510,6 +524,7 @@ export class Engine {
   add(spec:PropertySpec):void{if(!this.transactionDepth&&!this.committing){this.transaction(()=>this.add(spec));return;}
     if(this.properties.has(spec.id))throw Error(`Duplicate property ${spec.id}`);if(spec.parent&&!this.properties.has(spec.parent))throw Error(`Unknown parent ${spec.parent}`);
     for(const field of Object.values(spec.fields)){if(field.formula)validateExpr(field.formula);else if(field.value!==undefined)checkType(field,field.value);}
+    if(!this.rollingBack)for(const guard of this.hierarchyGuards)guard({kind:'add',id:spec.id,newParent:spec.parent,property:spec});
     const p:Property={...spec,fields:structuredClone(spec.fields),metadata:{...spec.metadata},enabled:spec.enabled??true,suppressions:new Set(),last:new Map(),dirty:new Set(Object.keys(spec.fields)),children:new Set()};
     this.properties.set(p.id,p);if(p.parent)this.properties.get(p.parent)!.children.add(p.id);this.indexProperty(p);
     this.recordUndo(()=>{if(this.properties.has(p.id))this.remove(p.id);});
@@ -543,12 +558,15 @@ export class Engine {
     if(ordered.length!==specs.length)throw Error('Cycle in property parent hierarchy');
     this.transaction(()=>{for(const spec of ordered)this.add(spec);});
   }
-  move(id:string,parent?:string){const p=this.require(id);if(parent)this.require(parent);if(id===parent)throw Error('Cannot parent property to itself');
+  move(id:string,parent?:string){
+    if(!this.transactionDepth&&!this.committing){this.transaction(()=>this.move(id,parent));return;}
+    const p=this.require(id);if(parent)this.require(parent);if(id===parent)throw Error('Cannot parent property to itself');
     for(let cursor=parent;cursor;cursor=this.require(cursor).parent)if(cursor===id)throw Error('Parent cycle');
     if(p.parent===parent)return;const previous=p.parent;
+    if(!this.rollingBack)for(const guard of this.hierarchyGuards)guard({kind:'move',id,oldParent:previous,newParent:parent});
     this.recordUndo(()=>{if(p.parent)this.properties.get(p.parent)?.children.delete(id);p.parent=previous;if(previous)this.properties.get(previous)?.children.add(id);});
     if(p.parent)this.require(p.parent).children.delete(id);p.parent=parent;if(parent)this.require(parent).children.add(id);
-    this.structural({kind:'parent',path:`@parent:${id}`,property:id,value:parent??null});
+    this.structural({kind:'parent',path:`@parent:${id}`,property:id,old:previous??null,value:parent??null});
   }
   remove(id:string){if(!this.transactionDepth&&!this.committing){this.transaction(()=>this.remove(id));return;}const p=this.require(id);if(p.children.size)throw Error('Remove children first or call removeSubtree');
     for(const field of Object.keys(p.fields))if(this.mergeOutputs.has(path(id,field)))throw Error('Cannot remove merge output');

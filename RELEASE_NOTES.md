@@ -2,6 +2,14 @@
 
 This is the **historical changelog**, not the current roadmap. Statements such as “not implemented,” “current limitations,” and historical test counts apply **at the time of that release**. For the present v0.14 state, see [README](README.md), [API](docs/API.md), [Requirements](docs/REQUIREMENTS.md) and [Roadmap](ROADMAP.md).
 
+## v0.19 — bounded save and session input validation
+
+- Added iterative snapshot validation before character, game, local Engine session and Encounter session restoration.
+- Rejects cycles/repeated references, unsafe object keys, non-plain prototypes, non-finite numbers, oversized strings and excessively nested/large data.
+- Preserves support for exported direct snapshots containing undefined optional fields; validation does not run in gameplay hot paths.
+- Added seven hostile-input and valid-roundtrip tests; **225/225 tests passed** on the first verified CI run.
+- Does not yet provide schema migrations, hostile visual-asset sanitization, deterministic replay, or comprehensive semantic signature verification.
+
 ## v0.18 — bounded atomic Encounter action execution
 
 - Added opt-in `transaction:'atomic'` for Encounter actions, coordinating all selected target/handler/stage effects in one cross-Engine transaction. Existing sequential scheduling is the default and retains reactions and player decisions.

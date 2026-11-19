@@ -147,7 +147,7 @@ export class CompositionEditor{
   });
  }
  private filterActions(actions:VisualTrigger['actions'],tracks:Set<string>,timelines=new Set<string>()):VisualTrigger['actions']{
-  return actions.flatMap(action=>{
+  return actions.flatMap((action):VisualTrigger['actions']=>{
    if(action.kind==='counter')return [{...action,onComplete:this.filterActions(action.onComplete,tracks,timelines)}];
    if(action.kind==='timeline'&&timelines.has(action.timeline))return [];
    if(['play','pause','reverse','cancel'].includes(action.kind)&&'track'in action&&tracks.has(action.track))return [];

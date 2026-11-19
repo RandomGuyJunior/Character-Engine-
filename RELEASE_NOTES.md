@@ -8,7 +8,7 @@ This is the **historical changelog**, not the current roadmap. Statements such a
 - Added data-defined insert, remove and state constraints evaluated against proposed totals before ordinary property moves or additions; an existing overload is reported rather than automatically ejecting contents.
 - Added hierarchy guard hooks for ordinary `Engine.add`, `Engine.move` and leaf `Engine.remove`; randomized reference-oracle and rollback tests.
 - Exported generic composition/editor modules and the container module from `src/index.ts`.
-- The first v0.15 verified suite passed **185/185 tests**. The Node 22 CI microbenchmark measured ~7.94 ms for 1,000 moves in a 5,000-item shallow hierarchy, excluding character calculation and browser UI.
+- The first v0.15 verified suite passed **186/186 tests**. The Node 22 CI microbenchmark measured ~7.94–11.63 ms for 1,000 moves in a 5,000-item shallow hierarchy (two CI runs), excluding character calculation and browser UI.
 - This is an initial generic implementation, not full inventory authorization, arbitrary hierarchy reducers, or full public-map encapsulation.
 
 ## v0.14 — generic visual composition editor

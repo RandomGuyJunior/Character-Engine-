@@ -13,7 +13,7 @@ function cart(){
   {id:'cart',fields:fields(0,{capacity:{type:'number',value:300}})},
   {id:'bag',parent:'cart',fields:fields(5)},
   {id:'stone',parent:'bag',fields:fields(120)},
-  {id:'spare',fields:fields(170)},
+  {id:'spare',fields:fields(200)},
   {id:'other',fields:fields(0)}
  ]);
  const runtime=new ContainerRuntime(e,{

@@ -195,10 +195,24 @@ export class Encounter {
   hasCharacter(id:string):boolean{return this.characterStore.has(id);}
   get participantCount():number{return this.characterStore.size;}
   hasUnfinishedOperations():boolean{
-   return [...this.operationStore.values()].some(x=>!['completed','cancelled'].includes(x.state));
+   for(const op of this.operationStore.values())
+    if(!['completed','cancelled'].includes(op.state))return true;
+   return false;
   }
   registerAction(input:EncounterAction){validateAction(input);if(this.actionStore.has(input.id))throw Error(`Duplicate action definition ${input.id}`);
     this.actionStore.set(input.id,structuredClone(input));}
+  /** Change a rule only when no queued/active operation refers to it.
+   * Direct editing of an inspected action snapshot cannot modify the scheduler.
+   */
+  replaceAction(input:EncounterAction):void{
+    validateAction(input);
+    if(this.running)throw Error('Cannot replace action while Encounter is executing');
+    if(!this.actionStore.has(input.id))throw Error('Unknown encounter action '+input.id);
+    for(const op of this.operationStore.values())
+      if(op.definition===input.id&&!['completed','cancelled'].includes(op.state))
+        throw Error('Cannot replace action while operations depend on it');
+    this.actionStore.set(input.id,structuredClone(input));
+  }
   eligible(actionId:string,slotId:string,source:string):string[]{const action=this.action(actionId);this.actor(source);
     const slot=action.targets.find(s=>s.id===slotId);if(!slot)throw Error(`Unknown target slot ${slotId}`);
     const candidates=slot.group?this.members(slot.group):[...this.characterStore.keys()];

@@ -162,8 +162,7 @@ function applyInspector(){
   if(!item||typeof item!=='object'||Array.isArray(item)||typeof item.id!=='string')
    throw Error('Expected an object with a valid id');
   if(item.id!==before){editor.rename(collection,before,item.id);selected=item.id;}
-  const {id,...rest}=item;
-  editor.update(collection,selected,rest);
+  editor.replaceItem(collection,selected,item);
   status('Changes applied');
  }catch(error){status(String(error),true);}
 }

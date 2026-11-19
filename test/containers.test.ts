@@ -190,8 +190,8 @@ test('root and unrelated containers do not reject calculated source fields',()=>
 });
 test('rearranging items inside an already-overloaded ancestor is allowed when its load stays unchanged',()=>{
  const {e,runtime}=cart();
- e.set('stone.weight',410);
  e.add({id:'bag2',parent:'cart',fields:fields(1)});
+ e.set('stone.weight',410);
  assert.equal(runtime.total('cart','load'),416);
  assert.deepEqual(runtime.violations('cart').map(x=>x.constraint),['cart-state']);
  assert.equal(runtime.canMove('stone','bag2').accepted,true);

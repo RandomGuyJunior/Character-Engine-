@@ -124,3 +124,8 @@ Remaining before production: browser end-to-end interaction and image verificati
 ## v0.13: general-purpose composition runtime
 
 Implemented: JSON-configurable HTML/SVG node tree, indexed presentation mappings, reusable native-animation tracks, timeline offsets, pointer/keyboard interaction triggers, transactional multi-press commands and visual-only snapshots; browser adapter uses Element.animate() and no JavaScript animation-frame loop. The earlier shape-specific v0.12 runtime remains for compatibility. Outstanding: user-facing authoring tools, asset sandboxing, parameterized reusable components, reactive animation state machines, browser E2E, accessibility validation, GPU profiling and policy enforcement for externally supplied assets.
+
+
+## v0.14: configurable composition authoring workspace
+
+Implemented: generic composition document model, structural copy-on-write edits, bounded undo and redo, renaming and dependency cleanup, live preview, item tree, JSON inspector, import/export, keyboard undo shortcuts and test coverage. Animation remains browser-native; the document editor does not enter the rule calculation path. Remaining work: direct manipulation in the preview, graphical keyframe editor, reusable parameterized components, remote asset policies, browser end-to-end and GPU profiling, fine-grained incremental preview patching.

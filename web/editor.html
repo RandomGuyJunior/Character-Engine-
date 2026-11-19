@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+ <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>Ajourney — Visual Composer</title>
+ <link rel="stylesheet" href="./editor.css">
+</head>
+<body>
+ <header>
+  <a class="brand" href="./index.html">AJOURNEY <span>COMPOSER</span></a>
+  <span class="sub">CHARACTER PRESENTATION · DESIGN WORKSPACE</span>
+  <div class="toolbar">
+   <button id="undo" type="button" title="Undo Ctrl+Z">Undo</button>
+   <button id="redo" type="button" title="Redo Ctrl+Shift+Z">Redo</button>
+   <button id="import" type="button">Import JSON</button>
+   <button id="export" type="button" class="primary">Export JSON</button>
+  </div>
+ </header>
+ <main class="workspace">
+  <aside class="panel explorer">
+   <div class="panel-head"><strong>Document</strong><span id="revision">Revision 0</span></div>
+   <nav id="collections" aria-label="Composition collections">
+    <button data-collection="nodes" class="selected">Nodes</button>
+    <button data-collection="mappings">Bindings</button>
+    <button data-collection="tracks">Animations</button>
+    <button data-collection="timelines">Timelines</button>
+    <button data-collection="triggers">Interactions</button>
+   </nav>
+   <div class="section-head"><span id="collection-title">Nodes</span><button id="add" class="icon-btn" type="button" aria-label="Add new item">+ Add</button></div>
+   <div id="tree" class="tree" role="listbox" aria-label="Composition items"></div>
+   <p class="help">Select an item to edit it. Every change is reversible and independent of game rules.</p>
+  </aside>
+  <section class="preview-pane">
+   <div class="preview-head"><div><small>LIVE PREVIEW</small><h1>Visual composition</h1></div>
+    <div class="preview-controls"><button id="preview-mode" type="button" aria-pressed="false">Test interactions</button><label for="progress">Core progression <output id="progress-value">40%</output></label>
+     <input id="progress" type="range" min="0" max="100" value="40"></div>
+   </div>
+   <div class="canvas-frame" id="canvas-frame">
+    <div id="preview" class="preview" aria-label="Visual composition preview"></div>
+   </div>
+   <div class="status-row"><span id="status" role="status">Ready</span><span id="stats">0 nodes</span></div>
+   <p class="context">HTML and SVG are rendered using their native browser implementations. Visual animations run independently of character calculations.</p>
+  </section>
+  <aside class="panel inspector">
+   <div class="panel-head"><strong>Inspector</strong><button id="delete" type="button" class="danger">Remove</button></div>
+   <div id="inspector-empty">Select a document item to inspect its properties.</div>
+   <div id="inspector-fields" hidden>
+    <label class="field">ID <input id="item-id" spellcheck="false"></label>
+    <label class="field">Configuration JSON
+     <textarea id="item-json" rows="19" spellcheck="false" aria-label="Selected item JSON"></textarea></label>
+    <button id="apply" type="button" class="primary">Apply changes</button>
+    <p class="help">Edit any supported node, style, binding, animation, timeline, or interaction. Renaming the ID automatically updates references.</p>
+   </div>
+   <div class="section-head">Document tools</div>
+   <button id="validate" type="button">Validate configuration</button>
+   <button id="reset-preview" type="button">Reset preview state</button>
+  </aside>
+ </main>
+ <dialog id="json-dialog" aria-label="Import and export composition">
+  <h2 id="dialog-title">Composition JSON</h2>
+  <p id="dialog-help">Save this configuration as a JSON file.</p>
+  <textarea id="document-json" spellcheck="false" rows="22"></textarea>
+  <div class="dialog-actions">
+   <button id="download" type="button" class="primary">Download JSON</button>
+   <button id="import-apply" type="button" class="primary" hidden>Load composition</button>
+   <button id="close-dialog" type="button">Close</button>
+  </div>
+ </dialog>
+ <script type="module" src="./editor.mjs"></script>
+</body>
+</html>

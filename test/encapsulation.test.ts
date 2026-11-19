@@ -16,7 +16,7 @@ test('mutating inspected properties cannot bypass indices, formulas, hierarchy, 
  let published=0;engine.subscribeChanges(()=>published++);
  const property=engine.require('item');
  property.fields.weight.value=9000;
- property.metadata.category='weapon';
+ property.metadata!.category='weapon';
  property.children.add('derived');
  property.parent='derived';
  const snapshot=engine.properties;
@@ -39,16 +39,16 @@ test('mutating inspected properties cannot bypass indices, formulas, hierarchy, 
 test('inspecting modifier, event, operation and handler maps does not permit rule mutation',()=>{
  const engine=new Engine();
  engine.add({id:'target',fields:{hp:{type:'number',value:10}}});
- engine.addModifier({id:'bonus',owner:'target',target:'target.hp',mode:'add',value:C(2)});
+ engine.addModifier({id:'bonus',source:'target',target:'target.hp',mode:'add',amount:C(2)});
  engine.registerEvent({id:'manual',triggers:[{kind:'manual'}],actions:[{kind:'add',path:'target.hp',value:C(1)}]});
  engine.registerOperationDefinition({id:'noop',triggers:[],apply:[]});
  engine.registerHandler({id:'shield',owner:'target',target:'target',group:'guard',order:1,effects:[]});
  const before=engine.revision;
- engine.modifiers.get('bonus')!.value=C(900);
+ engine.modifiers.get('bonus')!.amount=C(900);
  engine.modifiers.clear();
  engine.events.get('manual')!.actions!.length=0;
  engine.events.clear();
- engine.handlers.get('shield')!.effects.push({kind:'set',path:'target.hp',value:C(800)});
+ engine.handlers.get('shield')!.effects.push({kind:'fieldSet',path:C('target.hp'),value:C(800)});
  engine.definitions.delete('noop');
  engine.groups.clear();
  engine.diagnostics.push({code:'fake',message:'fake'});

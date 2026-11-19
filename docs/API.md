@@ -1,4 +1,4 @@
-# Developer API reference (v0.13)
+# Developer API reference (v0.14)
 
 This guide documents the **current repository source**, not the older v0.3 release ZIP. All named methods below are implemented in `src/engine.ts`, `src/encounter.ts`, `src/presentation.ts`, or `src/library.ts`. The complete data contracts are in [`src/types.ts`](../src/types.ts).
 
@@ -277,3 +277,8 @@ Key API: `new VisualRuntime(presentation, sheet)`, `sync(now)`, `view(id,now)`, 
 ## 10. Configurable visual compositions (v0.13)
 
 `new CompositionRuntime(presentation, spec, host)` provides renderer-independent JSON-defined visual nodes, Presentation bindings, keyframe tracks, reusable timelines and UI triggers. Methods: `dispatch(node,event,key?)`, `snapshot()`, `restore(snapshot)`, `dispose()`. The host implements `patch`, `play` and `control`. `new DOMComposition(presentation, rootElement, spec)` supplies a browser adapter using native DOM, SVG and Web Animations API; it exposes `runtime`, `play`, `control` and `dispose`. No character Engine reads occur during native animation frames. See [Configurable Visual Compositions](COMPOSITION.md).
+
+
+## 11. Generic visual composition editor (v0.14)
+
+`CompositionEditor` from `src/visual-editor.ts` edits a `CompositionSpec` without touching the character engine or running animations. Core methods: `get(collection,id)`, `insert(collection,item,index?)`, `update(collection,id,patch)`, `replaceItem(collection,id,item)`, `move(nodeId,parentId?,index?)`, `rename(collection,oldId,newId)`, `remove(collection,id,cascade?)`, `replace(spec)`, `undo()`, `redo()`, `subscribe(listener)`, `exportJSON()` and `snapshot`. History is bounded and snapshots are cloned on retrieval; referential renames update dependent records. Full documentation: [Editor](EDITOR.md).

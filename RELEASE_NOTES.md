@@ -1,6 +1,6 @@
 # Ajourney Character Engine — release history
 
-This is the **historical changelog**, not the current roadmap. Statements such as “not implemented,” “current limitations,” and historical test counts apply **at the time of that release**. For the present v0.20 state, see [README](README.md), [API](docs/API.md), [Requirements](docs/REQUIREMENTS.md) and [Roadmap](ROADMAP.md).
+This is the **historical changelog**, not the current roadmap. Statements such as “not implemented,” “current limitations,” and historical test counts apply **at the time of that release**. For the present v0.21 state, see [README](README.md), [API](docs/API.md), [Requirements](docs/REQUIREMENTS.md) and [Roadmap](ROADMAP.md).
 
 ## v0.21 — protected character and Encounter state boundaries
 

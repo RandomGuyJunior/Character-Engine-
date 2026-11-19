@@ -217,16 +217,22 @@ previewRoot.addEventListener('pointerdown',event=>{
  renderTree();
  const node=editor.get('nodes',selected);
  if(node?.namespace!=='html')return;
- drag={id:selected,element:target,pointer:event.pointerId};
+ drag={id:selected,element:target,pointer:event.pointerId,rect:stage.getBoundingClientRect(),scheduled:false};
  stage.setPointerCapture?.(event.pointerId);
 },true);
 stage.addEventListener('pointermove',event=>{
  if(!drag||event.pointerId!==drag.pointer)return;
- const rect=stage.getBoundingClientRect();
+ const state=drag,rect=state.rect;
  const x=Math.min(100,Math.max(0,100*(event.clientX-rect.left)/rect.width));
  const y=Math.min(100,Math.max(0,100*(event.clientY-rect.top)/rect.height));
- drag.x=x;drag.y=y;
- drag.element.style.left=x+'%';drag.element.style.top=y+'%';
+ state.x=x;state.y=y;
+ if(state.scheduled)return;
+ state.scheduled=true;
+ requestAnimationFrame(()=>{
+  state.scheduled=false;
+  if(drag!==state)return;
+  state.element.style.left=state.x+'%';state.element.style.top=state.y+'%';
+ });
 });
 stage.addEventListener('pointerup',event=>{
  if(!drag||event.pointerId!==drag.pointer)return;

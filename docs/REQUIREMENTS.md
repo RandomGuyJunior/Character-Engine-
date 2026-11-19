@@ -1,6 +1,6 @@
-# Design requirements and acceptance matrix (v0.15)
+# Design requirements and acceptance matrix (v0.16)
 
-Source of truth: [Design alignment](DESIGN_ALIGNMENT.md), the actual current code, and executable tests. **Implemented** does not mean formally verified. The v0.15 CI suite passed **186 of 186 tests** on GitHub Actions, including randomized hierarchy aggregation tests. Passing tests establish verified scenarios, not universal correctness or browser/GPU performance.
+Source of truth: [Design alignment](DESIGN_ALIGNMENT.md), the actual current code, and executable tests. **Implemented** does not mean formally verified. The v0.16 CI suite passed **195 of 195 tests** on GitHub Actions, including randomized hierarchy aggregation tests. Passing tests establish verified scenarios, not universal correctness or browser/GPU performance.
 
 Status definitions: **Implemented** = code exists for the agreed central behavior; **Partial** = works but important designed variants are missing; **Not implemented** = still requires a subsystem. Tests named below establish limited properties, not universal proof.
 
@@ -26,7 +26,7 @@ Status definitions: **Implemented** = code exists for the agreed central behavio
 | Condition instances separate from Properties | Implemented | Virtual condition-source IDs, no synthetic property per condition | Apply/remove thousands without orphan registrations |
 | Condition-owned temporary modifiers/suppressions/handlers | Implemented | Registration lifetime tied to condition instance | Two independent suppressions, expiry, rollback, restore |
 | Condition duration | Partial | Named-event tick counters only | Duration from operation completion, save result, clock policy |
-| Condition reapplication/stacking policies | Not implemented | Independent instances available; no refresh, extend, strongest, etc. | Repeated applications per source and precedence |
+| Condition reapplication/stacking policies | Partial | Same-instance reject/refresh/extend/replace and independent accumulation by distinct IDs implemented; strongest/across-definition precedence not implemented | Refresh/extend/suppress/replace/rollback/save-restore oracle |
 | Binary Potency aggregation | Implemented | Independent contributions; safe integer then BigInt internally | Random add/remove/activate oracle |
 | Cached hierarchy sums and admission constraints | Partial | Opt-in `ContainerRuntime` over existing hierarchy with sum metrics, per-node child inclusion, insert/remove/state validation; custom reducers/concurrency missing | Randomized aggregate oracle, direct Engine.add/move/remove rejection and rollback tests |\n| Other generic merge strategies | Partial | Modifier modes exist; merge registry supports binary only | Sum/max/min/custom aggregate reference tests |
 | Comprehensive condition/source lifecycle | Partial | Owned effects clean up on expiry; more source linking needed | Delete/equip/unequip/redefine while operations suspended |
@@ -52,7 +52,7 @@ The current generic visual pipeline is [CompositionRuntime](COMPOSITION.md) with
 
 **Gate A — correctness:** Complete action-level atomicity, safe property mutation boundaries, comprehensive rollback invariants, and strict snapshot validation. Requires randomized stateful models, not only examples.
 
-**Gate B — game functionality:** complete condition stacking/expiration policies, configurable merge strategies beyond binary Potency and sum, arbitrary container policies, source ownership and dynamic choice eligibility. Encounter-attached operation submissions already share its queue. Requires end-to-end multi-actor/condition/reference tests.
+**Gate B — game functionality:** advanced condition precedence and expiration policies, configurable merge strategies beyond binary Potency and sum, arbitrary container policies, source ownership and dynamic choice eligibility. Encounter-attached operation submissions already share its queue. Requires end-to-end multi-actor/condition/reference tests.
 
 **Gate C — calculation speed:** Conditional dependency pruning; expression compilation; index changes; benchmarked dense and sparse workloads. No optimization ships unless reference-result equality is preserved.
 

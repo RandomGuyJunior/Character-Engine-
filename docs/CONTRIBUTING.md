@@ -15,7 +15,8 @@ Documentation is part of the feature, not a follow-up task.
 
 - `src/types.ts`: exact JSON/TypeScript contracts.
 - `src/engine.ts`, `src/encounter.ts`, `src/presentation.ts`, `src/library.ts`: gameplay, event, operation and sheet APIs.
-- `src/merging.ts`: merge-group and lightweight condition runtime.\n- `src/containers.ts`: optional generic hierarchical aggregates and admission policies.
+- `src/merging.ts`: merge-group and lightweight condition runtime.
+- `src/containers.ts`: optional generic hierarchical aggregates and admission policies.
 - `src/visual-composition.ts`, `src/visual-dom.ts`, `src/visual-editor.ts`: generic visual composition/renderer/editor contracts.
 - `src/visual.ts`: legacy shape-specific visual runtime, not the recommended new authoring architecture.
 - `test/`: expected behavior for edge cases.

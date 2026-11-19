@@ -26,6 +26,7 @@ npm run benchmark:hierarchy
 npm run benchmark:scenario
 npm run benchmark:encounter
 npm run benchmark:editor
+npm run benchmark:containers
 ```
 
 The scripts compile first. For consistent results, pin the Node version, run repeated independent processes, record JIT warm-up/GC conditions, and measure tail latency (p95/p99) and retained heap—not just a single total time.
@@ -56,7 +57,7 @@ The v0.14 CI suite passed **171 tests** on the implementation branch, including 
 - Editor `rename`, `move` and cascaded removal: structural reference scans and validation; may be O(total composition size).
 - Cached binary merge source update: constant-time aggregate bookkeeping on average (excluding downstream publication and large-number arithmetic).
 
-**Container performance:** `ContainerRuntime` now caches recursive numeric sums; normal moves update affected ancestors rather than scanning the full contained subtree. A focused 1,000-item test asserts that 100 moves do not re-read all child weights. No cross-device throughput or worst-case tail-latency benchmark has been performed for this new subsystem. See [Container guide](docs/CONTAINERS.md).
+**Container performance:** `ContainerRuntime` now caches recursive numeric sums; normal moves update affected ancestors rather than scanning the full contained subtree. A focused 1,000-item test asserts that 100 moves do not re-read all child weights. A reproducible 5,000-item/1,000-move benchmark is now available (`npm run benchmark:containers`); report its results with the exact CI environment and do not infer p99 latency from a single run. See [Container guide](docs/CONTAINERS.md).
 
 ## Profiling priorities
 

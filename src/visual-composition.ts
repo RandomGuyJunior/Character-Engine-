@@ -173,7 +173,6 @@ export class CompositionRuntime{
    this.triggers.set(trigger.id,structuredClone(trigger));
   }
   // Layout choices, not renderer state, establish save compatibility.
-  this.signature=JSON.stringify([...this.counters.keys()]); // overwritten below after indexing counters
   for(const trigger of this.triggers.values()){
    const collect=(actions:VisualAction[])=>{for(const action of actions)if(action.kind==='counter'){
     const current=this.counters.get(action.id);

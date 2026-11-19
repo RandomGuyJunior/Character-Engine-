@@ -1,4 +1,4 @@
-# Ajourney Character Engine — current roadmap (v0.18)
+# Ajourney Character Engine — current roadmap (v0.19)
 
 This is the **current-state** planning document. For what earlier releases added or lacked, see [Release notes](RELEASE_NOTES.md). For a requirement-by-requirement status, see [Requirements matrix](docs/REQUIREMENTS.md). Design history must not be mistaken for today's implementation state.
 
@@ -19,7 +19,7 @@ This is the **current-state** planning document. For what earlier releases added
 1. **Multi-stage atomicity:** opt-in synchronous `transaction:'atomic'` now coordinates all selected targets/stages with a bounded work budget. Default `sequential` retains reactions and player waits. Still missing: a durable, explicit saga/compensation design for actions spanning decisions/reactions, and stronger failure injection for dynamically registered handlers/event-created children.
 2. **Rollback coverage:** v0.17 restores public revision across failed savepoints and adds a randomized state oracle, but more is required: faults at every graph, event, condition, Encounter queue and cross-actor step, including full observer/cache invariants.
 3. **Encapsulation and safe input:** v0.17 validates registered events, commands and policies more strictly. Public Maps/records remain externally mutable; snapshots, browser CSS/SVG and hostile configuration require deeper validation. The visual DOM adapter is **not** a complete sanitizer.
-4. **Persistence and migrations:** explicit schema-version policies for character/session/visual configuration, cross-version migration tests and deterministic replay traces. Current snapshot compatibility checks reject many mismatches rather than migrating.
+4. **Persistence and migrations:** v0.19 adds iterative hostile-snapshot shape/size/prototype preflight on character, game, Engine session and Encounter session restoration. Still required: schema-version migration policies, cross-version tests, deterministic replay traces and deeper semantic verification; incompatible snapshots are rejected rather than migrated.
 5. **Condition behavior:** implemented same-instance `reject`, `refresh`, `extend` and `replace`, while separate IDs accumulate independently. Remaining: strongest/across-definition precedence, pause-on-suppression options, richer expiry policies, source-specific refreshing rules and reference-oracle coverage of complex lifetimes.
 6. **Concurrency and permissions:** multiple users acting on one Encounter, decision ownership, authorization, synchronization, and external side-effect boundaries remain outside the current test guarantees.
 

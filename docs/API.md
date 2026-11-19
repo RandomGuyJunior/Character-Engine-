@@ -1,4 +1,4 @@
-# Developer API reference (v0.12)
+# Developer API reference (v0.13)
 
 This guide documents the **current repository source**, not the older v0.3 release ZIP. All named methods below are implemented in `src/engine.ts`, `src/encounter.ts`, `src/presentation.ts`, or `src/library.ts`. The complete data contracts are in [`src/types.ts`](../src/types.ts).
 
@@ -272,3 +272,8 @@ When a public API or behavior changes, update this reference, a runnable example
 The rendering-independent `VisualRuntime` reads subscribed `Presentation` views, not character rules during animation frames. It supports `connector`, `chains`, `circle` and `unlock` effect definitions, and the `VisualSheet` JSON contract.
 
 Key API: `new VisualRuntime(presentation, sheet)`, `sync(now)`, `view(id,now)`, `animated(now)`, `takeDirty()`, `press(id,now)`, `reset(id,now)`, `snapshot()`, `restore(snapshot,now)`, and `dispose()`. Visual snapshots are separate from character and sheet-layout snapshots. A visual reset cannot replay an already-committed unlock command. See [Visual Runtime and Core Demo](VISUAL.md).
+
+
+## 10. Configurable visual compositions (v0.13)
+
+`new CompositionRuntime(presentation, spec, host)` provides renderer-independent JSON-defined visual nodes, Presentation bindings, keyframe tracks, reusable timelines and UI triggers. Methods: `dispatch(node,event,key?)`, `snapshot()`, `restore(snapshot)`, `dispose()`. The host implements `patch`, `play` and `control`. `new DOMComposition(presentation, rootElement, spec)` supplies a browser adapter using native DOM, SVG and Web Animations API; it exposes `runtime`, `play`, `control` and `dispose`. No character Engine reads occur during native animation frames. See [Configurable Visual Compositions](COMPOSITION.md).

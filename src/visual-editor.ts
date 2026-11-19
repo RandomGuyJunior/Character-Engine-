@@ -90,6 +90,18 @@ export class CompositionEditor{
    return {...before,[collection]:list.map((item,j)=>j===i?updated:item)};
   });
  }
+ /** Replace the complete configuration for one item, allowing fields to be removed. */
+ replaceItem<T extends EditableItem>(collection:CollectionName,id:string,replacement:T):boolean{
+  if(replacement.id!==id)throw Error('Use rename to change an ID');
+  return this.commit(collection,id,'update',before=>{
+   const list=this.list<T>(before,collection),index=list.findIndex(x=>x.id===id);
+   if(index<0)throw Error('Unknown '+collection+' '+id);
+   if(JSON.stringify(list[index])===JSON.stringify(replacement))return before;
+   const next={...before,[collection]:list.map((item,i)=>i===index?deepCopy(replacement):item)};
+   this.verifyReferences(next);
+   return next;
+  });
+ }
  insert<T extends EditableItem>(collection:CollectionName,value:T,index?:number):boolean{
   if(!validId(value.id))throw Error('Invalid ID');
   return this.commit(collection,value.id,'insert',before=>{

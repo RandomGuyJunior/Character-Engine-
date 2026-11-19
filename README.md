@@ -75,7 +75,10 @@ The editor and browser demos are prototypes. Passing TypeScript tests and JavaSc
 
 | Guide | Scope |
 | --- | --- |
-| [Production-readiness gates](docs/PRODUCTION_READINESS.md) | Tested invariants, open blockers and measurable acceptance criteria |\n| [Design alignment](docs/DESIGN_ALIGNMENT.md) | Decisions from the discussion and current implementation/gap status |\n| [Containers and admission](docs/CONTAINERS.md) | Cached hierarchical sums, optional exclusions and declarative constraints |\n| [Parties and rounds](docs/PARTIES.md) | GM overview fields, group initiative and round clocks |
+| [Production-readiness gates](docs/PRODUCTION_READINESS.md) | Tested invariants, open blockers and measurable acceptance criteria |
+| [Design alignment](docs/DESIGN_ALIGNMENT.md) | Decisions from the discussion and current implementation/gap status |
+| [Containers and admission](docs/CONTAINERS.md) | Cached hierarchical sums, optional exclusions and declarative constraints |
+| [Parties and rounds](docs/PARTIES.md) | GM overview fields, group initiative and round clocks |
 | [API reference](docs/API.md) | Public methods, usage, persistence and caveats |
 | [Design](DESIGN.md) | Architecture and established separation of responsibilities |
 | [Requirements matrix](docs/REQUIREMENTS.md) | Implemented, partial and missing functionality |
@@ -91,7 +94,7 @@ The editor and browser demos are prototypes. Passing TypeScript tests and JavaSc
 
 ## Validation and performance
 
-`npm test` runs the **current** suite, not a fixed historical test count. The v0.20 CI run passed **234 tests** (v0.16 baseline: 195), including randomized container aggregation checks and the earlier 5,000-edit document stress test. The editor benchmark measured 4,000 updates to a 3,000-node document in approximately **595 ms** on one GitHub runner (about 149 microseconds per edit). These are **workload-specific measurements**, not guaranteed latency or GPU results.
+`npm test` runs the **current** suite, not a fixed historical test count. The v0.20 CI run passed **236 tests** (v0.19 baseline: 225), including randomized container aggregation checks and the earlier 5,000-edit document stress test. The editor benchmark measured 4,000 updates to a 3,000-node document in approximately **595 ms** on one GitHub runner (about 149 microseconds per edit). These are **workload-specific measurements**, not guaranteed latency or GPU results.
 
 The character Engine never runs animation frames in the recommended composition architecture. `DOMComposition` delegates animation to the Web Animations API, while value bindings subscribe to targeted Presentation changes. See [Performance](PERFORMANCE.md) for limitations and measurement instructions.
 

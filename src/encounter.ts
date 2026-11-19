@@ -5,7 +5,7 @@
 import {Engine} from './engine.js';
 import type {QueueOrderRule} from './engine.js';
 import {BinaryHeap} from './heap.js';
-import {validateEffects,validatePayload,validateExpr} from './validate.js';
+import {validateEffects,validatePayload,validateExpr,validateSnapshotInput} from './validate.js';
 import type {Expr,Effect,Json,FieldType,Operation,OperationInput,HandlerRuntime} from './types.js';
 
 const isRecord=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Array.isArray(x);
@@ -502,6 +502,7 @@ export class Encounter {
   }
   /** Restore only lightweight encounter execution state. Character engines must be loaded separately. */
   restoreSession(snapshot:EncounterSnapshot){
+    validateSnapshotInput(snapshot,'Encounter session snapshot');
     if(this.running||this.operations.size)throw Error('Restore requires an empty idle encounter');
     if(snapshot?.version!==1||snapshot.id!==this.id||!Number.isSafeInteger(snapshot.opSequence)||snapshot.opSequence<0)throw Error('Invalid encounter snapshot');
     if(JSON.stringify(snapshot.roster)!==JSON.stringify([...this.characters.keys()]))throw Error('Encounter roster changed');

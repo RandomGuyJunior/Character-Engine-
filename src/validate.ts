@@ -203,3 +203,53 @@ export function validateEventHandlerSpec(spec:unknown):asserts spec is EventHand
   throw Error('Invalid event handler registration');
  validateCommands(spec.actions);
 }
+
+
+/** Validate a deserialized snapshot BEFORE any application state is created or
+ * changed. Unlike rule JSON, existing export methods may include undefined
+ * optional fields, so only that value is tolerated in addition to JSON types.
+ *
+ * An iterative traversal prevents attacker-controlled nesting from exhausting
+ * the JavaScript call stack. Snapshots are cold-path artifacts, not game ticks.
+ */
+export function validateSnapshotInput(
+ value:unknown,label='Snapshot',
+ maxNodes=200000,maxDepth=128
+):void {
+ const seen=new Set<object>(),stack:Array<{value:unknown;depth:number}>=[{value,depth:0}];
+ let nodes=0;
+ while(stack.length){
+  const current=stack.pop()!;
+  if(++nodes>maxNodes)throw Error(label+' exceeds node limit');
+  if(current.depth>maxDepth)throw Error(label+' exceeds nesting limit');
+  const item=current.value;
+  if(item===undefined||item===null||typeof item==='boolean')continue;
+  if(typeof item==='string'){
+   if(item.length>1_000_000)throw Error(label+' contains oversized string');
+   continue;
+  }
+  if(typeof item==='number'){
+   if(!Number.isFinite(item))throw Error(label+' contains nonfinite number');
+   continue;
+  }
+  if(!item||typeof item!=='object')throw Error(label+' contains unsupported data');
+  if(seen.has(item))throw Error(label+' contains a cycle or repeated object');
+  seen.add(item);
+  if(Array.isArray(item)){
+   if(item.length>maxNodes)throw Error(label+' contains oversized array');
+   for(let i=0;i<item.length;i++)stack.push({value:item[i],depth:current.depth+1});
+   continue;
+  }
+  const proto=Object.getPrototypeOf(item);
+  if(proto!==Object.prototype&&proto!==null)
+   throw Error(label+' contains unsupported prototype');
+  const keys=Object.keys(item);
+  if(keys.length>maxNodes)throw Error(label+' contains oversized object');
+  for(const key of keys){
+   if(key==='__proto__'||key==='constructor'||key==='prototype')
+    throw Error(label+' contains unsafe object key');
+   if(key.length>1000)throw Error(label+' contains oversized key');
+   stack.push({value:(item as Record<string,unknown>)[key],depth:current.depth+1});
+  }
+ }
+}

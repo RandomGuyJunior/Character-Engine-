@@ -1,6 +1,6 @@
-# Design requirements and acceptance matrix (v0.21)
+# Design requirements and acceptance matrix (v0.22)
 
-Source of truth: [Design alignment](DESIGN_ALIGNMENT.md), the actual current code, and executable tests. **Implemented** does not mean formally verified. The v0.21 CI suite passed **247 of 247 tests** on GitHub Actions, including randomized hierarchy aggregation tests. Passing tests establish verified scenarios, not universal correctness or browser/GPU performance.
+Source of truth: [Design alignment](DESIGN_ALIGNMENT.md), the actual current code, and executable tests. **Implemented** does not mean formally verified. The v0.22 CI suite passed **249 of 249 tests** on GitHub Actions, including randomized hierarchy aggregation tests. Passing tests establish verified scenarios, not universal correctness or browser/GPU performance.
 
 For release acceptance, see [Production-readiness gates](PRODUCTION_READINESS.md). The matrix distinguishes implemented behavior from test coverage and outstanding risks.
 
@@ -39,6 +39,17 @@ Status definitions: **Implemented** = code exists for the agreed central behavio
 | Measured optimization and leak freedom | Partial | Synthetic benchmarks and bounded log/queue | p50/p95/p99, GC, low-end devices; reference parity |
 | Deterministic randomized CI and replay seeds | Partial | Seeded merger and queue tests introduced | All subsystems property-based fuzzed and shrunk |
 | Cross-version schema migrations | Not implemented | Snapshot version 1, rejects incompatible plans | Upgrade old saves without changing game meaning |
+
+## Character Studio acceptance (v0.22)
+
+| Requirement | Current implementation | Open production gap |
+| --- | --- | --- |
+| User entry point and character overview | Local registration/sign-in, character list, character creation | Production identity, account recovery, database, per-device sessions |
+| Unique character ownership | Stable random IDs, owner-scoped read/edit and revision conflicts | Server identity/audit, GM access grants, concurrent write isolation |
+| Combined UI and property Edit Mode | Property tree, fields/subvalues, formulas, metadata, UI cards, tabs and advanced layout JSON | Rules/event authoring, library templating, undo/redo, browser E2E |
+| Tooltips, expandable cards, ordering | Configurable element props, maximum binding, grid width and order | Advanced visual composer interoperability and UI accessibility testing |
+| Light/dark mode | Visual Composer palette extended to full workspace | Browser contrast testing, persistent per-account preferences |
+| Credential handling | Salted scrypt, HttpOnly local sessions, rate limits, localhost-only routing | Security-reviewed hosted auth, transport security, durable store, recovery and monitoring |
 
 ## State encapsulation (v0.21)
 

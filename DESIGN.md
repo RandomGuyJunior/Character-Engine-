@@ -1,4 +1,4 @@
-# Ajourney Character Engine — design principles (v0.21)
+# Ajourney Character Engine — design principles (v0.22)
 
 This document describes **current architectural responsibilities**, not a chronological changelog. The [Requirements matrix](docs/REQUIREMENTS.md) distinguishes implemented, partial and unimplemented behavior. Historical design milestones live in [Release notes](RELEASE_NOTES.md).
 
@@ -73,6 +73,12 @@ For new visual work, use **`CompositionRuntime` and `DOMComposition`**, not a ha
 `CompositionEditor` edits these documents with bounded undo/redo and copy-on-write history. The v0.12 shape-specific `VisualRuntime` remains present **only as a legacy compatibility path**.
 
 Browser rendering, visual security, accessibility and low-end GPU performance are **not** comprehensively verified by passing Node tests.
+
+## Character identity and application editing
+
+The application, not the calculation kernel, owns stable character IDs and account ownership. Each active character has one Engine; its UI sheets use separate Presentation configurations. The v0.22 local Character Studio illustrates account selection, a character library and a combined property/sheet Edit Mode. Property changes go through validated Engine commands, visual edits through Presentation commands, and both use per-character revision checks.
+
+The local credential and JSON service does **not** define the production trust boundary or persistence scaling strategy. Shared rules remain immutable definitions; no account data or game-specific account model belongs inside a character's calculation graph.
 
 ## Persistence and performance boundaries
 

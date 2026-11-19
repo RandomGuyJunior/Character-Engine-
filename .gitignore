@@ -6,3 +6,6 @@ coverage/
 !.env.example
 .DS_Store
 *.log
+
+# Local development credentials, user records and character snapshots
+.ajourney-dev-data/

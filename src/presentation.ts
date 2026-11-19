@@ -159,6 +159,27 @@ export class Presentation {
     this.notify(id,'interaction');for(const child of this.descendants(id))this.notify(child,'interaction');
   }
   private descendants(id:string):Set<string>{const all=new Set<string>(),stack=[...(this.elements.get(id)?.children??[])];while(stack.length){const next=stack.pop()!;if(all.has(next))continue;all.add(next);stack.push(...this.elements.get(next)?.children??[]);}return all;}
+  /** Add or rename tabs independently of character state. */
+  addTab(input:TabSpec):void{
+    if(!input||typeof input.id!=='string'||!input.id.trim()||
+       typeof input.title!=='string'||!input.title.trim())throw Error('Invalid tab');
+    if(this.tabs.has(input.id))throw Error('Duplicate UI tab '+input.id);
+    if(this.tabs.size>=64)throw Error('UI tab limit reached');
+    if(input.elements?.length)throw Error('Create an empty tab, then add its elements');
+    this.tabs.set(input.id,structuredClone({...input,elements:[]}));
+    this.layoutChanged();
+  }
+  renameTab(id:string,title:string):void{
+    if(typeof title!=='string'||!title.trim()||title.length>128)throw Error('Invalid tab title');
+    const tab=this.tabs.get(id);if(!tab)throw Error('Unknown UI tab '+id);
+    tab.title=title.trim();this.layoutChanged();
+  }
+  removeTab(id:string):void{
+    const tab=this.tabs.get(id);if(!tab)throw Error('Unknown UI tab '+id);
+    if(this.tabs.size<=1)throw Error('At least one UI tab is required');
+    if(tab.elements.length)throw Error('Move or remove elements before deleting this tab');
+    this.tabs.delete(id);this.layoutChanged();
+  }
   /** Editable sheet structure without changing engine properties or calculation dependencies. */
   updateElement(element:ElementSpec){if(!this.elements.has(element.id))throw Error(`Unknown UI element ${element.id}`);
     const before=this.elements.get(element.id)!;

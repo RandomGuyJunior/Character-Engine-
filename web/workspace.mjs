@@ -1,0 +1,500 @@
+import {Engine} from '../dist/src/engine.js';
+import {Presentation} from '../dist/src/presentation.js';
+
+const $=id=>document.getElementById(id);
+const state={user:null,characters:[],current:null,engine:null,presentation:null,
+ edit:false,tab:'overview',selected:null,expanded:new Set(),authMode:'login',theme:'dark'};
+const el=(tag,text,cls)=>{
+ const node=document.createElement(tag);
+ if(text!==undefined&&text!==null)node.textContent=String(text);
+ if(cls)node.className=cls;return node;
+};
+const notify=(message,isError=false)=>{
+ const toast=$('toast');toast.hidden=false;toast.textContent=String(message);
+ toast.classList.toggle('error',isError);
+};
+const field=(label,value,handler,opts={})=>{
+ const wrap=el('label',label),input=el(opts.multiline?'textarea':'input');
+ if(!opts.multiline)input.type=opts.type??'text';
+ input.value=value===undefined?'':String(value);
+ input.disabled=Boolean(opts.disabled);
+ if(opts.placeholder)input.placeholder=opts.placeholder;
+ if(opts.multiline)input.rows=opts.rows??3;
+ if(opts.maxLength)input.maxLength=opts.maxLength;
+ wrap.append(input);
+ if(handler){
+  if(opts.instant)input.addEventListener('change',()=>handler(input.value));
+  else{
+   const save=button('Save',()=>handler(input.value));
+   wrap.append(save);
+  }
+ }
+ return wrap;
+};
+function button(label,handler,cls=''){
+ const b=el('button',label,cls);b.type='button';b.addEventListener('click',event=>{
+  event.stopPropagation();
+  try{const result=handler(event);if(result?.catch)result.catch(e=>notify(e.message,true));}
+  catch(e){notify(e.message,true);}
+ });return b;
+}
+function selectField(label,values,selected,onChange){
+ const wrap=el('label',label),select=el('select');
+ for(const [value,caption] of values){
+  const o=el('option',caption);o.value=value;o.selected=value===String(selected??'');select.append(o);
+ }
+ select.addEventListener('change',()=>{const x=onChange(select.value);if(x?.catch)x.catch(e=>notify(e.message,true));});
+ wrap.append(select);return wrap;
+}
+const pretty=v=>v===undefined?'—':typeof v==='object'?JSON.stringify(v):String(v);
+async function api(path,method='GET',body){
+ const result=await fetch('/api/'+path,{method,headers:body===undefined?undefined:{'content-type':'application/json'},
+  credentials:'same-origin',body:body===undefined?undefined:JSON.stringify(body)});
+ const data=await result.json();
+ if(!result.ok)throw Object.assign(Error(data.error??'Request failed'),{status:result.status});
+ return data;
+}
+function setTheme(value){
+ state.theme=value;document.body.dataset.theme=value;
+ $('theme').textContent=value==='dark'?'☼ Light':'☾ Dark';
+ try{localStorage.setItem('ajourney-theme',value);}catch{}
+}
+$('theme').addEventListener('click',()=>setTheme(state.theme==='dark'?'light':'dark'));
+try{setTheme(localStorage.getItem('ajourney-theme')==='light'?'light':'dark');}catch{setTheme('dark');}
+function authMode(mode){
+ state.authMode=mode;
+ $('login-tab').classList.toggle('selected',mode==='login');
+ $('register-tab').classList.toggle('selected',mode==='register');
+ $('auth-title').textContent=mode==='login'?'Welcome back':'Create your account';
+ $('auth-submit').textContent=mode==='login'?'Sign in':'Create account';
+ $('password').autocomplete=mode==='login'?'current-password':'new-password';
+ $('password').minLength=mode==='login'?1:12;
+}
+$('login-tab').addEventListener('click',()=>authMode('login'));
+$('register-tab').addEventListener('click',()=>authMode('register'));
+$('auth-form').addEventListener('submit',async event=>{
+ event.preventDefault();
+ try{
+  const result=await api(state.authMode==='login'?'login':'register','POST',{
+   username:$('username').value,password:$('password').value});
+  $('password').value='';state.user=result.user;
+  await enterStudio();
+ }catch(e){notify(e.message,true);}
+});
+$('logout').addEventListener('click',async()=>{
+ try{await api('logout','POST',{});}catch{}
+ state.user=null;state.current=null;state.characters=[];disposeEngine();
+ $('auth-screen').hidden=false;$('studio').hidden=true;$('logout').hidden=true;
+});
+async function enterStudio(){
+ $('auth-screen').hidden=true;$('studio').hidden=false;$('logout').hidden=false;
+ $('account-label').textContent=state.user.username+"'s characters";
+ await refreshLibrary();
+}
+async function refreshLibrary(){
+ const {characters}=await api('characters');
+ state.characters=characters;renderLibrary();
+ if(!state.current){$('empty-state').hidden=false;$('character-area').hidden=true;}
+}
+function renderLibrary(){
+ const host=$('characters');host.replaceChildren();
+ for(const character of state.characters){
+  const link=button(character.name,()=>selectCharacter(character.id),
+   'character-link'+(character.id===state.current?.id?' selected':''));
+  link.append(el('small','Character · revision '+character.revision));
+  host.append(link);
+ }
+ if(!state.characters.length)host.append(el('p','No characters yet.','hint'));
+}
+function disposeEngine(){state.presentation?.dispose();state.presentation=null;state.engine=null;}
+function hydrate(record){
+ disposeEngine();
+ state.current=record;
+ state.engine=Engine.fromGame(record.game);
+ state.presentation=new Presentation(state.engine,record.sheet,{id:'studio',tokens:{}});
+ if(!record.sheet.tabs.some(t=>t.id===state.tab))state.tab=record.sheet.tabs[0]?.id??'overview';
+ state.engine.subscribeChanges(()=>renderSheet());
+}
+async function selectCharacter(id){
+ try{
+  const {character}=await api('characters/'+encodeURIComponent(id));
+  state.selected=null;state.edit=false;state.expanded.clear();hydrate(character);
+  render();
+ }catch(e){notify(e.message,true);}
+}
+async function edit(mutations,other={}){
+ if(!state.current)throw Error('Select a character first');
+ const id=state.current.id;
+ try{
+  const {character}=await api('characters/'+encodeURIComponent(id),'PATCH',{
+   revision:state.current.revision,mutations,...other});
+  hydrate(character);render();
+  return character;
+ }catch(e){
+  if(e.status===409){const {character}=await api('characters/'+encodeURIComponent(id));hydrate(character);render();}
+  throw e;
+ }
+}
+$('create-character').addEventListener('click',openCreate);
+$('empty-create').addEventListener('click',openCreate);
+function openCreate(){$('new-character-name').value='';$('create-dialog').showModal();$('new-character-name').focus();}
+$('cancel-create').addEventListener('click',()=>$('create-dialog').close());
+$('create-form').addEventListener('submit',async event=>{
+ event.preventDefault();
+ try{
+  const {character}=await api('characters','POST',{name:$('new-character-name').value});
+  $('create-dialog').close();await refreshLibrary();await selectCharacter(character.id);
+  notify('Character created');
+ }catch(e){notify(e.message,true);}
+});
+$('rename-character').addEventListener('click',async()=>{
+ const name=prompt('Character name',state.current?.name);
+ if(name===null)return;
+ try{await edit([],{name});notify('Character renamed');}catch(e){notify(e.message,true);}
+});
+$('edit-mode').addEventListener('click',()=>{
+ state.edit=!state.edit;state.selected=null;render();
+});
+$('inspector-close').addEventListener('click',()=>{state.selected=null;renderInspector();});
+function render(){
+ $('empty-state').hidden=Boolean(state.current);
+ $('character-area').hidden=!state.current;
+ renderLibrary();if(!state.current)return;
+ $('character-name').textContent=state.current.name;
+ $('character-id').textContent='ID '+state.current.id+' · revision '+state.current.revision;
+ $('edit-mode').textContent=state.edit?'✓ Finish editing':'✎ Edit Mode';
+ $('edit-mode').setAttribute('aria-pressed',String(state.edit));
+ $('editing-banner').hidden=!state.edit;
+ $('property-explorer').hidden=!state.edit;
+ $('inspector').hidden=!state.edit;
+ for(const id of ['add-element','add-tab','rename-tab','remove-tab'])$(id).hidden=!state.edit;
+ $('edit-guidance').hidden=!state.edit;
+ renderPropertyTree();renderTabs();renderSheet();renderInspector();
+}
+function renderTabs(){
+ const host=$('sheet-tabs');host.replaceChildren();
+ for(const tab of state.presentation.tabs.values()){
+  host.append(button(tab.title,()=>{state.tab=tab.id;renderTabs();renderSheet();},
+   'tab'+(tab.id===state.tab?' selected':'')));
+ }
+}
+function propertyHierarchy(){
+ const ids=state.engine.propertyIds(),all=new Set(ids),result=[],seen=new Set();
+ const children=new Map();
+ for(const id of ids){
+  const parent=state.engine.parentOf(id);
+  if(parent&&all.has(parent)){
+   if(!children.has(parent))children.set(parent,[]);
+   children.get(parent).push(id);
+  }
+ }
+ function visit(id,depth){
+  if(seen.has(id))return;seen.add(id);result.push({id,depth});
+  for(const child of children.get(id)??[])visit(child,depth+1);
+ }
+ for(const id of ids)if(!state.engine.parentOf(id))visit(id,0);
+ for(const id of ids)visit(id,0);
+ return result;
+}
+function renderPropertyTree(){
+ const host=$('property-tree');host.replaceChildren();
+ if(!state.edit)return;
+ for(const {id,depth} of propertyHierarchy()){
+  const prop=state.engine.require(id);
+  const value=Object.keys(prop.fields).slice(0,2).map(f=>f+': '+pretty(state.engine.read(id+'.'+f))).join(' · ');
+  const row=button((depth?'↳ ':'')+(prop.name??id),()=>{
+    state.selected={kind:'property',id};renderPropertyTree();renderInspector();
+   },'property-row'+(state.selected?.kind==='property'&&state.selected.id===id?' selected':''));
+  row.style.paddingLeft=Math.min(42,11+depth*12)+'px';row.append(el('small',id+' · '+value));
+  host.append(row);
+ }
+ if(!host.childNodes.length)host.append(el('p','No properties. Use + Add.','hint'));
+}
+function dataPath(bind){return bind&&'property'in bind?bind.property+'.'+bind.field:undefined;}
+function infoForProperty(id){
+ const prop=state.engine.require(id);
+ return Object.entries(prop.fields).map(([field])=>field+': '+pretty(state.engine.read(id+'.'+field)));
+}
+function makeCard(spec){
+ const view=state.presentation.view(spec.id);
+ const card=el('article',null,'sheet-card'+(state.selected?.kind==='element'&&state.selected.id===spec.id?' selected':''));
+ card.tabIndex=0;
+ card.dataset.span=String(Math.max(1,Math.min(2,view.grid?.span??1)));
+ if(spec.props?.tooltip)card.title=String(spec.props.tooltip);
+ if(!view.visible){card.hidden=true;return card;}
+ const primaryPath=dataPath(spec.bind);
+ const displayOrder=Array.isArray(spec.props?.displayOrder)
+   ?spec.props.displayOrder.filter(v=>['label','value','description','bar','details'].includes(v))
+   :['label','value','bar','description','details'];
+ const detailOpen=state.expanded.has(spec.id);
+ for(const segment of displayOrder){
+  if(segment==='label'){
+   const label=el('div',null,'sheet-label');
+   if(view.icon)label.append(el('span',view.icon));
+   label.append(el('span',view.text??spec.id));
+   card.append(label);
+  }
+  if(segment==='value'&&view.type!=='text'&&view.type!=='section'&&view.type!=='collection')
+   card.append(el('div',pretty(view.value),'sheet-value'));
+  if(segment==='description'&&spec.props?.description)
+   card.append(el('div',String(spec.props.description),'sheet-description'));
+  if(segment==='bar'&&view.type==='resource'){
+   const current=Number(view.value),max=Number(view.values.maximum);
+   if(Number.isFinite(current)&&Number.isFinite(max)&&max>0){
+    const track=el('div',null,'meter'),fill=el('span');
+    fill.style.width=Math.max(0,Math.min(100,current/max*100))+'%';
+    track.append(fill);card.append(track);
+    card.append(el('small',current+' / '+max,'sheet-description'));
+   }
+  }
+  if(segment==='details'&&detailOpen){
+   if(spec.props?.details)card.append(el('div',String(spec.props.details),'detail-line'));
+   if(primaryPath&&state.engine.hasProperty(spec.bind.property)){
+    for(const info of infoForProperty(spec.bind.property))card.append(el('div',info,'detail-line'));
+   }
+   for(const child of view.children??[]){
+    try{const v=state.presentation.view(child);card.append(el('div',(v.text??child)+': '+pretty(v.value),'detail-line'));}
+    catch{}
+   }
+   if(spec.selector)for(const item of view.members??[]){
+    const property=state.engine.require(item);
+    card.append(el('div',property.name??item,'detail-line'));
+   }
+  }
+ }
+ if(spec.type==='collection'){
+  for(const member of view.members??[]){
+   const prop=state.engine.require(member);
+   const row=el('div',null,'collection-row');
+   row.append(el('span',prop.name??member),el('span',Object.keys(prop.fields).slice(0,2).map(x=>pretty(state.engine.read(member+'.'+x))).join(' · ')));
+   card.append(row);
+  }
+ }
+ if(!state.edit&&(spec.props?.expandable||spec.type==='section'||view.children?.length)){
+  card.append(button(detailOpen?'⌃ Collapse':'⌄ More information',()=>{
+   if(detailOpen)state.expanded.delete(spec.id);else state.expanded.add(spec.id);
+   renderSheet();
+  },'card-toggle'));
+ }
+ if(state.edit){
+  card.setAttribute('role','button');card.setAttribute('aria-label','Edit '+(view.text??spec.id));
+  card.addEventListener('click',()=>selectElement(spec.id));
+  card.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();selectElement(spec.id);}});
+ }else if(spec.commands?.click){
+  const launch=button('Activate',()=>{
+   try{state.presentation.dispatch(spec.id,'click');renderSheet();}
+   catch(e){notify(e.message,true);}
+  },'card-toggle');
+  card.append(launch);
+ }
+ return card;
+}
+function renderSheet(){
+ if(!state.presentation)return;
+ const host=$('sheet-elements');host.replaceChildren();
+ const tab=state.presentation.tabs.get(state.tab);
+ if(!tab)return;
+ const ordered=tab.elements.map((id,index)=>({id,index,spec:state.presentation.elements.get(id)}))
+  .filter(x=>x.spec).sort((a,b)=>(a.spec.order??a.index)-(b.spec.order??b.index)||a.index-b.index);
+ for(const {spec} of ordered)host.append(makeCard(spec));
+ if(!ordered.length){
+  const empty=el('div',state.edit?'No UI elements yet. Click + UI Element to add one.':'This character sheet is empty. Enter Edit Mode to add its first element.','sheet-empty');
+  host.append(empty);
+ }
+}
+function selectElement(id){state.selected={kind:'element',id};renderPropertyTree();renderSheet();renderInspector();}
+function inspectorButton(text,handler,cls=''){return button(text,handler,cls);}
+function appendErrorSafe(host,label,value,handler,opts={}){
+ host.append(field(label,value,async next=>{try{await handler(next);}catch(e){notify(e.message,true);}},opts));
+}
+function renderInspector(){
+ const host=$('inspector-content');host.replaceChildren();
+ if(!state.edit)return;
+ const target=state.selected;
+ if(!target){host.append(el('p','Select a character property or a sheet card, or use the + buttons to create one.','hint'));return;}
+ if(target.kind==='property'){
+  if(!state.engine.hasProperty(target.id)){state.selected=null;renderInspector();return;}
+  renderPropertyInspector(host,target.id);
+ }else{
+  const spec=state.presentation.elements.get(target.id);
+  if(!spec){state.selected=null;renderInspector();return;}
+  renderElementInspector(host,spec);
+ }
+}
+function mutate(mutation){return edit([mutation]);}
+function jsonValue(type,value){
+ if(type==='number'){
+  const n=Number(value);if(!value.trim()||!Number.isFinite(n))throw Error('Enter a finite number');return n;
+ }
+ if(type==='boolean'){
+  if(!['true','false'].includes(value.trim()))throw Error('Enter true or false');
+  return value.trim()==='true';
+ }
+ if(type==='json')return JSON.parse(value);
+ return value;
+}
+function renderPropertyInspector(host,id){
+ const prop=state.engine.require(id);
+ host.append(el('div','PROPERTY · '+id,'eyebrow'),el('h3',prop.name??id));
+ appendErrorSafe(host,'Property name',prop.name??id,name=>mutate({kind:'property.rename',id,name}));
+ host.append(selectField('Parent property',[['','None (root)'],...state.engine.propertyIds().filter(x=>x!==id).map(x=>[x,x])],
+  prop.parent??'',parent=>mutate({kind:'property.move',id,parent:parent||undefined})));
+ host.append(el('h3','Fields & subvalues'));
+ for(const [key,spec] of Object.entries(prop.fields)){
+  const section=el('section',null,'field-row');
+  section.append(el('strong',key+' · '+spec.type));
+  if(spec.formula!==undefined){
+   appendErrorSafe(section,'Calculation expression (JSON)',JSON.stringify(spec.formula,null,2),
+    x=>mutate({kind:'property.formula.set',id,field:key,formula:JSON.parse(x)}),{multiline:true,rows:5});
+   section.append(inspectorButton('Remove formula',()=>mutate({kind:'property.formula.set',id,field:key,formula:null})));
+  }else{
+   const value=state.engine.read(id+'.'+key)??spec.value??'';
+   const display=spec.type==='json'?JSON.stringify(value,null,2):String(value);
+   appendErrorSafe(section,'Value',display,x=>mutate({kind:'property.value.set',id,field:key,value:jsonValue(spec.type,x)}),
+    {multiline:spec.type==='json'});
+   appendErrorSafe(section,'Add formula (expression JSON)','',x=>mutate({
+    kind:'property.formula.set',id,field:key,formula:JSON.parse(x)}),{multiline:true,rows:2,placeholder:'{"ref":"other.value"}'});
+  }
+  section.append(inspectorButton('Remove field',()=>{
+   if(confirm('Remove field '+key+'?'))return mutate({kind:'property.field.remove',id,field:key});
+  },'danger'));
+  host.append(section);
+ }
+ const addField=inspectorButton('+ Field / subvalue',()=>{
+  const field=prompt('New field name (e.g. value, current, maximum)');if(field===null)return;
+  const type=prompt('Field type: number, string, boolean or json','number');if(type===null)return;
+  if(!['number','string','boolean','json'].includes(type))throw Error('Invalid field type');
+  return mutate({kind:'property.field.add',id,field,config:{type,value:type==='number'?0:type==='boolean'?false:type==='json'?{}:''}});
+ },'accent');
+ host.append(addField,el('h3','Metadata'));
+ for(const [key,value] of Object.entries(prop.metadata??{}))
+  appendErrorSafe(host,key,String(value),v=>mutate({kind:'property.metadata.set',id,key,value:jsonValue(typeof value==='object'?'string':typeof value,v)}));
+ host.append(inspectorButton('+ Metadata',()=>{
+  const key=prompt('Metadata key');if(key===null)return;
+  const value=prompt('Metadata value (text)');if(value===null)return;
+  return mutate({kind:'property.metadata.set',id,key,value});
+ }));
+ host.append(el('div','Property actions','eyebrow'));
+ host.append(inspectorButton('Delete property',async()=>{
+  if(confirm('Delete property '+id+'? This requires removing children first.')){
+   await mutate({kind:'property.remove',id});state.selected=null;render();
+  }
+ },'danger'));
+}
+function elementFieldOptions(){
+ const out=[['','No binding']];
+ for(const id of state.engine.propertyIds()){
+  const prop=state.engine.require(id);
+  for(const key of Object.keys(prop.fields))out.push([id+'.'+key,(prop.name??id)+' · '+key]);
+ }
+ return out;
+}
+function splitPath(path){
+ const i=path.lastIndexOf('.');
+ return {property:path.slice(0,i),field:path.slice(i+1)};
+}
+function updateElement(spec,patch){return mutate({kind:'element.update',element:{...structuredClone(spec),...patch}});}
+function updateProps(spec,partial){return updateElement(spec,{props:{...spec.props,...partial}});}
+function renderElementInspector(host,spec){
+ host.append(el('div','UI ELEMENT · '+spec.id,'eyebrow'),el('h3',spec.text??spec.id));
+ appendErrorSafe(host,'Text / label',spec.text??'',text=>updateElement(spec,{text}));
+ host.append(selectField('Element type',
+  ['stat','resource','section','text','collection'].map(x=>[x,x]),
+  spec.type, type=>updateElement(spec,{type})));
+ host.append(selectField('Main property and subvalue',elementFieldOptions(),dataPath(spec.bind)??'',v=>updateElement(spec,{bind:v?splitPath(v):undefined})));
+ host.append(selectField('Maximum / comparison value',elementFieldOptions(),
+  dataPath(spec.bindings?.maximum)??'',v=>updateElement(spec,{
+   bindings:{...spec.bindings,...(v?{maximum:splitPath(v)}:{maximum:undefined})}
+  })));
+ appendErrorSafe(host,'Tooltip (hover/focus)',spec.props?.tooltip??'',tooltip=>updateProps(spec,{tooltip}));
+ appendErrorSafe(host,'Description',spec.props?.description??'',description=>updateProps(spec,{description}),{multiline:true,rows:2});
+ appendErrorSafe(host,'Expanded details',spec.props?.details??'',details=>updateProps(spec,{details}),{multiline:true,rows:2});
+ appendErrorSafe(host,'Display order (comma-separated)',(spec.props?.displayOrder??['label','value','bar','description','details']).join(', '),
+  value=>updateProps(spec,{displayOrder:value.split(',').map(x=>x.trim()).filter(Boolean)}));
+ host.append(selectField('Click to expand details',[['false','No'],['true','Yes']],
+  String(Boolean(spec.props?.expandable)),v=>updateProps(spec,{expandable:v==='true'})));
+ host.append(selectField('Width',[['1','One column'],['2','Two columns']],
+  String(spec.grid?.span??1),v=>updateElement(spec,{grid:{...spec.grid,span:Number(v)}})));
+ appendErrorSafe(host,'Icon',spec.icon??'',icon=>updateElement(spec,{icon}));
+ appendErrorSafe(host,'Text template',spec.textTemplate??'',textTemplate=>updateElement(spec,{textTemplate}));
+ appendErrorSafe(host,'Display priority',String(spec.order??0),v=>updateElement(spec,{order:jsonValue('number',v)}));
+ host.append(el('h3','Position & actions'));
+ const controls=el('div',null,'button-row');
+ const tab=state.presentation.tabs.get(state.tab);
+ const index=tab?.elements.indexOf(spec.id)??-1;
+ controls.append(inspectorButton('↑ Up',()=>mutate({kind:'element.move',id:spec.id,tab:state.tab,index:Math.max(0,index-1)})));
+ controls.append(inspectorButton('↓ Down',()=>mutate({kind:'element.move',id:spec.id,tab:state.tab,index:index+1})));
+ controls.append(inspectorButton('Delete',async()=>{
+  if(confirm('Remove UI element '+spec.id+'? Its underlying character property will remain.')){
+   await mutate({kind:'element.remove',id:spec.id});state.selected=null;render();
+  }
+ },'danger'));host.append(controls);
+ host.append(el('h3','Advanced configuration'));
+ host.append(el('p','Edit any supported layout option here: visibility rules, collections, child elements, commands, styles and other bindings.','hint'));
+ appendErrorSafe(host,'Complete element JSON',JSON.stringify(spec,null,2),
+  value=>{
+   const element=JSON.parse(value);
+   if(element.id!==spec.id)throw Error('The UI element ID cannot be changed here');
+   return mutate({kind:'element.update',element});
+  },{multiline:true,rows:12});
+}
+$('add-tab').addEventListener('click',async()=>{
+ const title=prompt('New tab title','New tab');
+ if(title===null)return;
+ try{
+  const id='tab_'+crypto.randomUUID().slice(0,8);
+  await mutate({kind:'tab.add',id,title});
+  state.tab=id;render();
+ }catch(e){notify(e.message,true);}
+});
+$('rename-tab').addEventListener('click',async()=>{
+ const current=state.presentation.tabs.get(state.tab);
+ if(!current)return;
+ const title=prompt('Rename tab',current.title);if(title===null)return;
+ try{await mutate({kind:'tab.rename',id:state.tab,title});}catch(e){notify(e.message,true);}
+});
+$('remove-tab').addEventListener('click',async()=>{
+ const current=state.presentation.tabs.get(state.tab);
+ if(!current)return;
+ if(!confirm('Remove tab "'+current.title+'"? It must be empty first.'))return;
+ try{await mutate({kind:'tab.remove',id:state.tab});state.tab='overview';render();}
+ catch(e){notify(e.message,true);}
+});
+$('add-property').addEventListener('click',async()=>{
+ try{
+  const id=prompt('Unique property ID, e.g. might or inventory.sword');
+  if(id===null)return;
+  const name=prompt('Property name',id);
+  if(name===null)return;
+  const parent=state.selected?.kind==='property'?state.selected.id:undefined;
+  await mutate({kind:'property.add',property:{id,name,parent,fields:{value:{type:'number',value:0}}}});
+  state.selected={kind:'property',id};render();
+ }catch(e){notify(e.message,true);}
+});
+$('add-element').addEventListener('click',async()=>{
+ try{
+  const id='ui_'+crypto.randomUUID().slice(0,8);
+  const prop=state.selected?.kind==='property'?state.engine.require(state.selected.id):undefined;
+  const field=prop?Object.keys(prop.fields)[0]:undefined;
+  const spec={id,type:field?'stat':'text',text:prop?.name??'New UI element',
+   ...(field?{bind:{property:prop.id,field}}:{}),
+   grid:{span:1},props:{tooltip:'',description:'',details:'',expandable:true,displayOrder:['label','value','description','bar','details']}};
+  await mutate({kind:'element.add',tab:state.tab,element:spec});
+  state.selected={kind:'element',id};render();
+ }catch(e){notify(e.message,true);}
+});
+$('export-character').addEventListener('click',()=>{
+ if(!state.current)return;
+ const body=JSON.stringify(state.current,null,2),blob=new Blob([body],{type:'application/json'});
+ const url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download=state.current.name.replace(/[^a-zA-Z0-9_-]/g,'_')+'.json';
+ a.click();URL.revokeObjectURL(url);
+});
+async function start(){
+ try{
+  const {user}=await api('session');state.user=user;await enterStudio();
+ }catch(e){
+  $('auth-screen').hidden=false;$('studio').hidden=true;
+ }
+}
+start();

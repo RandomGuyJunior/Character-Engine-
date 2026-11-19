@@ -1,4 +1,4 @@
-# Ajourney Character Engine — current roadmap (v0.21)
+# Ajourney Character Engine — current roadmap (v0.22)
 
 This is the **current-state** planning document. For what earlier releases added or lacked, see [Release notes](RELEASE_NOTES.md). For a requirement-by-requirement status, see [Requirements matrix](docs/REQUIREMENTS.md). Design history must not be mistaken for today's implementation state.
 
@@ -25,6 +25,12 @@ Remaining: authoritative GM/player permissions, full character identity service,
 The primary property, formula-index, modifier, event, handler and operation maps are now runtime-private. Public inspection returns detached snapshots; Engine and Encounter mutation must use validated APIs, with safe action replacement and revision-aware operation payload editing. Library definitions are isolated from metadata indexes. Internal calculation uses direct private lookup, not expensive clones. See [API](docs/API.md) and [Production Readiness](docs/PRODUCTION_READINESS.md).
 
 Open work: auditing the remaining public mutable runtime objects and subscription/callback aliases, implementing account-level permissions and persistent atomic service transactions, and proving performance on representative loaded-character workloads.
+
+## Account-first user workflow and editing (v0.22)
+
+The default local entry point is now a character library after account sign-in. A localhost-only account API supports username/password registration (salted scrypt), opaque HttpOnly sessions, character ownership, revision checks and saved Engine/sheet records in a gitignored local JSON store. Users can create characters and use one Edit Mode to author properties, values, subvalues, formulas, metadata, display cards, tooltips, expansion and tabs. The original Visual Composer supplies the visual design system; light and dark palettes are available.
+
+**This is not public-hosting infrastructure.** Before production replace the development credential/session/JSON persistence implementation with a reviewed identity provider, transactional database, authorization controls (including GM/party permissions), backup/recovery, audit and load/browsers security testing. Avoid rehydrating whole Engines on every edit in the production active-character cache. Continue with [Character Studio guide](docs/CHARACTER_STUDIO.md).
 
 ## Priority 0 — correctness and safety
 

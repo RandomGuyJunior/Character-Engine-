@@ -1,4 +1,4 @@
-# Developer API reference (v0.21)
+# Developer API reference (v0.22)
 
 This guide documents the **current repository source**, not the older v0.3 release ZIP. The character, hierarchy and Encounter APIs live in `src/engine.ts`, `src/containers.ts`, `src/encounter.ts`, `src/presentation.ts`, and `src/library.ts`. The generic composition/editor APIs live in `src/visual-composition.ts`, `src/visual-dom.ts`, and `src/visual-editor.ts`. Core game contracts are in [`src/types.ts`](../src/types.ts); visual contracts are defined in their respective visual modules. Generic composition, DOM and editor modules are also re-exported by `src/index.ts`; the legacy shape-specific `VisualRuntime` remains importable by its own module path.
 
@@ -353,6 +353,16 @@ Encounter's `characters`, `groups`, `actions`, `operations` and `log` are detach
 `Library.get(id)`, `Library.definitions` and `Library.exportDefinitions()` are detached snapshots. Definition instantiation uses the private catalog directly. These runtime stores use JavaScript `#private` fields rather than TypeScript-only access restrictions.
 
 **Compatibility note:** direct mutation of inspection maps or `require()` output, formerly possible but unsafe, is deliberately no longer supported. The changes protect invariant consistency, not network security: Engine references still expose intentionally supported mutation methods and must remain behind application-level authorization.
+
+## Local account-first Character Studio and editable tabs (v0.22)
+
+`npm run web` serves `/` as the Character Studio. The development API is implemented in `web/account-api.mjs`; details and limitations are in [Character Studio](CHARACTER_STUDIO.md). Authentication uses locally stored password hashes and opaque HttpOnly session cookies (not browser localStorage). `GET /api/session` identifies the signed-in user; `GET/POST /api/characters` provides owned character listings/creation; `GET/PATCH /api/characters/:id` requires owner access and optimistic `revision` on modifications.
+
+The server accepts bounded declarative mutation commands, including `property.add`, `property.rename`, `property.move`, `property.remove`, `property.field.add`, `property.field.remove`, `property.value.set`, `property.formula.set`, `property.metadata.set`, `element.add`, `element.update`, `element.remove`, `element.move`, `tab.add`, `tab.rename` and `tab.remove`. Changes are revalidated by Engine/Presentation APIs before a new revision is saved.
+
+The Presentation runtime now implements `addTab({id,title,elements:[]})`, `renameTab(id,title)` and `removeTab(id)` (only empty tabs; at least one remains) alongside existing element authoring. The browser editor can author arbitrary field names/subvalues, typed JSON values and formula ASTs; element properties include optional tooltips and expanded details. Untrusted raw HTML/CSS/SVG and arbitrary code are not accepted by this editor.
+
+**Do not deploy the local login/data service publicly.** Missing: hardened production identity integration, a transactional database, backup/recovery, distributed sessions/concurrency, browser E2E and accessibility certification. The local workflow is a functionality preview.
 
 ## Documentation maintenance
 

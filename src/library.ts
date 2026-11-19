@@ -10,6 +10,8 @@ export class Library {
     for(const [field,value] of Object.entries(copy.metadata??{})){let values=this.indexes.get(field);if(!values)this.indexes.set(field,values=new Map());let set=values.get(value);if(!set)values.set(value,set=new Set());set.add(def.id);}
   }
   get(id:string):LibraryDefinition|undefined{const value=this.definitionStore.get(id);return value?structuredClone(value):undefined;}
+  ids():string[]{return [...this.definitionStore.keys()];}
+  exportDefinitions():LibraryDefinition[]{return [...this.definitionStore.values()].map(x=>structuredClone(x));}
   select(selector:Selector):string[]{if(Object.keys(selector.fields??{}).length)throw Error('Library selectors use definition metadata, not character-instance fields');const entries=Object.entries(selector.where);if(!entries.length)return [...this.definitionStore.keys()];
     const sets=entries.map(([field,value])=>this.indexes.get(field)?.get(value)??new Set<string>()).sort((a,b)=>a.size-b.size);
     return [...sets[0]].filter(id=>sets.every(s=>s.has(id)));

@@ -94,3 +94,43 @@ test('container admission and cached weights remain coherent after snapshot muta
  assert.throws(()=>engine.move('spare','cart'),/Container rejected/);
  container.dispose();
 });
+
+test('Encounter inspection cannot forge participants, actions, queue, or targeting groups',()=>{
+ const encounter=new Encounter('inspect');
+ const first=new Engine();first.add({id:'stats',fields:{hp:{type:'number',value:10}}});
+ encounter.addCharacter('first',first);
+ encounter.join('heroes','first');
+ encounter.registerAction({id:'noop',targets:[{id:'to',min:1,max:1}],stages:[{slot:'to',effects:[]}]});
+ const action=encounter.actions.get('noop')!;
+ action.stages[0].effects!.push({kind:'fieldAdd',path:C('stats.hp'),value:C(-10)});
+ encounter.actions.clear();
+ const roster=encounter.characters;roster.delete('first');
+ const groups=encounter.groups;groups.get('heroes')!.clear();groups.set('enemies',new Set(['first']));
+ encounter.operations.set('forged',{id:'forged'} as never);
+ encounter.log.push('forged');
+ assert.equal(encounter.actor('first'),first);
+ assert.deepEqual(encounter.members('heroes'),['first']);
+ assert.deepEqual(encounter.members('enemies'),[]);
+ assert.equal(encounter.actions.get('noop')!.stages[0].effects!.length,0);
+ assert.equal(encounter.operations.has('forged'),false);
+ assert.equal(encounter.log.includes('forged'),false);
+ encounter.submit({definition:'noop',source:'first',targets:{to:['first']},speed:1,payload:{}});
+ assert.equal(encounter.run().status,'idle');
+ assert.equal(first.read('stats.hp'),10);
+});
+test('safe action replacement rejects active queued use, but permits idle update',()=>{
+ const encounter=new Encounter('editing');
+ const engine=new Engine();engine.add({id:'stats',fields:{hp:{type:'number',value:10}}});
+ encounter.addCharacter('actor',engine);
+ encounter.registerAction({id:'attack',targets:[{id:'to',min:1,max:1}],stages:[{slot:'to',effects:[]}]});
+ const changed=encounter.actions.get('attack')!;
+ changed.stages[0].effects=[{kind:'fieldAdd',path:C('stats.hp'),value:C(-2)}];
+ const op=encounter.submit({definition:'attack',source:'actor',targets:{to:['actor']},speed:1,payload:{}});
+ assert.throws(()=>encounter.replaceAction(changed),/operations depend/);
+ assert.equal(encounter.actions.get('attack')!.stages[0].effects!.length,0);
+ encounter.cancel(op.id);
+ encounter.replaceAction(changed);
+ encounter.submit({definition:'attack',source:'actor',targets:{to:['actor']},speed:1,payload:{}});
+ assert.equal(encounter.run().status,'idle');
+ assert.equal(engine.read('stats.hp'),8);
+});

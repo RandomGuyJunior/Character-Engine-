@@ -54,3 +54,5 @@ The documentation checker verifies the root/docs Markdown inventory, relative li
 There is no background process that autonomously rewrites documentation. Keeping it up to date requires this check in future changes and reviewing semantics together with the code.
 
 For GM party and Encounter round changes, maintain `src/parties.ts`, `src/rounds.ts`, [Party/round API](PARTIES.md), the GM browser prototype, and the matching engine tests. No real-world-time condition progression should be added without a new explicit game design decision.
+
+Authoritative Engine/Encounter/Library records use ECMAScript runtime-private fields. Do not reopen direct Map write access for UI or compatibility. Add narrowly scoped, read-only lookup APIs where hot-path performance requires it, and test state encapsulation and aggregate benchmarks together. All character edits must use supported Engine transactions.

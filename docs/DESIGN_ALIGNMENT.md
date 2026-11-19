@@ -1,4 +1,4 @@
-# Ajourney Character Engine — design alignment (v0.21)
+# Ajourney Character Engine — design alignment (v0.22)
 
 This is the current implementation-to-design map. The design is based on our character-engine discussions and checked against the repository source and tests. **Do not treat a planned capability as implemented.** Ajourney's game rules are one consumer of a game-agnostic engine, not its hardcoded schema.
 
@@ -30,6 +30,10 @@ The generic [PartyRegistry](PARTIES.md) and [EncounterRounds](PARTIES.md) now su
 ## Primary state encapsulation (v0.21)
 
 The generic core's indexed state is now held in private runtime collections. Inspection of a property, registry entry, Library definition or queued operation produces detached data; ordinary edits use validated mutation APIs. This supports character-local ownership without duplicating Engine contexts or recalculating unrelated character properties. Authority and authorization remain the responsibility of a separate service layer.
+
+## Character ownership and editable presentation (v0.22)
+
+The local Character Studio adds stable per-account character IDs, an account-first library, and an editor that changes Engine properties/fields and Presentation elements separately, preserving one Engine per character. Sheet cards support tooltip text, expandable details, configurable values, ordering and a light/dark composer-derived theme. This is a local-only functional prototype, not a security-certified service; the complete rule editor and production multiplayer/account infrastructure remain open.
 
 ## Explicitly not yet complete
 

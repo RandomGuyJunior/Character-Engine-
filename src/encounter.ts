@@ -342,7 +342,7 @@ export class Encounter {
         charge(1+(stage.effects?.length??0));
         const engine=this.actor(id);
         for(const handlerId of this.plan(op,stage,id)){
-          const handler=engine.handlers.get(handlerId);
+          const handler=engine.getHandler(handlerId);
           if(handler){charge(1+handler.effects.length);assertAtomicEffects(handler.effects);}
         }
       }
@@ -356,7 +356,7 @@ export class Encounter {
             charge(1+(stage.effects?.length??0));
             const engine=this.actor(targetId);
             for(const id of this.plan(op,stage,targetId)){
-              const handler=engine.handlers.get(id);
+              const handler=engine.getHandler(id);
               if(handler){charge(1+handler.effects.length);assertAtomicEffects(handler.effects);}
               if(handler&&engine.active(handler.owner)&&
                 (!handler.when||Boolean(this.evaluate(handler.when,op,targetId,handler.owner))))
@@ -455,7 +455,7 @@ export class Encounter {
                 const targetId=selected[op.targetIndex],engine=this.actor(targetId);
                 if(action.targetValidation==='per-step')this.validateTargets(action,op.source,op.targets);
                 if(!op.plan){op.plan=this.plan(op,stage,targetId);op.handlerIndex=0;}
-                if(op.handlerIndex<op.plan.length){const hid=op.plan[op.handlerIndex++],handler:HandlerRuntime|undefined=engine.handlers.get(hid);
+                if(op.handlerIndex<op.plan.length){const hid=op.plan[op.handlerIndex++],handler:HandlerRuntime|undefined=engine.getHandler(hid);
                   if(handler&&engine.active(handler.owner)&&(!handler.when||Boolean(this.evaluate(handler.when,op,targetId,handler.owner))))
                     this.execute(op,targetId,handler.owner,handler.effects);
                 }else if(!op.applied){this.execute(op,targetId,'',stage.effects??[]);op.applied=true;}

@@ -225,6 +225,11 @@ export class ContainerRuntime{
  }
  private checkChange(change:HierarchyChange):ContainerDecision{
   this.sync();
+  if(change.kind==='remove'&&this.rulesByContainer.has(change.id))
+   return {accepted:false,violations:[{
+    constraint:'policy_owned_container',container:change.id,phase:'remove',
+    message:'Remove or detach its policy before deleting the container'
+   }]};
   const violations:ContainerDecision['violations'][number][]=[];
   const existing=change.kind!=='add';
   const oldParent=existing?change.oldParent:undefined;

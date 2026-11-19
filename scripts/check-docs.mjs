@@ -46,10 +46,11 @@ for(const [file,names] of Object.entries(methods)){
 // Current-state entry points must agree with the package version. Historical
 // release notes remain versioned snapshots, not current documentation.
 const packageVersion=JSON.parse(read('package.json')).version;
+const releaseLabel='v'+packageVersion.split('.').slice(0,2).join('.');
 for(const filename of ['README.md','docs/API.md','ROADMAP.md','docs/REQUIREMENTS.md']){
  const document=read(filename);
- if(!document.slice(0,150).includes(packageVersion))
-  errors.push(filename+': current version '+packageVersion+' missing from title');
+ if(!document.slice(0,150).includes(releaseLabel))
+  errors.push(filename+': current version '+releaseLabel+' missing from title');
 }
 for(const filename of ['README.md','ROADMAP.md','DESIGN.md']){
  if(/(?:compile and run 89 automated tests|Status after v0\.6 \(current\)|transactions? presently batch notifications but do not)/i.test(read(filename)))

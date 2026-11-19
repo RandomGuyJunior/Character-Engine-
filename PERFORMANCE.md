@@ -1,4 +1,74 @@
-# Performance: Ajourney Engine v0.6
+# Ajourney Engine — performance and reproducibility (v0.14)
+
+**Scope:** benchmark-backed engineering baseline, not a claim of production performance. Historical results below were measured on earlier builds; only the commands below describe the current repository. Node.js benchmarks do **not** measure browser animation frame times, GPU workload, accessibility or low-end device responsiveness.
+
+## Current performance architecture
+
+| Subsystem | Normal update strategy | Important caveat |
+| --- | --- | --- |
+| Character formulas | Cached field reads; indexed dependencies and targeted dirty propagation | Reverse invalidation may still traverse a large reachable graph even when derived values do not change |
+| Selectors/modifiers | Metadata and watched scalar-field indexes; targeted membership maintenance | Broad selectors necessarily enumerate many candidates |
+| Encounter operations | Binary heap for eligible scheduling; shared queue for attached actors | Blocked-operation eligibility can require scanning; heavy blocked workloads need profiling |
+| Potency merging | Incrementally maintained source contribution weight and cached effective rank | Only binary Potency strategy; source updates and custom aggregates are future work |
+| Conditions | Indexed expiry by event and source-owned registration cleanup | Not all duration/reapplication policies exist |
+| Generic visual composition | Indexed Presentation subscriptions and native Web Animations API | Native SVG filter effects may repaint; absence of JavaScript frame loops does not guarantee GPU acceleration |
+| Editor | Copy-on-write collection updates; bounded revision history; preview updates coalesced | Structural/rename/cascade/import operations can scan the whole document; preview reconstruction still costs DOM work |
+
+## Current reproducible benchmark commands
+
+```sh
+npm install
+npm test
+npm run benchmark
+npm run benchmark:math
+npm run benchmark:index
+npm run benchmark:hierarchy
+npm run benchmark:scenario
+npm run benchmark:encounter
+npm run benchmark:editor
+```
+
+The scripts compile first. For consistent results, pin the Node version, run repeated independent processes, record JIT warm-up/GC conditions, and measure tail latency (p95/p99) and retained heap—not just a single total time.
+
+### v0.14 editor benchmark
+
+The CI run measured **4,000 consecutive edits against 3,000 visual nodes** using a bounded 50-revision history:
+
+| Observation | CI runner value |
+| --- | ---: |
+| 4,000 update time | ~595.1 ms |
+| Average document edit | ~148.8 µs |
+| 50 undo + 50 redo | ~0.14 ms |
+
+This is the **document editing model only**; it excludes browser DOM preview reconstruction, rendering, user input latency, GPU and memory pressure on mobile devices. The model's simple item edits copy the affected collection array; history retains shared unchanged structures. Compare against the same baseline on target hardware before changing storage.
+
+### Current validation boundary
+
+The v0.14 CI suite passed **171 tests** on the implementation branch, including structural editor edits and other character/Encounter regressions. Historical test counts below are release-specific snapshots. A green CI run cannot establish general worst-case complexity or correctness across arbitrary third-party rulesets.
+
+## Complexity expectations and risks
+
+- Clean cached field read: expected O(1).
+- Field mutation: dependent graph invalidation and observed recomputation; may be O(reachable graph).
+- Standard heap insert/pop: O(log R) for runnable operations. Eligibility scanning can add work when many operations are blocked.
+- Target/group handler lookup: indexed lookup plus O(number of matching handlers) execution.
+- Editor `update`: O(size of edited collection) from copy-on-write array replacement; bounded history but nontrivial retained memory for large changed records.
+- Editor `rename`, `move` and cascaded removal: structural reference scans and validation; may be O(total composition size).
+- Cached binary merge source update: constant-time aggregate bookkeeping on average (excluding downstream publication and large-number arithmetic).
+
+**Do not extrapolate** these costs into container-weight aggregation. Recursive cached container aggregates and acceptance constraints were discussed as a design and have **not** been implemented or benchmarked.
+
+## Profiling priorities
+
+Compare consistent real character data, dense/branching formulas, dynamic selectors, many conditions, blocked queues, repeated editor interactions, and renderer DOM/GPU performance. Include both normal gameplay and pathological failure/retry/save cases. Browser E2E and accessibility audits are not complete.
+
+---
+
+## Historical measurements and engineering notes
+
+Numbers below are retained for provenance. They describe the version named in each subsection, **not v0.14 benchmarks or current missing features**.
+
+## Historical v0.6 measurements
 
 ## New synthetic end-to-end benchmark
 
@@ -21,7 +91,7 @@ v0.6's arithmetic interpreter evaluates each operand directly rather than alloca
 
 ---
 
-# Performance: Ajourney Engine v0.5
+## Historical v0.5 measurements
 
 ## New v0.5 microbenchmarks (Node.js 22.16.0, this container)
 
@@ -150,7 +220,7 @@ Run one large benchmark at a time. Do not treat a single JIT-warmed runtime or o
 - Storage: canonical JSON load/export, indexed handles vs strings, gzip compression, heap allocation and GC frequency.
 
 
-## v0.7 encounter benchmark (2026-11-18)
+## Historical v0.7 Encounter benchmark (2026-11-18)
 
 Synthetic, deterministic workload: 200 independent character Engines (100 allies and 100 enemies), two-role transfer action, 1,600 queued operations, each selected one enemy and one ally. The benchmark verifies exact total resource transfer, no retained pending operations, and the serialized encounter-only snapshot size. Run `npm run benchmark:encounter` on the target device; timings are environment dependent.
 

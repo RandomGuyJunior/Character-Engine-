@@ -1,4 +1,4 @@
-# Ajourney Character Engine — design principles (v0.18)
+# Ajourney Character Engine — design principles (v0.19)
 
 This document describes **current architectural responsibilities**, not a chronological changelog. The [Requirements matrix](docs/REQUIREMENTS.md) distinguishes implemented, partial and unimplemented behavior. Historical design milestones live in [Release notes](RELEASE_NOTES.md).
 
@@ -68,7 +68,7 @@ Browser rendering, visual security, accessibility and low-end GPU performance ar
 
 ## Persistence and performance boundaries
 
-`Engine.exportCharacter()` represents character state without its local queued operations; `Engine.exportGame()` includes a game/session bundle. Encounter sessions are saved separately from actor Engines. Presentation layouts and visual interaction state have separate serialization contracts. Restore validates compatible handler plans/policies, but no general cross-version migration system exists.
+`Engine.exportCharacter()` represents character state without its local queued operations; `Engine.exportGame()` includes a game/session bundle. Encounter sessions are saved separately from actor Engines. Presentation layouts and visual interaction state have separate serialization contracts. Restore validates compatible handler plans/policies. v0.19 also performs bounded iterative snapshot validation before modifying state; no general cross-version migration or deterministic replay system exists.
 
 Use `Map`/`Set` indexes and cached values until representative benchmarks justify alternative storage. Avoid arbitrary numeric slot/typed-array rewrites or reimplementing browser animation. Prefer precise invalidation, O(1) clean reads, affected-path update work, and explicit resource limits. See [Performance](PERFORMANCE.md).
 

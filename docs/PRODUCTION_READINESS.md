@@ -1,4 +1,4 @@
-# Production-readiness gates — Character Engine v0.18
+# Production-readiness gates — Character Engine v0.19
 
 **Current verdict: NOT PRODUCTION-CERTIFIED.** This repository is a tested, performance-oriented framework prototype. CI demonstrates only its covered invariants, not complete safety, correctness, security or deployment readiness. The following is an acceptance checklist, not an assertion that the missing functionality is already implemented.
 
@@ -19,8 +19,8 @@
 | Calculation and hierarchy | Partial | Reference-model randomized tests for dynamic formulas, cycle recovery, selectors, metadata, ownership and arbitrary legal graph mutations |
 | Transaction rollback | Partial; improved | Fail at every public mutation/effect/handler boundary; prove state, revision, event counters, cache and observers restore consistently |
 | Whole-action Encounter atomicity | Partial; no-suspension atomic mode implemented | Prove rollback across all handlers, targets, stages and commit-time events; design durable compensation across decisions, reactions and nested submissions |
-| Save and version migration | **Open blocker** | Hostile snapshot rejection; schema upgrades and cross-version compatibility; deterministic resume/replay at every supported cursor |
-| Input and asset security | Partial; improved | Strict size limits and sanitization for rule AST, commands, event policies, JSON, SVG/CSS assets, browser URLs and persistence |
+| Save and version migration | Partial; hostile input preflight implemented | Schema upgrades and cross-version compatibility; strong semantic snapshot validation and deterministic resume/replay at every supported cursor |
+| Input and asset security | Partial; snapshot bounds improved in v0.19 | Semantic validation of nested save structures; SVG/CSS/URL safety, hostile rule packages and complete import coverage |
 | Mutable-state encapsulation | **Open blocker** | Prevent out-of-band edits to public property Maps, nested fields, queue records and registration indexes |
 | Concurrency and authorization | **Open blocker** | Authorized per-actor decisions, race-free concurrent transfers and submissions, replay protection and trusted game authority |
 | Conditions and merging | Partial | Strongest-of-distinct-instances, advanced expiry/reapplication clocks and customizable merging strategies |
@@ -35,7 +35,7 @@
 - A rejected duplicate operation ID does not consume an Engine or Encounter scheduling sequence number.
 - Event definitions and handlers now validate declarative triggers, threshold data, policies, commands and selector comparisons **at registration**. A failed validation cannot partially register those rules.
 - Regression tests cover commit-time event failure, subscriber silence, nested revision recovery, derived container cache after rollback, independent queue ordering, malformed definitions, and a 350-step randomized mutation reference model.
-- v0.18 introduces bounded, opt-in `transaction:'atomic'` Encounter actions, with multi-stage/target failure rollback, no-suspension policy, and snapshot work-limit compatibility. The verified suite contains **218 automated tests**. This is not a production certification.
+- v0.18 introduces bounded, opt-in `transaction:'atomic'` Encounter actions, with multi-stage/target failure rollback, no-suspension policy, and snapshot work-limit compatibility. The v0.18 verified suite contained **218 automated tests**. The v0.19 snapshot preflight adds bounded input and unsafe-key/prototype rejection; its **225-test CI suite passed**. This is not a production certification.
 
 ## Required release procedure
 

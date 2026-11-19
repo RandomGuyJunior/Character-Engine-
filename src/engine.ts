@@ -1,4 +1,4 @@
-import {validateExpr,validateEffects,validatePayload,validateJson,validateEventSpec,validateEventHandlerSpec} from './validate.js';
+import {validateExpr,validateEffects,validatePayload,validateJson,validateEventSpec,validateEventHandlerSpec,validateSnapshotInput} from './validate.js';
 import {BinaryHeap} from './heap.js';
 import {Library} from './library.js';
 import {MergeRuntime} from './merging.js';
@@ -1016,6 +1016,9 @@ export class Engine {
   choices:[...this.choices.values()].map(c=>structuredClone(c)),merging:this.merging.snapshot()};}
   /** Restore a character into a fresh instance. Shared library/operation definitions load separately. */
   static fromCharacter(snapshot:ReturnType<Engine['exportCharacter']>,options:EngineOptions={}):Engine{
+    validateSnapshotInput(snapshot,'Character snapshot');
+    if(!snapshot||!Array.isArray(snapshot.properties)||snapshot.properties.length>100000)
+      throw Error('Invalid character property records');
     if(snapshot.version!==1)throw Error(`Unsupported character snapshot version ${snapshot.version}`);
     const engine=new Engine(options);engine.addMany(snapshot.properties.map(({suppressions,...rest})=>rest));
     for(const record of snapshot.properties)for(const reason of record.suppressions??[])engine.activate(record.id,false,reason);
@@ -1041,6 +1044,7 @@ export class Engine {
   }
   /** Validate the whole snapshot BEFORE changing the engine; refuse changed rule registrations. */
   restoreSession(snapshot:SessionSnapshot):void{
+    validateSnapshotInput(snapshot,'Engine session snapshot');
     if(this.running||this.transactionDepth||this.committing||this.operations.size||this.ready.size)
       throw Error('Restore requires an idle engine with no existing operations');
     if(!snapshot||snapshot.version!==1||!Number.isSafeInteger(snapshot.opSequence)||snapshot.opSequence<0)
@@ -1107,7 +1111,11 @@ export class Engine {
       operations:[...this.definitions.values()].map(x=>structuredClone(x))},
     session:this.exportSession()};}
   static fromGame(snapshot:ReturnType<Engine['exportGame']>):Engine{
+    validateSnapshotInput(snapshot,'Game snapshot');
     if(!snapshot||snapshot.version!==1)throw Error('Unsupported game snapshot version');
+    if(!snapshot.definitions||!Array.isArray(snapshot.definitions.library)||
+       !Array.isArray(snapshot.definitions.operations)||!snapshot.session||
+       !snapshot.character)throw Error('Malformed game snapshot');
     const engine=Engine.fromCharacter(snapshot.character,{queueOrder:snapshot.session.queueOrder});
     for(const definition of snapshot.definitions.library)engine.library.add(definition);
     for(const definition of snapshot.definitions.operations)engine.registerOperationDefinition(definition);

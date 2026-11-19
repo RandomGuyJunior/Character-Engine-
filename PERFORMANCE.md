@@ -45,7 +45,7 @@ This is the **document editing model only**; it excludes browser DOM preview rec
 
 ### Current validation boundary
 
-The v0.14 CI suite passed **171 tests** on the implementation branch, including structural editor edits and other character/Encounter regressions. Historical test counts below are release-specific snapshots. A green CI run cannot establish general worst-case complexity or correctness across arbitrary third-party rulesets.
+The v0.15 CI suite passed **185 tests** on the implementation branch, including randomized container aggregation oracles alongside editor, character and Encounter regressions. Historical test counts below are release-specific snapshots. A green CI run cannot establish general worst-case complexity or correctness across arbitrary third-party rulesets.
 
 ## Complexity expectations and risks
 
@@ -57,7 +57,7 @@ The v0.14 CI suite passed **171 tests** on the implementation branch, including 
 - Editor `rename`, `move` and cascaded removal: structural reference scans and validation; may be O(total composition size).
 - Cached binary merge source update: constant-time aggregate bookkeeping on average (excluding downstream publication and large-number arithmetic).
 
-**Container performance:** `ContainerRuntime` now caches recursive numeric sums; normal moves update affected ancestors rather than scanning the full contained subtree. A focused 1,000-item test asserts that 100 moves do not re-read all child weights. A reproducible 5,000-item/1,000-move benchmark is now available (`npm run benchmark:containers`); report its results with the exact CI environment and do not infer p99 latency from a single run. See [Container guide](docs/CONTAINERS.md).
+**Container performance:** `ContainerRuntime` now caches recursive numeric sums; normal moves update affected ancestors rather than scanning the full contained subtree. A focused 1,000-item test asserts that 100 moves do not re-read all child weights. A reproducible 5,000-item/1,000-move benchmark is available (`npm run benchmark:containers`). **One GitHub Actions Node 22 run** measured ~7.14 ms initial aggregate build and ~7.94 ms for 1,000 internal moves (~7.94 µs/move), with zero Engine field reads during the measured moves. This is shallow-tree, single-run evidence only; do not infer p99 latency or real-game performance from it. See [Container guide](docs/CONTAINERS.md).
 
 ## Profiling priorities
 

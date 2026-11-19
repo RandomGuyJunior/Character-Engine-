@@ -112,3 +112,10 @@ Character-originated `Command.operation` events now submit to their attached Enc
 ## v0.11 nested-operation ancestry
 
 An Encounter operation now records `parentId` and `depth` for child operations created during an existing operation effect or character event. The configurable `maxOperationDepth` bounds runaway nested creation and is persisted/validated in Encounter session snapshots. This is a recursion guard, not a complete cycle-detection algorithm for arbitrary event loops. A configured scheduler step budget still bounds total execution.
+
+
+## v0.12 visual runtime and interactive Core demo
+
+Implemented: subscribed renderer-independent VisualRuntime with connector, chains, magic-circle and multi-press unlock effects; visual state persistence and non-replay of committed commands; active-frame membership indexing; one SVG ornament overlay and browser Core demo with cached path geometry, responsive layout and reduced-motion support. Engine rules stay outside the frame loop.
+
+Remaining before production: browser end-to-end interaction and image verification; GPU/low-end-device profiling; full visual timeline composition, optional particles/audio, runtime element removal, tab-aware offscreen virtualization, server-authoritative unlock permissions, and a full visual-layout editor.

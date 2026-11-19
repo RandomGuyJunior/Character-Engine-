@@ -75,7 +75,10 @@ const applyMutation=(engine,presentation,mutation)=>{
  case 'property.value.set':engine.set(safeId(mutation.id)+'.'+safeId(mutation.field),mutation.value);break;
  case 'property.formula.set':engine.setFormula(safeId(mutation.id)+'.'+safeId(mutation.field),mutation.formula??undefined);break;
  case 'property.metadata.set':engine.setMetadata(safeId(mutation.id),safeId(mutation.key),mutation.value);break;
- case 'element.add':{
+ case 'tab.add':presentation.addTab({id:safeId(mutation.id),title:checkName(mutation.title),elements:[]});break;
+ case 'tab.rename':presentation.renameTab(safeId(mutation.id),checkName(mutation.title));break;
+ case 'tab.remove':presentation.removeTab(safeId(mutation.id));break;
+  case 'element.add':{
   safeId(mutation.element?.id);presentation.addElement(mutation.element,safeId(mutation.tab));break;
  }
  case 'element.update':safeId(mutation.element?.id);presentation.updateElement(mutation.element);break;

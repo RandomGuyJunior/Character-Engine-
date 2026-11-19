@@ -12,4 +12,5 @@ jobs:
           node-version: '22'
       - run: npm install --no-audit --no-fund
       - run: npm test
+      - run: node --check web/visual.mjs
       - run: node scripts/check-docs.mjs

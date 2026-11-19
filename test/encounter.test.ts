@@ -240,7 +240,7 @@ test('encounter session stores compact action fingerprints rather than full acti
   const signature=session.actionSignatures.life_siphon;
   assert.ok(/^fnv64:[0-9a-f]{16}$/.test(signature));
   assert.ok(!JSON.stringify(session).includes('fieldAdd'));
-  const b=createEncounterDemo();b.actions.get('life_siphon')!.stages[0].group='other';
+  const b=createEncounterDemo();const changed=b.actions.get('life_siphon')!;changed.stages[0].group='other';b.replaceAction(changed);
   assert.throws(()=>b.restoreSession(session),/action definitions changed/);
 });
 

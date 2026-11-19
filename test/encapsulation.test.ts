@@ -163,3 +163,29 @@ test('wide container transfers never materialize public whole-character snapshot
  assert.equal(containers.total('right','load'),100);
  containers.dispose();
 });
+
+test('JSON reads, formula evaluations, and subscriber notifications are detached',()=>{
+ const engine=new Engine();
+ engine.add({id:'data',fields:{payload:{type:'json',value:{counter:1,items:[1,2]}},
+  copy:{type:'json',formula:{ref:'data.payload'}}}});
+ const first=engine.read('data.payload') as {counter:number;items:number[]};
+ first.counter=999;first.items.push(100);
+ assert.deepEqual(engine.read('data.payload'),{counter:1,items:[1,2]});
+ const formula=engine.eval({ref:'data.payload'}) as {counter:number};
+ formula.counter=50;
+ const calculated=engine.read('data.copy') as {counter:number;items:number[]};
+ calculated.items.push(300);
+ assert.deepEqual(engine.read('data.copy'),{counter:1,items:[1,2]});
+ const observed:number[]=[];
+ engine.subscribeChanges(changes=>{
+  const c=changes.find(x=>x.path==='data.payload');
+  if(c){(c.value as {counter:number}).counter=999;}
+ });
+ engine.subscribeChanges(changes=>{
+  const c=changes.find(x=>x.path==='data.payload');
+  if(c)observed.push((c.value as {counter:number}).counter);
+ });
+ engine.set('data.payload',{counter:2,items:[3]});
+ assert.deepEqual(observed,[2]);
+ assert.deepEqual(engine.read('data.payload'),{counter:2,items:[3]});
+});

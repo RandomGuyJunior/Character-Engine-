@@ -1,4 +1,4 @@
-# Ajourney Character Engine — v0.14
+# Ajourney Character Engine — v0.15
 
 A framework-independent TypeScript prototype for **configurable RPG character state, incremental calculations, events, operations, and presentation**. Game-specific rules (attributes, damage types, Origins, inventory policies) are data, not hardcoded engine types.
 
@@ -31,19 +31,23 @@ engine.set('might.value',16);
 console.log(engine.read('modifier.value')); // 3
 ```
 
+## Design fidelity (v0.15)
+
+The implemented capabilities and remaining gaps are traced in [Design alignment](docs/DESIGN_ALIGNMENT.md). The generic [container and aggregate system](docs/CONTAINERS.md) now provides cached recursive numeric totals, optional child exclusion and declarative insert/remove/state constraints using the existing property hierarchy. A cart's 300 kg limit is **configuration**, not an Engine-defined inventory rule.
+
 ## Architecture and supported behavior
 
 | Layer | Present implementation |
 | --- | --- |
 | **Character state** | Typed properties, metadata, optional parent/children hierarchy, independent rule ownership, activation/suppression and reusable definitions |
 | **Calculation** | Formula dependency graph, cached incremental reads, indexed selectors, ordered modifiers and guarded cycle handling |
-| **Events and conditions** | Configurable event triggers and commands; lightweight condition instances with source-owned merge contributions, temporary modifiers, suppression and handlers |
+| **Containers and aggregates** | Optional cached subtree sums over the existing hierarchy; named additive metrics, per-container child-exclusion fields and declarative placement/removal limits |\n| **Events and conditions** | Configurable event triggers and commands; lightweight condition instances with source-owned merge contributions, temporary modifiers, suppression and handlers |
 | **Operations** | Named action definitions, target-owned response groups, Speed/creation ordering, setup barriers, higher-priority reactions, resumable cursors and player decisions |
 | **Encounters** | Multiple character Engines in one shared operation queue, target slots/groups, eligibility rules, per-effect-step coordinated commits and session restoration |
 | **Presentation** | Sheet tabs, independent UI elements and bindings; configurable HTML/SVG compositions with native browser animations; copy-on-write visual authoring editor |
 | **Persistence** | JSON character/game and Encounter session snapshots; distinct presentation/composition state; compatibility checks, **not** general migrations |
 
-**Important distinctions:** Property `parent`/`children` express a hierarchy and are not the same as the `owner` relation. Character inventory and container capacity/weight rules are **not** built-in container aggregates or admission constraints. The browser inventory example uses ordinary custom fields. Proposed container-owned membership, cached aggregate weight, and declarative rejection rules remain design ideas, not implemented APIs.
+**Important distinctions:** Property `parent`/`children` express a hierarchy and are not the same as the `owner` relation. Inventory and capacity behavior are **opt-in generic configuration**, not hardcoded kilogram, item, vehicle, or equipment rules. `ContainerRuntime` uses existing direct `children` and indexed `parent` membership; arbitrary custom reducers and multiplayer admission authorization remain future work. The original browser inventory demo still uses ordinary custom fields.
 
 For an attached actor, character-originated operation commands are routed to its **Encounter** scheduler; the attached Engine cannot silently run a separate local operation queue. A reaction's higher Speed is considered at handler boundaries, **not** between individual effects in one atomic effect list.
 
@@ -61,7 +65,7 @@ The editor and browser demos are prototypes. Passing TypeScript tests and JavaSc
 
 | Guide | Scope |
 | --- | --- |
-| [API reference](docs/API.md) | Public methods, usage, persistence and caveats |
+| [Design alignment](docs/DESIGN_ALIGNMENT.md) | Decisions from the discussion and current implementation/gap status |\n| [Containers and admission](docs/CONTAINERS.md) | Cached hierarchical sums, optional exclusions and declarative constraints |\n| [API reference](docs/API.md) | Public methods, usage, persistence and caveats |
 | [Design](DESIGN.md) | Architecture and established separation of responsibilities |
 | [Requirements matrix](docs/REQUIREMENTS.md) | Implemented, partial and missing functionality |
 | [Roadmap](ROADMAP.md) | **Current** risks and priorities; no stale version-by-version to-do items |
@@ -76,8 +80,8 @@ The editor and browser demos are prototypes. Passing TypeScript tests and JavaSc
 
 ## Validation and performance
 
-`npm test` runs the **current** suite, not a fixed historical test count. The v0.14 CI run passed **171 tests**, including a 5,000-edit document stress test. The editor benchmark measured 4,000 updates to a 3,000-node document in approximately **595 ms** on one GitHub runner (about 149 microseconds per edit). These are **workload-specific measurements**, not guaranteed latency or GPU results.
+`npm test` runs the **current** suite, not a fixed historical test count. The v0.14 baseline CI run passed **171 tests**, including a 5,000-edit document stress test. The editor benchmark measured 4,000 updates to a 3,000-node document in approximately **595 ms** on one GitHub runner (about 149 microseconds per edit). These are **workload-specific measurements**, not guaranteed latency or GPU results.
 
 The character Engine never runs animation frames in the recommended composition architecture. `DOMComposition` delegates animation to the Web Animations API, while value bindings subscribe to targeted Presentation changes. See [Performance](PERFORMANCE.md) for limitations and measurement instructions.
 
-The repository has no external runtime npm dependencies. It does **not** yet guarantee action-wide multi-stage rollback, complete mutable-state encapsulation, cross-version schema migrations, condition reapplication policies, generalized container admission constraints, or safe execution of arbitrary untrusted visual assets.
+The repository has no external runtime npm dependencies. It does **not** yet guarantee action-wide multi-stage rollback, complete mutable-state encapsulation, cross-version schema migrations, condition reapplication policies, arbitrary hierarchical reducers/concurrent container authorization, or safe execution of arbitrary untrusted visual assets.

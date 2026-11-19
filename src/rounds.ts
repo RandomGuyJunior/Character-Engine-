@@ -33,6 +33,22 @@ const number=(value:unknown,what:string):number=>{
  return value;
 };
 const copy=<T>(v:T):T=>structuredClone(v);
+function validateRule(rule:InitiativeRule):void{
+ if(!['highest','lowest'].includes(rule?.order)||!['provided','field'].includes(rule?.source?.kind))
+  throw Error('Invalid initiative rule');
+ if(rule.source.kind==='field'){
+  nonempty(rule.source.path,'initiative field path');
+  if(!rule.source.path.includes('.'))throw Error('Initiative field must be property.field');
+ }
+ if(rule.roundEvent!==undefined)nonempty(rule.roundEvent,'round event');
+ if(!Array.isArray(rule.ties??[])||(rule.ties?.length??0)>16)
+  throw Error('Invalid initiative tie-breakers');
+ for(const tie of rule.ties??[]){
+  nonempty(tie.path,'initiative tiebreak field');
+  if(!tie.path.includes('.')||!['highest','lowest'].includes(tie.order))
+   throw Error('Invalid initiative tiebreaker');
+ }
+}
 export class EncounterRounds {
  private parties=new Map<string,PartySpec>();
  private ownerByActor=new Map<string,string>();
@@ -99,19 +115,7 @@ export class EncounterRounds {
   */
  start(rule:InitiativeRule,providedScores?:Record<string,number>):InitiativeSlot[]{
   if(this.started)throw Error('Encounter rounds already started');
-  if(!['highest','lowest'].includes(rule?.order)||!['provided','field'].includes(rule?.source?.kind))
-   throw Error('Invalid initiative rule');
-  if(rule.source.kind==='field'){
-   nonempty(rule.source.path,'initiative field path');
-   if(!rule.source.path.includes('.'))throw Error('Initiative field must be property.field');
-  }
-  if(rule.roundEvent!==undefined)nonempty(rule.roundEvent,'round event');
-  if(!Array.isArray(rule.ties??[])||(rule.ties?.length??0)>16)throw Error('Invalid tie-breakers');
-  for(const tie of rule.ties??[]){
-   nonempty(tie.path,'initiative tiebreak field');
-   if(!tie.path.includes('.')||!['highest','lowest'].includes(tie.order))
-    throw Error('Invalid initiative tiebreaker');
-  }
+  validateRule(rule);
   const actors=[...this.ownerByActor.keys(),...this.standalone];
   if(!actors.length)throw Error('Encounter has no round participants');
   const participants=actors.map((id,index)=>{
@@ -210,8 +214,10 @@ export class EncounterRounds {
   if(this.started)throw Error('Cannot restore over active rounds');
   if(!snapshot||snapshot.version!==1||snapshot.encounterId!==this.encounter.id||
      !Number.isSafeInteger(snapshot.round)||snapshot.round<1||
-     !Number.isSafeInteger(snapshot.cursor)||!Array.isArray(snapshot.slots)||
+     !Number.isSafeInteger(snapshot.cursor)||snapshot.cursor<0||
+     !Array.isArray(snapshot.slots)||snapshot.slots.length>10000||
      snapshot.cursor>snapshot.slots.length)throw Error('Invalid round snapshot');
+  validateRule(snapshot.initiative);
   const expectedMembers=Object.fromEntries([...this.parties].map(([id,p])=>[id,[...p.members]]));
   if(JSON.stringify(snapshot.partyMemberships)!==JSON.stringify(expectedMembers)||
      JSON.stringify(snapshot.actors)!==JSON.stringify([...this.ownerByActor.keys(),...this.standalone]))

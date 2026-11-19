@@ -100,7 +100,7 @@ The editor and browser demos are prototypes. Passing TypeScript tests and JavaSc
 
 ## Validation and performance
 
-`npm test` runs the **current** suite, not a fixed historical test count. The v0.21 CI run passed **243 tests** (v0.20 baseline: 237), including randomized container aggregation checks and the earlier 5,000-edit document stress test. The editor benchmark measured 4,000 updates to a 3,000-node document in approximately **595 ms** on one GitHub runner (about 149 microseconds per edit). These are **workload-specific measurements**, not guaranteed latency or GPU results.
+`npm test` runs the **current** suite, not a fixed historical test count. The v0.21 CI run passed **246 tests** (v0.20 baseline: 237), including randomized container aggregation checks and the earlier 5,000-edit document stress test. The editor benchmark measured 4,000 updates to a 3,000-node document in approximately **595 ms** on one GitHub runner (about 149 microseconds per edit). These are **workload-specific measurements**, not guaranteed latency or GPU results.
 
 The character Engine never runs animation frames in the recommended composition architecture. `DOMComposition` delegates animation to the Web Animations API, while value bindings subscribe to targeted Presentation changes. See [Performance](PERFORMANCE.md) for limitations and measurement instructions.
 

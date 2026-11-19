@@ -168,6 +168,8 @@ export class Engine {
    * Structural registration changes are validated separately; see ROADMAP for remaining atomicity work. */
   transaction<T>(fn:()=>T):T{
     const outer=this.transactionDepth===0,start=this.undoLog.length;
+    // A savepoint includes its public revision. Undo callbacks may advance it.
+    const oldVersion=this.version;
     const oldPending=new Map(this.pendingOld),oldSources=new Map(this.pendingSource);
     const oldStructural=this.pendingStructural.length;
     this.transactionDepth++;
@@ -179,6 +181,7 @@ export class Engine {
       this.rollingBack=true;
       try{while(this.undoLog.length>start)this.undoLog.pop()!();}
       finally{this.rollingBack=false;}
+      this.version=oldVersion;
       this.pendingOld=oldPending;this.pendingSource=oldSources;
       this.pendingStructural.length=oldStructural;
       throw error;
@@ -836,7 +839,9 @@ export class Engine {
     const definition=this.definitions.get(input.definition);if(!definition)throw Error(`Unknown operation definition ${input.definition}`);
     validatePayload(input.payload);
     if(!isNumber(input.speed))throw Error('Operation Speed must be a finite number');
-    const sequence=++this.opSequence,id=input.id??`op_${sequence}`;if(this.operations.has(id))throw Error(`Duplicate operation ${id}`);
+    const sequence=this.opSequence+1,id=input.id??`op_${sequence}`;
+    if(this.operations.has(id))throw Error(`Duplicate operation ${id}`);
+    this.opSequence=sequence;
     const op:Operation={id,sequence,definition:input.definition,source:input.source,target:input.target,speed:input.speed,
       payload:structuredClone(input.payload),state:'setup',triggerIndex:0,handlerIndex:0};
     this.operations.set(id,op);this.setupCount++;

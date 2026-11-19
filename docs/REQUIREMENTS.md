@@ -1,6 +1,8 @@
-# Design requirements and acceptance matrix (v0.16)
+# Design requirements and acceptance matrix (v0.17)
 
-Source of truth: [Design alignment](DESIGN_ALIGNMENT.md), the actual current code, and executable tests. **Implemented** does not mean formally verified. The v0.16 CI suite passed **195 of 195 tests** on GitHub Actions, including randomized hierarchy aggregation tests. Passing tests establish verified scenarios, not universal correctness or browser/GPU performance.
+Source of truth: [Design alignment](DESIGN_ALIGNMENT.md), the actual current code, and executable tests. **Implemented** does not mean formally verified. The v0.17 CI suite passed **208 of 208 tests** on GitHub Actions, including randomized hierarchy aggregation tests. Passing tests establish verified scenarios, not universal correctness or browser/GPU performance.
+
+For release acceptance, see [Production-readiness gates](PRODUCTION_READINESS.md). The matrix distinguishes implemented behavior from test coverage and outstanding risks.
 
 Status definitions: **Implemented** = code exists for the agreed central behavior; **Partial** = works but important designed variants are missing; **Not implemented** = still requires a subsystem. Tests named below establish limited properties, not universal proof.
 

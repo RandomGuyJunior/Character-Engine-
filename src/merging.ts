@@ -8,8 +8,11 @@ export type ConditionEffect =
  | {kind:'modifier';owner?:string;target:string;mode:Modifier['mode'];amount:Expr;order?:number}
  | {kind:'suppress';property:string}
  | {kind:'handler';owner?:string;target:string;group:string;order:number;when?:Expr;effects:Effect[]};
+export type ConditionReapplication = 'reject'|'refresh'|'extend'|'replace';
 export type ConditionDefinition = {id:string;contributions:readonly {group:string;potency:number}[];
- effects?:readonly ConditionEffect[];duration?:{event:string;ticks:number}};
+ effects?:readonly ConditionEffect[];duration?:{event:string;ticks:number};
+ /** Same instance ID, same definition: reject by default; apply a new instance ID to stack independently. */
+ reapply?:ConditionReapplication};
 export type ConditionInstance = {id:string;definition:string;source:string;remaining?:number;active:boolean};
 export type MergeSnapshot = {version:1;groups:MergeGroupDefinition[];contributions:MergeContribution[];definitions:ConditionDefinition[];conditions:ConditionInstance[]};
 type Aggregate={definition:MergeGroupDefinition;total:number|bigint;effective:number;members:Set<string>};
@@ -84,18 +87,45 @@ export class MergeRuntime{
   if(!Array.isArray(input.contributions))throw Error('Condition contributions must be an array');
   for(const c of input.contributions){if(!this.groups.has(c.group))throw Error('Unknown merge group '+c.group);weight(c.potency);}
   if(input.duration){named(input.duration.event,'Expiration event');positive(input.duration.ticks,'Duration');}
+  const policy=input.reapply??'reject';
+  if(!['reject','refresh','extend','replace'].includes(policy))throw Error('Unsupported condition reapplication policy');
+  if((policy==='refresh'||policy==='extend')&&!input.duration)
+   throw Error('Timed condition reapplication requires a duration');
   const copy=structuredClone(input);this.definitions.set(copy.id,copy);this.journal(()=>this.definitions.delete(copy.id));
  }
  applyCondition(input:{id:string;definition:string;source:string;remaining?:number}):ConditionInstance{
   named(input.id,'Condition instance');named(input.source,'Condition source');
   if(this.conditions.has(input.id))throw Error('Duplicate condition instance '+input.id);
   const def=this.definitions.get(input.definition);if(!def)throw Error('Unknown condition definition '+input.definition);
+  if(input.remaining!==undefined&&!def.duration)throw Error('Remaining duration requires a timed condition');
   const remaining=input.remaining??def.duration?.ticks;if(remaining!==undefined)positive(remaining,'Remaining duration');
   const c:ConditionInstance={id:input.id,definition:def.id,source:input.source,remaining,active:true};
   this.conditions.set(c.id,c);this.journal(()=>this.conditions.delete(c.id));
   if(def.duration){let ids=this.expiry.get(def.duration.event);if(!ids)this.expiry.set(def.duration.event,ids=new Set());ids.add(c.id);
    this.journal(()=>this.expiry.get(def.duration!.event)?.delete(c.id));}
   def.contributions.forEach((entry,i)=>this.add({id:'condition:'+c.id+':'+i,source:'condition:'+c.id,group:entry.group,potency:entry.potency}));
+  return {...c};
+ }
+ /** Reschedule an existing instance without unregistering any effects or source contributions.
+  * Journal changes so a failed Engine transaction restores the old lifetime exactly.
+  */
+ renewCondition(input:{id:string;definition:string;source:string;remaining?:number},
+   policy:'refresh'|'extend'):ConditionInstance{
+  const c=this.conditions.get(input.id);
+  if(!c)throw Error('Unknown condition instance '+input.id);
+  if(c.definition!==input.definition)throw Error('Cannot reapply a different condition definition to '+c.id);
+  if(c.source!==input.source)throw Error('Reapplication source mismatch for '+c.id);
+  const def=this.definitions.get(c.definition)!;
+  if(!def.duration)throw Error('Reapplication requires a timed condition');
+  const amount=input.remaining??def.duration.ticks;
+  positive(amount,'Reapplication duration');
+  if(c.remaining===undefined)throw Error('Condition duration missing for '+c.id);
+  const next=policy==='refresh'?amount:c.remaining+amount;
+  positive(next,'Resulting duration');
+  if(next===c.remaining)return {...c};
+  const previous=c.remaining;
+  this.journal(()=>{c.remaining=previous;});
+  c.remaining=next;
   return {...c};
  }
  removeCondition(id:string){

@@ -1,4 +1,4 @@
-# Ajourney Character Engine — design principles (v0.14)
+# Ajourney Character Engine — design principles (v0.15)
 
 This document describes **current architectural responsibilities**, not a chronological changelog. The [Requirements matrix](docs/REQUIREMENTS.md) distinguishes implemented, partial and unimplemented behavior. Historical design milestones live in [Release notes](RELEASE_NOTES.md).
 
@@ -27,7 +27,7 @@ These are **logical responsibilities**, not necessarily separate runtime process
 - An inactive property remains inspectable. Independent suppression reasons coexist; effective reads exclude inactive properties and inactive sources contribute no effective modifiers/handlers.
 - Reusable definitions and choices are managed through `Library` and the corresponding Engine APIs; definitions and instances must not be mutated through the library's exposed storage.
 
-**Inventory policy is not built into the hierarchy.** The browser demonstration may represent item location as a custom field. The proposed container-owned membership, recursive cached weight, exclusion of child weight and admission constraints (e.g. a cart rejecting loads above 300 kg) are **future generic features**. They must not be described as existing APIs.
+**Inventory policy is optional and generic.** The Engine maintains direct `children` and reverse `parent` membership. The opt-in `ContainerRuntime` derives cached recursive numeric sums and validates insert/remove/state constraints before changes. A cart's 300 kg limit or an excluded child contribution is configuration, never a reserved game type. Only additive numeric aggregation exists so far; the container cache is not the same as the effect-owner relation. See [Containers](docs/CONTAINERS.md).
 
 ## Calculation and selection
 

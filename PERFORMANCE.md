@@ -1,4 +1,4 @@
-# Ajourney Engine — performance and reproducibility (v0.14)
+# Ajourney Engine — performance and reproducibility (v0.15)
 
 **Scope:** benchmark-backed engineering baseline, not a claim of production performance. Historical results below were measured on earlier builds; only the commands below describe the current repository. Node.js benchmarks do **not** measure browser animation frame times, GPU workload, accessibility or low-end device responsiveness.
 
@@ -9,7 +9,7 @@
 | Character formulas | Cached field reads; indexed dependencies and targeted dirty propagation | Reverse invalidation may still traverse a large reachable graph even when derived values do not change |
 | Selectors/modifiers | Metadata and watched scalar-field indexes; targeted membership maintenance | Broad selectors necessarily enumerate many candidates |
 | Encounter operations | Binary heap for eligible scheduling; shared queue for attached actors | Blocked-operation eligibility can require scanning; heavy blocked workloads need profiling |
-| Potency merging | Incrementally maintained source contribution weight and cached effective rank | Only binary Potency strategy; source updates and custom aggregates are future work |
+| Potency merging | Incrementally maintained source contribution weight and cached effective rank | Only binary Potency strategy; source updates and custom aggregates are future work |\n| Hierarchy aggregates | Cached per-node numeric sums, deltas on ordinary moves/field updates | Rare structural and compound changes rebuild; generic reducers and concurrent policies remain unimplemented |
 | Conditions | Indexed expiry by event and source-owned registration cleanup | Not all duration/reapplication policies exist |
 | Generic visual composition | Indexed Presentation subscriptions and native Web Animations API | Native SVG filter effects may repaint; absence of JavaScript frame loops does not guarantee GPU acceleration |
 | Editor | Copy-on-write collection updates; bounded revision history; preview updates coalesced | Structural/rename/cascade/import operations can scan the whole document; preview reconstruction still costs DOM work |
@@ -26,6 +26,7 @@ npm run benchmark:hierarchy
 npm run benchmark:scenario
 npm run benchmark:encounter
 npm run benchmark:editor
+npm run benchmark:containers
 ```
 
 The scripts compile first. For consistent results, pin the Node version, run repeated independent processes, record JIT warm-up/GC conditions, and measure tail latency (p95/p99) and retained heap—not just a single total time.
@@ -44,7 +45,7 @@ This is the **document editing model only**; it excludes browser DOM preview rec
 
 ### Current validation boundary
 
-The v0.14 CI suite passed **171 tests** on the implementation branch, including structural editor edits and other character/Encounter regressions. Historical test counts below are release-specific snapshots. A green CI run cannot establish general worst-case complexity or correctness across arbitrary third-party rulesets.
+The v0.15 CI suite passed **186 tests** on the implementation branch, including randomized container aggregation oracles alongside editor, character and Encounter regressions. Historical test counts below are release-specific snapshots. A green CI run cannot establish general worst-case complexity or correctness across arbitrary third-party rulesets.
 
 ## Complexity expectations and risks
 
@@ -56,7 +57,7 @@ The v0.14 CI suite passed **171 tests** on the implementation branch, including 
 - Editor `rename`, `move` and cascaded removal: structural reference scans and validation; may be O(total composition size).
 - Cached binary merge source update: constant-time aggregate bookkeeping on average (excluding downstream publication and large-number arithmetic).
 
-**Do not extrapolate** these costs into container-weight aggregation. Recursive cached container aggregates and acceptance constraints were discussed as a design and have **not** been implemented or benchmarked.
+**Container performance:** `ContainerRuntime` now caches recursive numeric sums; normal moves update affected ancestors rather than scanning the full contained subtree. A focused 1,000-item test asserts that 100 moves do not re-read all child weights. A reproducible 5,000-item/1,000-move benchmark is available (`npm run benchmark:containers`). **Two GitHub Actions Node 22 runs** measured ~7.14–10.13 ms initial aggregate build and ~7.94–11.63 ms for 1,000 internal moves (~7.94–11.63 µs/move), with zero Engine field reads during the measured moves. This is shallow-tree, single-run evidence only; do not infer p99 latency or real-game performance from it. See [Container guide](docs/CONTAINERS.md).
 
 ## Profiling priorities
 

@@ -1,0 +1,51 @@
+# Ajourney Character Engine — design alignment (v0.15)
+
+This is the current implementation-to-design map. The design is based on our character-engine discussions and checked against the repository source and tests. **Do not treat a planned capability as implemented.** Ajourney's game rules are one consumer of a game-agnostic engine, not its hardcoded schema.
+
+## Architectural commitments
+
+| Agreed principle | Current implementation | Status |
+| --- | --- | --- |
+| A character has one canonical game state, not a separate database/JSON per tab | One `Engine` and independent `Presentation` layouts | Implemented foundation |
+| Dynamically create properties, fields, metadata, formulas and relationships | `Engine.add`, `addField`, `setFormula`, `move`, `remove`, library instances and choices | Implemented foundation |
+| Store game rules as data, not executable scripts or hardcoded stats | JSON-safe expression AST, commands, effects, action definitions, selectors and payload schemas | Implemented foundation; incomplete hostile-input hardening |
+| Incremental calculation with indexes and cached values | Forward/reverse field graph, dirty generations, red-green evaluation, metadata/subfield indexes | Partial: conservative reverse invalidation and no compiled expression kernel |
+| Attributes and bonuses come from independently owned contributions | Modifiers, indexed targets, separate merge contributions and condition-owned effects | Partial: only binary Potency merge strategy in merge registry; other modifiers supported separately |
+| Potency merging is binary and removes each unique source independently | `MergeRuntime`, source IDs, condition contributions and optional group cap | Implemented for binary strategy |
+| Conditions are lightweight and own temporary effects | Condition instances, merge sources, modifiers, suppressions, target handlers, event-ticked expiry | Partial: reapplication policies and generalized duration/expiry missing |
+| An action is a named temporary operation; targets own handlers | Engine operation definitions, target/group registration index, cursors, queued execution | Implemented foundation |
+| Speed queue includes reactions, nested operations, setup and waiting decisions | Shared Encounter scheduler for attached actors, priority/eligibility policies, ancestry guard, snapshots | Partial: no action-wide atomicity or concurrent multi-user decision authorization |
+| Multi-actor actions share one Encounter queue | Encounter actor IDs, target roles/groups, coordinated effect-step commits | Implemented foundation |
+| Game calculations and visuals must be independent | Presentation subscriptions, generic HTML/SVG composition, native browser Web Animations | Implemented foundation; browser E2E/GPU validation pending |
+| Visuals are customizable rather than magic-circle/chain types | Generic `CompositionRuntime`, `DOMComposition`, `CompositionEditor`; legacy v0.12 visual demo retained | Implemented foundation; authoring remains basic |
+| Containers own direct contents; items do not store full ancestor chains | Existing Engine `parent` index and `children` Set remain synchronized through APIs | Implemented structure; direct public mutation protection incomplete |
+| Recursive aggregate load must be cached and optional child contribution excluded | `ContainerRuntime` with generic numeric source fields, cached subtree sums, optional per-node child inclusion | Initial implementation |
+| A cart or arbitrary container can reject a proposed move using conditions | Declarative `insert`/`remove`/`state` expressions, proposed aggregate context, guarded Engine add/move/remove | Initial implementation; state violations after a later weight change are reported |
+| Performance and correctness take priority over ornamental functionality | Targeted dependency/index maintenance, bounded editor history, no engine work per animation frame, tests/benchmarks | Ongoing; do not claim maximum optimality |
+
+## Explicitly not yet complete
+
+The design is broader than the present implementation. The remaining work is recorded here and prioritized in [Roadmap](../ROADMAP.md):
+
+1. **State/transaction correctness:** cross-stage action atomicity where required, full rollback fuzzing, stronger encapsulation, concurrency and permissions.
+2. **Computation:** branch-aware dynamic dependencies, compiler/VM evaluation only if benchmarked faster, highly blocked queue wake-up indexing.
+3. **Generic aggregation:** custom merge strategies and hierarchy reducers beyond additive sum; incremental source changes under every possible calculated/conditional branch; configurable source ownership policies.
+4. **Conditions:** refresh/extend/replace/strongest/reapplication behavior, more expiration policies and consistent multiplayer state.
+5. **Container policies:** async/multiuser authorization, concurrent moves, arbitrary reducer semantics, and stronger save-format/authorization guarantees. Cached sum and proposed rejection do not imply that all physical inventory rules are implemented.
+6. **Visual editor and browser:** parameterized reusable components, real graphical timeline/shape editing, DOM-diff preview, browser E2E, GPU and accessibility profiling.
+7. **Persistence:** secure/untrusted input handling, version migrations and deterministic replay.
+
+## Design invariants to preserve in future changes
+
+- Every contribution, condition and operation must retain a stable source identity. Removing one source cannot delete another source's contribution.
+- A target-owned response group is **not** an operation type. Operations do not own copied handler lists.
+- The Encounter is the shared scheduler for its attached actors. An attached actor must not silently run a second queue.
+- A property hierarchy and an effect ownership relation are independent. A nested item is not automatically owned by the container as a modifier source.
+- A container move must check the **proposed** state and commit membership atomically. A later state violation need not retroactively delete an item.
+- No hardcoded Ajourney Potency X, Origin, character class, weapon type, carry unit, magical visual category, or capacity rule in the generic kernel.
+- No character formula evaluation triggered by every browser animation frame.
+- Test a semantic reference oracle and benchmark a realistic workload before claiming an optimization.
+
+## Source of truth
+
+The current [API](API.md) documents available methods. [Requirements](REQUIREMENTS.md) differentiates implemented and partial support. [Performance](../PERFORMANCE.md) describes measurement boundaries, and [Release notes](../RELEASE_NOTES.md) preserve the historical milestones. The source and tests remain authoritative for exact runtime behavior.

@@ -1,6 +1,6 @@
-# Developer API reference (v0.14)
+# Developer API reference (v0.15)
 
-This guide documents the **current repository source**, not the older v0.3 release ZIP. The character and Encounter APIs live in `src/engine.ts`, `src/encounter.ts`, `src/presentation.ts`, and `src/library.ts`. The generic composition/editor APIs live in `src/visual-composition.ts`, `src/visual-dom.ts`, and `src/visual-editor.ts`. Core game contracts are in [`src/types.ts`](../src/types.ts); visual contracts are defined in their respective visual modules. Imports for visual modules currently use their direct source paths (they are not all re-exported by `src/index.ts`).
+This guide documents the **current repository source**, not the older v0.3 release ZIP. The character, hierarchy and Encounter APIs live in `src/engine.ts`, `src/containers.ts`, `src/encounter.ts`, `src/presentation.ts`, and `src/library.ts`. The generic composition/editor APIs live in `src/visual-composition.ts`, `src/visual-dom.ts`, and `src/visual-editor.ts`. Core game contracts are in [`src/types.ts`](../src/types.ts); visual contracts are defined in their respective visual modules. Generic composition, DOM and editor modules are also re-exported by `src/index.ts`; the legacy shape-specific `VisualRuntime` remains importable by its own module path.
 
 > Status: engineering prototype. See [`ROADMAP.md`](../ROADMAP.md) for known limitations. Prefer documented methods over mutating public Maps: direct mutation can bypass indexes, transactions, and event propagation.
 
@@ -50,7 +50,7 @@ console.log(e.read('modifier.value')); // 3
 | `transaction(() => { ... })` | Batch writes with savepoint/rollback handling for supported mutations. |
 | `subscribeChanges(callback)` | Observe committed changes. Returns an unsubscribe function. |
 
-`FieldSpec` supports `number`, `string`, `boolean`, and `json`, plus a stored `value` or formula AST. Property names, metadata, hierarchy and fields are application-defined, not Ajourney-hardcoded. The current hierarchy keeps both `parent` and direct `children` references; neither implies inventory capacity rules. The `owner` relation is independent of `parent`. General cached container aggregates and item-admission/rejection constraints have been **proposed but not implemented**.
+`FieldSpec` supports `number`, `string`, `boolean`, and `json`, plus a stored `value` or formula AST. Property names, metadata, hierarchy and fields are application-defined, not Ajourney-hardcoded. The current hierarchy keeps both `parent` and direct `children` references; neither implies inventory capacity rules. The `owner` relation is independent of `parent`. The optional `ContainerRuntime` adds cached numeric subtree sums and declarative insert/remove/state rules without modifying the definition of a Property. See [Containers](CONTAINERS.md).
 
 Example of a selector:
 
@@ -262,19 +262,31 @@ A suspended operation must resume against compatible handler registrations. The 
 - **Multi-actor action does not share Speed queue:** use `Encounter`, not independent `Engine.run()` calls.
 - **Unexpected rollback limits:** review [`ROADMAP.md`](../ROADMAP.md) for transaction/structural limitations.
 
-## 8. Legacy visual runtime: shape-specific effects (v0.12 compatibility)
+## 8. Hierarchy aggregates and generic container constraints (v0.15)
+
+`new ContainerRuntime(engine, {version:1,aggregates,constraints})` attaches an optional cached aggregation and admission policy over the Engine's **existing** property hierarchy. It does not create a second item-to-container database.
+
+- `HierarchyAggregate`: `{id,sourceField,includeChildren?:boolean|{field,default?}}` sums a named numeric subfield and optionally its descendants.
+- `ContainerConstraint`: `{id,container,phase:'insert'|'remove'|'state',allowWhen:Expr,message?}`. Expression references may include `proposed.<metric>`, `current.<metric>`, `incoming.<metric>`, `container.<field>`, `item.<field>` and `item.metadata.<key>`.
+- Methods: `total(propertyId,aggregateId)`, `canMove(id,parent?)`, `move(id,parent?)`, `canRemove(id)`, `violations(containerId)`, `rebuild()`, `exportConfiguration()`, `dispose()`.
+- Ordinary `Engine.add`, `Engine.move` and leaf `Engine.remove` are checked while the runtime is attached through `Engine.registerHierarchyGuard()`. A failed placement does not mutate membership.
+- If an existing item's field changes and violates a state limit, the runtime reports the violation; it does not retroactively eject items or execute a game-specific breaking effect.
+
+The current implementation supports **numeric sum aggregation** only, and saves the policy configuration separately from Engine game snapshots. Public Map mutation, concurrent authorization, and custom hierarchical reducers are not production-complete. See [Containers and admission constraints](CONTAINERS.md).
+
+## 9. Legacy visual runtime: shape-specific effects (v0.12 compatibility)
 
 The **legacy** rendering-independent `VisualRuntime` reads subscribed `Presentation` views, not character rules during animation frames. It supports `connector`, `chains`, `circle` and `unlock` effect definitions. For new authoring, use the generic [composition model](COMPOSITION.md) and [editor](EDITOR.md) below; shapes are not hardcoded concepts in that architecture.
 
 Key API: `new VisualRuntime(presentation, sheet)`, `sync(now)`, `view(id,now)`, `animated(now)`, `takeDirty()`, `press(id,now)`, `reset(id,now)`, `snapshot()`, `restore(snapshot,now)`, and `dispose()`. Visual snapshots are separate from character and sheet-layout snapshots. A visual reset cannot replay an already-committed unlock command. See [Visual Runtime and Core Demo](VISUAL.md).
 
 
-## 9. Configurable visual compositions (introduced v0.13)
+## 10. Configurable visual compositions (introduced v0.13)
 
 `new CompositionRuntime(presentation, spec, host)` provides renderer-independent JSON-defined visual nodes, Presentation bindings, keyframe tracks, reusable timelines and UI triggers. Methods: `dispatch(node,event,key?)`, `snapshot()`, `restore(snapshot)`, `dispose()`. The host implements `patch`, `play` and `control`. `new DOMComposition(presentation, rootElement, spec)` supplies a browser adapter using native DOM, SVG and Web Animations API; it exposes `runtime`, `play`, `control` and `dispose`. No character Engine reads occur during native animation frames. See [Configurable Visual Compositions](COMPOSITION.md).
 
 
-## 10. Generic visual composition editor (v0.14)
+## 11. Generic visual composition editor (v0.14)
 
 `CompositionEditor` from `src/visual-editor.ts` edits a `CompositionSpec` without touching the character engine or running animations. Core methods: `items(collection)`, `count(collection)`, `get(collection,id)`, `insert(collection,item,index?)`, `update(collection,id,patch)`, `replaceItem(collection,id,item)`, `move(nodeId,parentId?,index?)`, `rename(collection,oldId,newId)`, `remove(collection,id,cascade?)`, `replace(spec)`, `undo()`, `redo()`, `subscribe(listener)`, `exportJSON()` and `snapshot`. History is bounded and snapshots are cloned on retrieval; referential renames update dependent records. Full documentation: [Editor](EDITOR.md).
 

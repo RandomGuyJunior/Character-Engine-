@@ -16,6 +16,7 @@ Documentation is part of the feature, not a follow-up task.
 - `src/types.ts`: exact JSON/TypeScript contracts.
 - `src/engine.ts`, `src/encounter.ts`, `src/presentation.ts`, `src/library.ts`: gameplay, event, operation and sheet APIs.
 - `src/merging.ts`: merge-group and lightweight condition runtime.
+- `src/containers.ts`: optional generic hierarchical aggregates and admission policies.
 - `src/visual-composition.ts`, `src/visual-dom.ts`, `src/visual-editor.ts`: generic visual composition/renderer/editor contracts.
 - `src/visual.ts`: legacy shape-specific visual runtime, not the recommended new authoring architecture.
 - `test/`: expected behavior for edge cases.
@@ -48,6 +49,6 @@ The documentation checker verifies the root/docs Markdown inventory, relative li
 - When queue behavior changes, test equal Speed/creation order, faster reaction preemption, and resumption at the next handler.
 - When response-handler registration changes, verify that operations still do not own character registrations.
 - When a new major subsystem is added, add a link to its guide from the root README and add its selected public methods to `scripts/check-docs.mjs`.
-- Keep gameplay APIs separate from presentation and browser-native animation. Do not document a future container aggregate/constraint facility as implemented just because the property hierarchy exists.
+- Keep gameplay APIs separate from presentation and browser-native animation. When the hierarchy container system changes, update `docs/CONTAINERS.md`, `docs/DESIGN_ALIGNMENT.md`, tests and benchmark coverage. Do not document a future container aggregate/constraint facility as implemented just because the property hierarchy exists.
 
 There is no background process that autonomously rewrites documentation. Keeping it up to date requires this check in future changes and reviewing semantics together with the code.

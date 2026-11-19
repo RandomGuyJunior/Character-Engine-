@@ -218,3 +218,16 @@ test('party membership also registers named Encounter targeting groups',()=>{
  assert.deepEqual(encounter.members('party:heroes'),['a','b']);
  assert.deepEqual(encounter.members('party:enemies'),['c','d']);
 });
+
+test('round restore rejects malformed initiative rule without starting the clock',()=>{
+ const byId=makeResolver(),encounter=new Encounter('validate-round');
+ const rounds=new EncounterRounds(encounter);
+ rounds.attachCharacter('a',byId('a'));
+ const source=new Encounter('validate-round'),prepared=new EncounterRounds(source);
+ prepared.attachCharacter('a',makeResolver()('a'));
+ prepared.start({source:{kind:'provided'},order:'highest'},{a:10});
+ const bad=prepared.snapshot();
+ bad.initiative.order='nonsense' as 'highest';
+ assert.throws(()=>rounds.restore(bad),/Invalid initiative rule/);
+ assert.equal(rounds.round,0);
+});

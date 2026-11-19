@@ -109,10 +109,10 @@ Changing an item's weight or a container's capacity may produce an overloaded st
 
 This is the initial generic container implementation, **not** complete inventory policy:
 
-- Only numeric sum aggregates are implemented, not min/max/custom hierarchical reducers.
+- Only numeric sum aggregates are implemented, not min/max/custom hierarchical reducers. Values use JavaScript floating-point numbers; choose integer base units (for example grams rather than fractional kilograms) when exact capacity thresholds matter.
 - Constraints are synchronous; multiplayer authorization and concurrent transfer isolation are not complete.
 - Direct mutation of public `engine.properties`, `parent` or `children` bypasses mutation APIs and remains unsafe.
-- Leaf `Engine.remove` is checked against configured removal and affected state rules. Subtree removal calls those same guards for its individual leaves. Deletion has no separate asynchronous authorization layer.
+- Leaf `Engine.remove` is checked against configured removal and affected state rules. A property that **owns registered container constraints** cannot be deleted while that runtime is attached; dispose/reconfigure the policy first. Subtree removal calls guards for its individual leaves. Deletion has no separate asynchronous authorization layer.
 - Changes to an existing item's weight can violate a state rule without being rejected. Violations are reported instead of automatically repairing state.
 - To change aggregate definitions or constraints, construct a new runtime with a new configuration.
 - Browser UI and nested game operation integration need application-level wiring; this subsystem does not invent game-specific commands.

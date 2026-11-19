@@ -4,6 +4,7 @@
  */
 import {Engine} from './engine.js';
 import {Encounter} from './encounter.js';
+import {validateSnapshotInput} from './validate.js';
 import type {PartySpec} from './parties.js';
 export type InitiativeRule={
  /** Use externally rolled values or a numeric field on each character. */
@@ -211,6 +212,7 @@ export class EncounterRounds {
   */
  restore(snapshot:RoundSnapshot):void{
   if(this.started)throw Error('Cannot restore over active rounds');
+  validateSnapshotInput(snapshot,'Encounter rounds snapshot');
   if(!snapshot||snapshot.version!==1||snapshot.encounterId!==this.encounter.id||
      !Number.isSafeInteger(snapshot.round)||snapshot.round<1||
      !Number.isSafeInteger(snapshot.cursor)||snapshot.cursor<0||

@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import {strict as assert} from 'node:assert';
 import {CompositionEditor} from '../src/visual-editor.js';
-import type {CompositionSpec} from '../src/visual-composition.js';
+import type {CompositionSpec,VisualNode,VisualTrack,VisualMapping,VisualTrigger} from '../src/visual-composition.js';
 const initial=():CompositionSpec=>({version:1,nodes:[
  {id:'svg',namespace:'svg',tag:'svg'},
  {id:'path',namespace:'svg',tag:'path',parent:'svg',attributes:{d:'M 0 0 L 100 100'}}
@@ -18,9 +18,9 @@ test('immutable snapshots and reference-safe rename of nested visual action',()=
  first.nodes[0].id='mutated';
  assert.equal(e.snapshot.nodes[0].id,'svg');
  e.rename('nodes','path','new-path');
- assert.equal(e.get('tracks','spin')?.node,'new-path');
- assert.equal(e.get('mappings','fill')?.target.node,'new-path');
- assert.equal(e.get('triggers','open')?.node,'new-path');
+ assert.equal(e.get<VisualTrack>('tracks','spin')?.node,'new-path');
+ assert.equal(e.get<VisualMapping>('mappings','fill')?.target.node,'new-path');
+ assert.equal(e.get<VisualTrigger>('triggers','open')?.node,'new-path');
  e.rename('tracks','spin','new-spin');
  assert.equal(e.snapshot.timelines?.[0].steps[0].track,'new-spin');
  assert.equal((e.snapshot.triggers?.[0].actions[0] as any).onComplete[1].track,'new-spin');
@@ -81,7 +81,7 @@ test('5000 consecutive edits use bounded structural history and never mutate cha
 });
 test('imports validate references, and returned item changes cannot mutate history',()=>{
  const e=new CompositionEditor(initial());
- const copy=e.get('nodes','path')!;
+ const copy=e.get<VisualNode>('nodes','path')!;
  copy.attributes!.d='changed';
  assert.equal(e.get('nodes','path')!.attributes!.d,'M 0 0 L 100 100');
  const broken=initial();broken.tracks![0].node='absent';

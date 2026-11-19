@@ -1,4 +1,4 @@
-# Ajourney Character Engine — design principles (v0.19)
+# Ajourney Character Engine — design principles (v0.20)
 
 This document describes **current architectural responsibilities**, not a chronological changelog. The [Requirements matrix](docs/REQUIREMENTS.md) distinguishes implemented, partial and unimplemented behavior. Historical design milestones live in [Release notes](RELEASE_NOTES.md).
 
@@ -42,6 +42,10 @@ These are **logical responsibilities**, not necessarily separate runtime process
 Events have stable IDs, watched change triggers, firing policies, commands and optional property-owned handlers. v0.17 rejects malformed event triggers, policies, and declarative commands at registration. Recursion and operation-depth bounds mitigate runaway dispatch but are not formal proof against every event loop.
 
 Conditions are lightweight instances, not synthetic property subtrees. A condition can own merge contributions, temporary modifiers, suppressions and response handlers; those registrations are installed/removed with the condition. Duration currently advances by explicit named event ticks. Same-instance reapplication now supports configured `reject`, `refresh`, `extend` and `replace` behavior, with source-safe renewal and transaction rollback. Independent instances still stack by unique IDs. Strongest-of-varying-definitions, more sophisticated precedence and advanced timing/expiry semantics remain unimplemented.
+
+## Party membership and initiative positions
+
+`PartyRegistry` stores stable member IDs, GM overview definitions and optional party-owned initiative policy, never copies of calculated character fields. `EncounterRounds` attaches multiple parties to the same Encounter and grants initiative positions either to their original character or to a party, which assigns one unused member to each position every round. Custom score sources, directions and tiebreak fields are data, not game-specific mechanics. The explicit end-of-round transition emits a configurable event for each participant and uses coordinated rollback. No wall-clock clocks are used.
 
 ## Operations and Encounter
 

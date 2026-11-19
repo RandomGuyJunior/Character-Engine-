@@ -4,3 +4,6 @@ export * from './library.js';
 export * from './heap.js';
 export * from './encounter.js';
 export * from './containers.js';
+export * from './visual-composition.js';
+export * from './visual-dom.js';
+export * from './visual-editor.js';

@@ -72,7 +72,7 @@ function schedulePreview(){
    preview?.dispose();
    preview=next;
    $('preview').replaceChildren(...Array.from(staging.childNodes));
-   $('stats').textContent=editor.snapshot.nodes.length+' nodes · '+(editor.snapshot.tracks??[]).length+' tracks';
+   $('stats').textContent=editor.count('nodes')+' nodes · '+editor.count('tracks')+' tracks';
    status('Preview updated');
   }catch(error){
    next?.dispose();
@@ -81,7 +81,7 @@ function schedulePreview(){
  });
 }
 function currentItems(){
- return editor.snapshot[collection]??[];
+ return editor.items(collection);
 }
 function renderTree(){
  $('collection-title').textContent=collection[0].toUpperCase()+collection.slice(1);
@@ -117,7 +117,7 @@ function renderInspector(){
  $('item-json').value=JSON.stringify(item,null,2);
 }
 function freshId(prefix){
- const used=new Set((editor.snapshot[collection]??[]).map(item=>item.id));
+ const used=new Set(editor.items(collection).map(item=>item.id));
  let name;
  do{name=prefix+'-'+nextId++;}while(used.has(name));
  return name;

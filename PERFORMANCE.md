@@ -1,4 +1,4 @@
-# Ajourney Engine — performance and reproducibility (v0.17)
+# Ajourney Engine — performance and reproducibility (v0.19)
 
 **Scope:** benchmark-backed engineering baseline, not a claim of production performance. Historical results below were measured on earlier builds; only the commands below describe the current repository. Node.js benchmarks do **not** measure browser animation frame times, GPU workload, accessibility or low-end device responsiveness.
 
@@ -67,6 +67,10 @@ Run `npm run benchmark:conditions` to measure creation of 3,000 independent time
 ## v0.17 validation cost boundary
 
 Event/handler rule validation runs once at definition registration. No additional full rule validation is executed in the event-dispatch hot path; no performance regression benchmark specific to rule installation has yet been recorded.
+
+## Snapshot validation boundary (v0.19)
+
+Save/import validation is a cold-path, bounded iterative traversal with a default cap of 200,000 visited nodes and nesting depth 128, including limits for keys, strings and arrays. It is not executed during character calculations, event processing or browser animation frames. No large-scale import throughput benchmark has been recorded yet.
 
 ## Profiling priorities
 

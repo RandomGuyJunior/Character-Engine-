@@ -17,4 +17,5 @@ jobs:
       - run: node --check web/editor.mjs
       - run: npm run benchmark:editor
       - run: npm run benchmark:containers
+      - run: npm run benchmark:conditions
       - run: node scripts/check-docs.mjs

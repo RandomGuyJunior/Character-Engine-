@@ -1,4 +1,4 @@
-# Ajourney Character Engine — design principles (v0.15)
+# Ajourney Character Engine — design principles (v0.16)
 
 This document describes **current architectural responsibilities**, not a chronological changelog. The [Requirements matrix](docs/REQUIREMENTS.md) distinguishes implemented, partial and unimplemented behavior. Historical design milestones live in [Release notes](RELEASE_NOTES.md).
 
@@ -41,7 +41,7 @@ These are **logical responsibilities**, not necessarily separate runtime process
 
 Events have stable IDs, watched change triggers, firing policies, commands and optional property-owned handlers. Recursion and operation-depth bounds mitigate runaway dispatch but are not formal proof against every event loop.
 
-Conditions are lightweight instances, not synthetic property subtrees. A condition can own merge contributions, temporary modifiers, suppressions and response handlers; those registrations are installed/removed with the condition. Duration currently advances by explicit named event ticks. Arbitrary reapplication policies and advanced timing/expiry semantics are not implemented.
+Conditions are lightweight instances, not synthetic property subtrees. A condition can own merge contributions, temporary modifiers, suppressions and response handlers; those registrations are installed/removed with the condition. Duration currently advances by explicit named event ticks. Same-instance reapplication now supports configured `reject`, `refresh`, `extend` and `replace` behavior, with source-safe renewal and transaction rollback. Independent instances still stack by unique IDs. Strongest-of-varying-definitions, more sophisticated precedence and advanced timing/expiry semantics remain unimplemented.
 
 ## Operations and Encounter
 

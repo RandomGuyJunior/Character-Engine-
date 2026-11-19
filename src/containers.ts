@@ -226,8 +226,21 @@ export class ContainerRuntime{
  private checkChange(change:HierarchyChange):ContainerDecision{
   this.sync();
   const violations:ContainerDecision['violations'][number][]=[];
-  const existing=change.kind==='move';
-  const oldParent=existing?change.oldParent:undefined,newParent=change.newParent;
+  const existing=change.kind!=='add';
+  const oldParent=existing?change.oldParent:undefined;
+  const newParent=change.kind==='remove'?undefined:change.newParent;
+  // Uncontained new properties have no admission boundary to check.
+  if(change.kind==='add'&&!newParent)return {accepted:true,violations:[]};
+  // Do not prohibit unrelated calculated fields when no affected container
+  // actually has an insertion/state admission rule.
+  if(change.kind==='add'&&newParent){
+   let controlled=false;
+   for(let cursor:string|undefined=newParent;cursor;cursor=this.engine.require(cursor).parent){
+    if((this.rulesByContainer.get(cursor)??[]).some(rule=>
+      rule.phase==='state'||(cursor===newParent&&rule.phase==='insert'))){controlled=true;break;}
+   }
+   if(!controlled)return {accepted:true,violations:[]};
+  }
   const incoming=existing?this.totals.get(change.id)!:this.proposedOwn(change.property);
   const deltas=new Map<string,Totals>();
   if(oldParent)this.deltaPath(oldParent,incoming,-1,deltas);
@@ -288,6 +301,14 @@ export class ContainerRuntime{
  }
  /** Uses the regular Engine transaction and its installed admission guards. */
  move(id:string,parent?:string):void{this.assertLive();this.engine.move(id,parent);}
+ canRemove(id:string):ContainerDecision{
+  this.assertLive();const property=this.engine.require(id);
+  if(property.children.size)return {accepted:false,violations:[{
+   constraint:'nonempty_container',container:id,phase:'remove',
+   message:'Remove children first or remove the whole subtree'
+  }]};
+  return this.checkChange({kind:'remove',id,oldParent:property.parent});
+ }
  /** Report broken state constraints separately from admission failures.
   * Changing an existing item's weight never ejects or silently deletes it.
   */

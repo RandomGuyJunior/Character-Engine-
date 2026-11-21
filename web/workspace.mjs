@@ -41,6 +41,7 @@ const field=(label,value,handler,opts={})=>{
  if(opts.multiline)input.rows=opts.rows??3;
  if(opts.maxLength)input.maxLength=opts.maxLength;
  wrap.append(input);
+ if(opts.formulaAutocomplete)attachFormulaCompletion(wrap,input);
  if(opts.colorPicker){
   const picker=el('input');picker.type='color';
   picker.value=hexColor(input.value)?input.value:(opts.colorFallback??'#a9784b');
@@ -146,6 +147,7 @@ function editDialog({title,description='',fields=[],submit='Save',onSave}){
    wrap.append(picker);
   }
   if(spec.variables)attachVariableCompletion(wrap,control,spec.variables);
+  if(spec.formulaAutocomplete)attachFormulaCompletion(wrap,control);
  }
  const oldSubmit=form.onsubmit,oldCancel=$('editor-cancel').onclick;
  const close=()=>{dialog.close();form.onsubmit=oldSubmit;$('editor-cancel').onclick=oldCancel;};
@@ -213,6 +215,52 @@ function attachVariableCompletion(wrap,input,properties){
   if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();choose(choices[active].path);}
  });
  input.addEventListener('blur',()=>{if(!surface.contains(document.activeElement))dismiss();});
+}
+/** Reference completion for the value/formula editor (never runs user code). */
+function attachFormulaCompletion(wrap,input){
+ const popup=el('div',null,'template-suggestions');popup.hidden=true;
+ wrap.classList.add('template-field');wrap.append(popup);
+ let choices=[],active=0,start=0,end=0;
+ const dismiss=()=>{popup.hidden=true;popup.replaceChildren();};
+ const choose=path=>{
+  input.value=input.value.slice(0,start)+path+input.value.slice(end);
+  const caret=start+path.length;input.focus();input.setSelectionRange(caret,caret);
+  input.dispatchEvent(new Event('input',{bubbles:true}));dismiss();
+ };
+ const update=()=>{
+  const pos=input.selectionStart??input.value.length;
+  const match=/(`[^`]*`(?:\.[\w]*)?|[A-Za-z_][\w.]*)$/.exec(input.value.slice(0,pos));
+  if(!match||match[1].length<2||!state.engine){dismiss();return;}
+  start=pos-match[1].length;end=pos;
+  const query=match[1].toLowerCase(),all=[];
+  for(const id of state.engine.propertyIds()){
+   const property=state.engine.require(id),name=property.name??id;
+   const alias=/^[A-Za-z_][\w]*$/.test(name)?name:'`'+name.replaceAll('`','')+'`';
+   for(const key of Object.keys(property.fields)){
+    const path=alias+(key==='value'?'':'.'+key);
+    if(path.toLowerCase().startsWith(query))all.push({path,label:name+' / '+key});
+   }
+  }
+  choices=all.slice(0,10);if(!choices.length){dismiss();return;}
+  active=0;popup.hidden=false;popup.replaceChildren();
+  for(const item of choices){
+   const option=el('button',item.path);option.type='button';
+   option.append(el('small',item.label));
+   option.addEventListener('mousedown',e=>e.preventDefault());
+   option.addEventListener('click',()=>choose(item.path));popup.append(option);
+  }
+ };
+ input.addEventListener('input',update);
+ input.addEventListener('keydown',event=>{
+  if(popup.hidden)return;
+  if(event.key==='Escape'){dismiss();event.preventDefault();}
+  if(event.key==='ArrowDown'||event.key==='ArrowUp'){
+   event.preventDefault();active=(active+(event.key==='ArrowDown'?1:-1)+choices.length)%choices.length;
+   [...popup.children].forEach((x,i)=>x.classList.toggle('selected',i===active));
+  }
+  if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();choose(choices[active].path);}
+ });
+ input.addEventListener('blur',()=>{if(!popup.contains(document.activeElement))dismiss();});
 }
 const pretty=v=>v===undefined?'—':typeof v==='object'?JSON.stringify(v):String(v);
 async function api(path,method='GET',body){
@@ -884,7 +932,7 @@ function renderPropertyInspector(host,id){
     options:[['number','Number'],['string','Text'],['boolean','True / false'],['json','Structured JSON']],
     help:'The property value datatype.'},
     {key:'value',label:'Value / expression',value:'0',
-    help:'Enter a literal or formula, such as endurance + 5.'}],
+    help:'Enter a literal or formula, such as endurance + 5.',formulaAutocomplete:true}],
    onSave:async({type,value})=>{
     const result=parseAuthoredValue(value,type,state.engine);
     return mutate({kind:'property.field.add',id,field:'value',config:
@@ -918,7 +966,7 @@ function renderPropertyInspector(host,id){
     ]);
     else await mutate({kind:'property.value.set',id,field:key,value:result.value});
   },{multiline:spec.type==='json',rows:3,
-    help:'Enter a typed literal or a formula using names such as endurance + 5 or mana.current. Start with = to force formula mode. Values update only when changed.'});
+    help:'Enter a literal or safe formula such as endurance + 5, mana.current, or `Hit Points`. Start with = to force formula mode.',formulaAutocomplete:true});
   if(isFormula)section.append(el('small','Calculated: '+pretty(state.engine.read(id+'.'+key)),'formula-result'));
   else section.append(el('small','Tip: use =max(0, endurance * 2) for a calculated value.','hint'));
   if(key!=='value')section.append(inspectorButton('Remove subvalue',()=>confirmDialog(
@@ -935,7 +983,7 @@ function renderPropertyInspector(host,id){
    {key:'type',label:'Value type',type:'select',value:'number',options:[
     ['number','Number'],['string','Text'],['boolean','True / false'],['json','Structured JSON']]},
    {key:'value',label:'Initial value (optional)',placeholder:'Leave blank for no initial value',
-    help:'Enter a literal or formula such as mana * 2. The field is optional and does not create another property.'}
+    help:'Enter a literal or formula such as mana * 2. The field is optional and does not create another property.',formulaAutocomplete:true}
   ],
   onSave:({name,type,value})=>mutate({kind:'property.field.add',id,field:name,
    config:{type,...(value.trim()?(()=>{const parsed=parseAuthoredValue(value,type,state.engine);return parsed.kind==='formula'?{formula:parsed.formula}:{value:parsed.value};})():{})}})

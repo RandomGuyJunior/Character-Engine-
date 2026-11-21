@@ -106,10 +106,13 @@ export function renderComposedCard(spec,engine,{
   card.append(flag);
  }
  const handlers={onCommand,onOpenDetails:()=>mode==='expand'?onExpand?.():mode==='focus'?onFocus?.():undefined};
+ const visibleDisplay=visibleParts(spec,engine,linked,'display');
  const body=node('div',undefined,'composed-body');
- group(visibleParts(spec,engine,linked,'display'),body,engine,linked,handlers);
+ group(visibleDisplay,body,engine,linked,handlers);
  if(!body.children.length&&editing)body.append(node('div','+ Add text, icon, bar, or button','composed-hint'));
- card.append(body);
+ // A false condition occupies absolutely no row, padding or placeholder.
+ if(body.children.length)card.append(body);
+ if(!editing&&appearance.header===false&&mode==='none'&&!body.children.length)card.hidden=true;
  if(mode==='expand'&&expanded){
   const panel=node('div',undefined,'composed-expanded');
   group(visibleParts(spec,engine,linked,'expanded'),panel,engine,linked,handlers);

@@ -164,6 +164,6 @@ export function upgradeLegacyElement(spec){
  }
  const detailMode=features.includes('expand')&&parts.some(p=>p.slot==='expanded')?'expand':'none';
  result.props={...props,linkedProperties:links,parts,detailMode,
-  appearance:{header:true,border:true,headerBackground:'#659638',headerForeground:'#ffffff'}};
+  appearance:{header:true,border:true,headerBackground:'#785638',headerForeground:'#ffffff'}};
  return result;
 }

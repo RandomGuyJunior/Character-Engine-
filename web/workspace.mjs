@@ -665,7 +665,7 @@ function renderPropertyInspector(host,id){
   host.append(el('div','This property has no subvalues yet.','empty-subvalues'));
  for(const [key,spec] of Object.entries(prop.fields)){
   const section=el('section',null,'field-row');
-  section.append(helpLabel(key+' · '+spec.type,
+  section.append(helpLabel((key==='value'?'Primary value':key)+' · '+spec.type,
    'One typed value belonging to this property. Formulas are calculated by the Engine, not by UI elements.'));
   if(spec.formula!==undefined){
    appendErrorSafe(section,'Calculation expression',JSON.stringify(spec.formula,null,2),
@@ -1163,18 +1163,25 @@ $('remove-tab').addEventListener('click',()=>{
 $('add-property').addEventListener('click',()=>{
  const currentParent=state.selected?.kind==='property'?state.selected.id:'';
  editDialog({
-  title:'Create property',description:'Properties start empty. Add subvalues only when you need them.',
+  title:'Create property',description:'Choose the data type and starting value. Optional subvalues can be added afterward.',
   submit:'Create property',fields:[
-   {key:'id',label:'Unique property ID',required:true,placeholder:'e.g. strength or equipment.sword',
-    help:'A unique identifier inside this character. It is used to link UI elements and formulas.'},
-   {key:'name',label:'Display name',required:true,placeholder:'e.g. Strength',
-    help:'Friendly name shown in the character property explorer.'},
+   {key:'name',label:'Property name',required:true,placeholder:'e.g. Mana',
+    help:'The display name is also a readable variable alias, such as {{Mana}} or {{Mana.current}}.'},
+   {key:'type',label:'Data type',type:'select',value:'number',options:[
+    ['number','Number'],['string','Text'],['boolean','True / false'],['json','Structured JSON']],
+    help:'The type of this property’s primary value.'},
+   {key:'value',label:'Initial value (optional)',placeholder:'e.g. 10',
+    help:'If blank, the default is 0, empty text, false, or an empty JSON object depending on type.'},
    {key:'parent',label:'Parent (optional)',type:'select',value:currentParent,
     options:[['','None (root)'],...state.engine.propertyIds().map(x=>[x,state.engine.getPropertyName(x)??x])],
     help:'Optional grouping under another property. It does not change computational dependencies.'}
   ],
-  onSave:async({id,name,parent})=>{
-   await mutate({kind:'property.add',property:{id,name,...(parent?{parent}:{}),fields:{}}});
+  onSave:async({name,type,value,parent})=>{
+   const id='prop_'+crypto.randomUUID().replaceAll('-','');
+   const initial=value.trim()?jsonValue(type,value):
+    type==='number'?0:type==='boolean'?false:type==='json'?{}:'';
+   await mutate({kind:'property.add',property:{id,name,...(parent?{parent}:{}),
+    fields:{value:{type,value:initial}}}});
    state.selected={kind:'property',id};render();
   }
  });
@@ -1185,8 +1192,6 @@ $('add-element').addEventListener('click',()=>{
   title:'Create UI element',
   description:'An element displays data from linked character properties. Choose its features afterward.',
   submit:'Create UI element',fields:[
-   {key:'id',label:'UI element ID',required:true,value:'ui_'+crypto.randomUUID().slice(0,8),
-    help:'Stable identifier for this display element. It does not create a character property.'},
    {key:'name',label:'Name',required:true,value:'New element',
     help:'The name of this UI element in Edit Mode. Add a Text feature to display text on the sheet.'},
    {key:'property',label:'Start linked to (optional)',type:'select',value:selectedProp,
@@ -1194,7 +1199,8 @@ $('add-element').addEventListener('click',()=>{
      [id,state.engine.getPropertyName(id)??id])],
     help:'You can select several linked properties in the inspector after creating this element.'}
   ],
-  onSave:async({id,name,property})=>{
+  onSave:async({name,property})=>{
+   const id='ui_'+crypto.randomUUID().replaceAll('-','');
    const element={id,type:'text',text:name,grid:{span:1},
     props:{linkedProperties:property?[property]:[],parts:[],detailMode:'none',appearance:{header:true,border:true,headerBackground:'#785638',headerForeground:'#ffffff'}}};
    await mutate({kind:'element.add',tab:state.tab,element});

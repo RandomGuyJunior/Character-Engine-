@@ -32,7 +32,7 @@ const binary = Object.freeze({
 });
 
 const ident=/^[A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*$/;
-const REFERENCE_QUOTED = /^`([^`]{1,100})`(?:\.([A-Za-z_][A-Za-z_0-9]*))?$/.exec(reference);
+const REFERENCE_QUOTED = /^`([^`]{1,100})`(?:\.([A-Za-z_][A-Za-z_0-9]*))?$/;
 const FORMULA_TOKENIZER = /\s*(?:(\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)|([A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*)|(`[^`]+`(?:\.[A-Za-z_][A-Za-z_0-9]*)?)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|(==|!=|<=|>=|&&|\|\||[()+*\/!,<>-]))/gy;
 
 /**

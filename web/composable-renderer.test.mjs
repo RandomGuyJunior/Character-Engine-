@@ -90,3 +90,18 @@ test('expand and focus are exclusive; conditional expanded content vanishes enti
   assert.doesNotMatch(focus.textContent,/History/);
  }finally{globalThis.document=original;}
 });
+
+test('false conditions create no empty display box or clickable focus affordance',()=>{
+ const old=globalThis.document;globalThis.document=makeDom();
+ try{
+  const {engine,spec}=subject();
+  spec.props.parts=[{id:'conditional-only',kind:'text',slot:'display',text:'secret',
+   condition:{path:'book.show',op:'truthy'}}];
+  const card=renderComposedCard(spec,engine);
+  assert.equal(card.children.length,1,'only the configured header remains');
+  assert.equal(card.attributes.role,undefined,'no focus data means no click action');
+  spec.props.appearance.header=false;
+  const withoutHeader=renderComposedCard(spec,engine);
+  assert.equal(withoutHeader.hidden,true,'an entirely invisible element occupies no sheet row');
+ }finally{globalThis.document=old;}
+});

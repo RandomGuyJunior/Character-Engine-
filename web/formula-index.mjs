@@ -9,7 +9,7 @@
 const normalize=value=>String(value??'').toLocaleLowerCase();
 const identifier=/^[A-Za-z_][A-Za-z_0-9]*$/;
 const reserved=new Set(['true','false','null']);
-const formatName=name=>identifier.test(name)?name:'`'+name.replaceAll('`','')+'`';
+const formatName=name=>identifier.test(name)&&!reserved.has(normalize(name))?name:'`'+name.replaceAll('`','')+'`';
 function lowerBound(rows,prefix){
  let lo=0,hi=rows.length;
  while(lo<hi){
@@ -58,7 +58,7 @@ export class FormulaSuggestionIndex{
    const unique=this.safeAlias(property.id);
    for(const field of property.fields){
     const suffix=field==='value'?'':'.'+field;
-    const stable=property.id+(field==='value'?'':'.'+field);
+    const stable=formatName(property.id)+(field==='value'?'':'.'+field);
     const displayed=alias+suffix;
     const insert=unique?displayed:stable;
     const entry={path:insert,id:property.id,field,label:property.name+' / '+field};
@@ -76,13 +76,13 @@ export class FormulaSuggestionIndex{
   const property=this.properties.get(id);
   if(!property)return false;
   const name=normalize(property.name);
-  return !reserved.has(name)&&this.nameCounts.get(name)===1&&
+  return !reserved.has(name)&&!property.name.includes('`')&&this.nameCounts.get(name)===1&&
    (!this.idNames.has(name)||normalize(id)===name);
  }
  formatReference(id,field='value'){
   const property=this.properties.get(id);
-  if(!property)return id+'.'+field;
-  const prefix=this.safeAlias(id)?formatName(property.name):id;
+  if(!property)return formatName(id)+(field==='value'?'':'.'+field);
+  const prefix=this.safeAlias(id)?formatName(property.name):formatName(id);
   return prefix+(field==='value'?'':'.'+field);
  }
  /** O(log N + requested matches), no Engine reads and no rebuilding. */

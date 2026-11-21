@@ -11,6 +11,7 @@ class FakeNode{
  set textContent(value){this._text=String(value);this.children=[];}
  get textContent(){return this._text+this.children.map(x=>x.textContent??'').join('');}
  append(...children){this.children.push(...children);}
+ replaceChildren(...children){this.children=[...children];this._text='';}
  setAttribute(key,value){this.attributes[key]=value;}
  addEventListener(type,handler){this.handlers[type]=handler;}
  closest(selector){return selector==='button'&&this.tag==='button'?this:null;}

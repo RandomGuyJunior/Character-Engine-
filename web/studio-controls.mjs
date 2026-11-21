@@ -111,7 +111,8 @@ export function createStudioControls({ $, state, fieldSuggestions, hexColor }) {
     return wrap;
   }
   const helpCopy = {
-    'Property name': 'Unique readable reference for this character value. Use its name in formulas.',
+    'Property name':
+      'Unique readable reference for this character value. Use its name in formulas.',
     'Data type': 'The kind of data accepted: number, text, boolean or JSON.',
     'Value or formula': 'Enter a literal or a safe formula referencing other properties.',
     'Parent property':
@@ -387,7 +388,8 @@ export function createStudioControls({ $, state, fieldSuggestions, hexColor }) {
       if (!popup.contains(document.activeElement)) dismiss();
     });
   }
-  const pretty = v => (v === undefined ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v));
+  const pretty = v =>
+    v === undefined ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v);
   async function api(path, method = 'GET', body) {
     const result = await fetch('/api/' + path, {
       method,
@@ -402,8 +404,18 @@ export function createStudioControls({ $, state, fieldSuggestions, hexColor }) {
   }
 
   return {
-    el, notify, dismissToast, field, button, selectField, helpLabel,
-    editDialog, confirmDialog, attachVariableCompletion,
-    attachFormulaCompletion, pretty, api
+    el,
+    notify,
+    dismissToast,
+    field,
+    button,
+    selectField,
+    helpLabel,
+    editDialog,
+    confirmDialog,
+    attachVariableCompletion,
+    attachFormulaCompletion,
+    pretty,
+    api
   };
 }

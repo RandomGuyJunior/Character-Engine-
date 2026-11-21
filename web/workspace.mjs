@@ -56,9 +56,19 @@ const state = {
   formulaIndex: new FormulaSuggestionIndex()
 };
 const {
-  el, notify, dismissToast, field, button, selectField, helpLabel,
-  editDialog, confirmDialog, attachVariableCompletion, attachFormulaCompletion,
-  pretty, api
+  el,
+  notify,
+  dismissToast,
+  field,
+  button,
+  selectField,
+  helpLabel,
+  editDialog,
+  confirmDialog,
+  attachVariableCompletion,
+  attachFormulaCompletion,
+  pretty,
+  api
 } = createStudioControls({ $, state, fieldSuggestions, hexColor });
 function setTheme(value) {
   state.theme = value;

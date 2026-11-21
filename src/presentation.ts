@@ -137,7 +137,11 @@ export class Presentation {
   private layoutChanged(){for(const fn of [...this.layoutListeners])fn();}
   private notify(id:string,reason:UIChange['reason']){if(!this.elements.has(id))return;this.dirty.add(id);const subscribers=this.listeners.get(id);if(subscribers?.size){const change={id,reason,view:this.view(id)};for(const callback of [...subscribers])callback(change);}}
   private engineChanged(changes:readonly Change[]){if(!this.alive)return;const affected=new Set<string>();
-    for(const change of changes){for(const id of this.reverseBindings.get(change.path)??[])affected.add(id);
+    for(const change of changes){
+      // Display subscriptions are not a second calculation dependency graph:
+      // a property read or invalidation is not an observable value transition.
+      if(change.kind==='value'&&Object.is(change.old,change.value))continue;
+      for(const id of this.reverseBindings.get(change.path)??[])affected.add(id);
       if(change.property&&(change.kind==='activation'||change.kind==='structure')){
         for(const id of this.reverseBindings.get(`@active:${change.property}`)??[])affected.add(id);
         for(const id of this.collectionAll)affected.add(id);
@@ -149,7 +153,7 @@ export class Presentation {
     }
     // Re-index only the elements whose dynamic property-ID sources actually changed.
     // Fixed bindings and selector collections already have stable reverse indexes.
-    const paths=new Set(changes.map(change=>change.path));
+    const paths=new Set(changes.filter(change=>change.kind!=='value'||!Object.is(change.old,change.value)).map(change=>change.path));
     for(const id of affected)if([...this.indirectSourceDependencies.get(id)??[]].some(dep=>paths.has(dep)))this.indexElement(id);
     for(const id of affected)this.notify(id,'data');
   }

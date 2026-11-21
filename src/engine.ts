@@ -1042,9 +1042,14 @@ export class Engine {
             if(!this.options.retainCompletedOperations)this.#operationsStore.delete(op.id);
             break;
           }
-          // A child operation may outrank its parent. Even a slower child requires a
-          // fresh scheduler decision, preserving strict creation-order ties.
-          if(this.opSequence!==checkpoint.sequence)preempt=true;
+          // The heap is already priority-ordered when a child is queued. Only
+          // interrupt if a new operation actually outranks this one. A slower
+          // reaction waits; an equal-Speed child loses the creation-order tie.
+          // Do not pop/reinsert the active operation just to check priority.
+          if(this.opSequence!==checkpoint.sequence){
+            const next=this.ready.peek();
+            if(next&&this.above(next,op))preempt=true;
+          }
         }
         if((op.state as string)==='executing'){op.state='suspended';this.ready.push(op);}
       }

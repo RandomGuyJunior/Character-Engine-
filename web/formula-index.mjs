@@ -8,6 +8,7 @@
  */
 const normalize=value=>String(value??'').toLocaleLowerCase();
 const identifier=/^[A-Za-z_][A-Za-z_0-9]*$/;
+const reserved=new Set(['true','false','null']);
 const formatName=name=>identifier.test(name)?name:'`'+name.replaceAll('`','')+'`';
 function lowerBound(rows,prefix){
  let lo=0,hi=rows.length;
@@ -19,8 +20,8 @@ function lowerBound(rows,prefix){
  return lo;
 }
 export class FormulaSuggestionIndex{
- constructor(){this.properties=new Map();this.rows=[];this.nameCounts=new Map();this.characterId=null;this.generation=0;}
- clear(){this.properties.clear();this.rows=[];this.nameCounts.clear();this.characterId=null;this.generation++;}
+ constructor(){this.properties=new Map();this.rows=[];this.nameCounts=new Map();this.idNames=new Set();this.characterId=null;this.generation=0;}
+ clear(){this.properties.clear();this.rows=[];this.nameCounts.clear();this.idNames.clear();this.characterId=null;this.generation++;}
  load(engine,characterId){
   this.properties.clear();this.characterId=characterId;
   for(const id of engine.propertyIds())this.capture(engine,id);
@@ -50,6 +51,7 @@ export class FormulaSuggestionIndex{
    counts.set(key,(counts.get(key)??0)+1);
   }
   this.nameCounts=counts;
+  this.idNames=new Set([...this.properties.keys()].map(normalize));
   const rows=[];
   for(const property of this.properties.values()){
    const alias=formatName(property.name);
@@ -74,8 +76,8 @@ export class FormulaSuggestionIndex{
   const property=this.properties.get(id);
   if(!property)return false;
   const name=normalize(property.name);
-  return this.nameCounts.get(name)===1&&
-   ![...this.properties.keys()].some(other=>other!==id&&normalize(other)===name);
+  return !reserved.has(name)&&this.nameCounts.get(name)===1&&
+   (!this.idNames.has(name)||normalize(id)===name);
  }
  formatReference(id,field='value'){
   const property=this.properties.get(id);

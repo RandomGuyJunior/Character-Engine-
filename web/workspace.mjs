@@ -42,17 +42,21 @@ const field=(label,value,handler,opts={})=>{
  wrap.append(input);
  if(opts.colorPicker){
   const picker=el('input');picker.type='color';
-  picker.value=hexColor(input.value)?input.value:(opts.colorFallback??'#659638');
+  picker.value=hexColor(input.value)?input.value:(opts.colorFallback??'#a9784b');
   picker.title='Choose color';picker.setAttribute('aria-label','Choose '+label+' color');
   picker.addEventListener('input',()=>{input.value=picker.value;});
+  picker.addEventListener('change',()=>input.dispatchEvent(new Event('change',{bubbles:true})));
   wrap.append(picker);
  }
  if(handler){
-  if(opts.instant)input.addEventListener('change',()=>handler(input.value));
-  else{
-   const save=button('Save',()=>handler(input.value));
-   wrap.append(save);
-  }
+  // Only commit actual edits on blur/change, avoiding redundant revisions and
+  // separate Save buttons for every inspector field.
+  const initial=input.value;
+  input.addEventListener('change',async()=>{
+   if(input.value===initial)return;
+   try{await handler(input.value);}
+   catch(e){notify(e.message,true);}
+  });
  }
  return wrap;
 };
@@ -112,7 +116,7 @@ function editDialog({title,description='',fields=[],submit='Save',onSave}){
   wrap.append(control);host.append(wrap);controls.set(spec.key,control);
   if(spec.colorPicker){
    const picker=el('input');picker.type='color';
-   picker.value=hexColor(control.value)?control.value:(spec.colorFallback??'#659638');
+   picker.value=hexColor(control.value)?control.value:(spec.colorFallback??'#a9784b');
    picker.title='Choose color';picker.setAttribute('aria-label','Choose '+spec.label+' color');
    picker.addEventListener('input',()=>{control.value=picker.value;});
    wrap.append(picker);
@@ -754,11 +758,11 @@ function renderComposedInspector(host,spec){
   }),'A separate full-width header above the body, with its own color.'));
  function appearanceColor(label,key,description,fallback){
   appendErrorSafe(host,label,appearance[key]??fallback,value=>{
-   if(!hexColor(value))throw Error('Use a six-digit hex color, e.g. #659638');
+   if(!hexColor(value))throw Error('Use a six-digit hex color, e.g. #785638');
    return updateProps(spec,{appearance:{...appearance,[key]:value}});
   },{help:description,colorPicker:true,colorFallback:fallback});
  }
- appearanceColor('Header background','headerBackground','The colored bar behind the title; try #659638 for your example.','#659638');
+ appearanceColor('Header background','headerBackground','The colored bar behind the title; try #785638 for your example.','#785638');
  appearanceColor('Header text','headerForeground','Color of the title and header icon.','#ffffff');
  appearanceColor('Card background','background','Background of the whole card body.','#20272a');
  appearanceColor('Default card text','foreground','Default text color, unless a part overrides it.','#ede1cd');
@@ -1161,7 +1165,7 @@ $('add-element').addEventListener('click',()=>{
   ],
   onSave:async({id,name,property})=>{
    const element={id,type:'text',text:name,grid:{span:1},
-    props:{linkedProperties:property?[property]:[],parts:[],detailMode:'none',appearance:{header:true,border:true,headerBackground:'#659638',headerForeground:'#ffffff'}}};
+    props:{linkedProperties:property?[property]:[],parts:[],detailMode:'none',appearance:{header:true,border:true,headerBackground:'#785638',headerForeground:'#ffffff'}}};
    await mutate({kind:'element.add',tab:state.tab,element});
    state.selected={kind:'element',id};render();
   }

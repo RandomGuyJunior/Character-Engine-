@@ -11,6 +11,10 @@ The local character library now has a deliberately confirmed delete action, type
 **Next gates:** browser E2E and accessibility verification, visual editing without nested JSON, safe deletion recovery/backup, account migration and production identity/database/authorization. The existing localhost service is **NOT** a public deployment backend.
 
 
+## Completion delivery plan (in progress)
+
+The [staged completion and verification plan](docs/COMPLETION_PLAN.md) tracks independent correctness oracles, explicit performance budgets, missing kernel semantics, persistence and separate deployment/browser gates. Work begins with deterministic graph-rewrite and rollback testing; this does **not** close the production-readiness gate.
+
 ## Implemented foundations
 
 - Character properties with typed subfields, parent/child hierarchy, independent `owner`, metadata indexes, indexed selectors, formulas, modifiers and multiple suppression reasons. Optional `ContainerRuntime` supports cached numeric subtree sums, child-contribution exclusion and declarative insert/remove/state admission rules.

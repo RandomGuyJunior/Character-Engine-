@@ -10,7 +10,7 @@ This is the **historical changelog**, not the current roadmap. Statements such a
 - Textbox authoring supports visible, expanded, focused-rich and conditionally hidden variants; a hidden textbox can occupy any of those three locations. Conditions use linked character subvalues.
 - Card interaction is mutually exclusive inline expansion or a focused popup. The entire card is clickable; it displays a concise indicator only when eligible expanded/focused content exists, so no empty interactions are shown.
 - A progress bar part selects current and maximum numeric subvalues, with optional caption and per-part styling; rich text supports safe bold/italic/bullet formatting.
-- Adds server-side validation of composable parts and layout colors, pure visibility tests, a small DOM renderer test, and owner-backed save/retrieve verification. **261/261 tests pass** on the implementation branch.
+- Adds server-side validation of composable parts and layout colors, pure visibility tests, a small DOM renderer test, and owner-backed save/retrieve verification. **262/262 tests pass** on the implementation branch.
 - Older flat feature-based cards remain supported and may be explicitly converted.
 - Production identity/database and full browser E2E/accessibility remain **unverified**.
 

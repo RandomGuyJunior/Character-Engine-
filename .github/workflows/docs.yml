@@ -17,6 +17,8 @@ jobs:
       - run: node --check web/editor.mjs
       - run: node --check web/parties.mjs
       - run: node --check web/workspace.mjs
+      - run: node --check web/sheet-features.mjs
+      - run: node --check web/sheet-features.test.mjs
       - run: node --check web/account-api.mjs
       - run: node --check web/account-api.test.mjs
       - run: npm run benchmark:editor

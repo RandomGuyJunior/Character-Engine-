@@ -2,6 +2,16 @@
 
 This is the **historical changelog**, not the current roadmap. Statements such as “not implemented,” “current limitations,” and historical test counts apply **at the time of that release**. For the present v0.22 state, see [README](README.md), [API](docs/API.md), [Requirements](docs/REQUIREMENTS.md) and [Roadmap](ROADMAP.md).
 
+## v0.23 — linked-property UI elements and on-demand display features
+
+- UI elements now link to one or many character property IDs, with a saved selection and visible subvalue variable list.
+- Added `{{property.field}}` autocomplete, scoped to the linked property list for text, tooltip, expanded details and bar captions.
+- New elements have no unused display options; add and reorder Text, Progress bar, Tooltip, Expandable information and Button independently.
+- Removed automatic `value:0` on new properties. Optional subvalues use a styled add-field dialog and support any validated Engine field type.
+- Replaced browser prompts/confirmations for the primary authoring workflow with consistent composer-themed dialogs; added contextual help tooltips for unfamiliar labels.
+- Browser updates only linked displayed cards upon *actual* field-value transitions. The Engine's calculation graph remains independent of UI display references.
+- Added pure and persistence integration tests. Existing legacy bindings remain supported; public server authentication and browser accessibility certification remain open.
+
 ## v0.22 — account-first Character Studio and configurable Edit Mode
 
 - Root URL now opens a character-library application with localhost-only username registration/login and individually owned character records.

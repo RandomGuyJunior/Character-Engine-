@@ -34,22 +34,32 @@ test('Engine path and value helpers retain strict validation semantics', () => {
 
 test('Expression reference extraction includes explicit and local fields', () => {
   const refs = new Set<string>();
-  expressionRefs({
-    op: 'add',
-    args: [
-      { ref: 'stats.hp' },
-      { op: 'max', args: [{ self: 'bonus' }, { ref: 'stats.hp' }] }
-    ]
-  }, refs, 'spell/fire');
+  expressionRefs(
+    {
+      op: 'add',
+      args: [{ ref: 'stats.hp' }, { op: 'max', args: [{ self: 'bonus' }, { ref: 'stats.hp' }] }]
+    },
+    refs,
+    'spell/fire'
+  );
 
   assert.deepEqual([...refs], ['stats.hp', 'spell/fire.bonus']);
 });
 
 test('Change trigger matching remains independent of engine event dispatch', () => {
   const change = { kind: 'value' as const, path: 'stats.hp', old: 9, value: 11 };
-  const trigger = (test: 'changed' | 'increased' | 'decreased' | 'crossesAbove' |
-    'crossesBelow' | 'becomes' | 'appears' | 'disappears', value?: number) =>
-    ({ kind: 'field' as const, path: 'stats.hp', test, value });
+  const trigger = (
+    test:
+      | 'changed'
+      | 'increased'
+      | 'decreased'
+      | 'crossesAbove'
+      | 'crossesBelow'
+      | 'becomes'
+      | 'appears'
+      | 'disappears',
+    value?: number
+  ) => ({ kind: 'field' as const, path: 'stats.hp', test, value });
 
   assert.equal(matches(trigger('changed'), change), true);
   assert.equal(matches(trigger('increased'), change), true);

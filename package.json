@@ -8,7 +8,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "npm run build && node --test dist/test/*.test.js web/account-api.test.mjs web/sheet-features.test.mjs web/composable-parts.test.mjs web/composable-renderer.test.mjs",
+    "test": "npm run build && node --check web/workspace.mjs && node --check web/account-api.mjs && node --check web/formula-language.mjs && node --test dist/test/*.test.js web/account-api.test.mjs web/sheet-features.test.mjs web/composable-parts.test.mjs web/composable-renderer.test.mjs web/formula-language.test.mjs web/container-drop.test.mjs web/formula-index.test.mjs",
     "demo": "npm run build && node dist/examples/fire-strike.js",
     "benchmark": "npm run build && node --expose-gc dist/examples/benchmark.js",
     "web": "npm run build && node web/serve.mjs",

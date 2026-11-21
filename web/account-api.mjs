@@ -11,6 +11,7 @@ import {readFile,writeFile,mkdir,rename,chmod} from 'node:fs/promises';
 import {join} from 'node:path';
 import {Engine} from '../dist/src/engine.js';
 import {Presentation} from '../dist/src/presentation.js';
+import {ContainerRuntime} from '../dist/src/containers.js';
 import {validateSnapshotInput} from '../dist/src/validate.js';
 import {validateParts} from './composable-parts.mjs';
 
@@ -86,6 +87,7 @@ const applyMutation=(engine,presentation,mutation)=>{
  case 'element.update':safeId(mutation.element?.id);validateParts(mutation.element);presentation.updateElement(mutation.element);break;
  case 'element.remove':presentation.removeElement(safeId(mutation.id));break;
  case 'element.move':presentation.moveElement(safeId(mutation.id),safeId(mutation.tab),mutation.index);break;
+ case 'element.nest':presentation.nestElement(safeId(mutation.id),safeId(mutation.parent),mutation.index);break;
  default:throw Error('Unsupported editing command');
  }
 };
@@ -215,14 +217,22 @@ export function createAccountApi({dataDir}){
      if(!original){error(res,404,'Character not found');return true;}
      if(original.revision!==body.revision){error(res,409,'Character was changed; refresh and retry');return true;}
      const engine=Engine.fromGame(original.game),presentation=new Presentation(engine,original.sheet,{id:'studio',tokens:{}});
+     // Optional declarative admission rules are attached to the same authoritative
+     // hierarchy. The runtime guards every Engine.move/add/remove before commit.
+     const containerConfig=body.containerConfig===undefined?original.containerConfig:
+      body.containerConfig===null?undefined:body.containerConfig;
+     let containers;
      try{
+      if(containerConfig)containers=new ContainerRuntime(engine,containerConfig);
       engine.transaction(()=>{for(const command of body.mutations)applyMutation(engine,presentation,command);});
       const next={...original,revision:original.revision+1,name:body.name===undefined?original.name:checkName(body.name),
        game:engine.exportGame(),sheet:presentation.exportLayout()};
+      if(containerConfig)next.containerConfig=containerConfig;
+      else delete next.containerConfig;
       owner.characters.splice(owner.characters.findIndex(c=>c.id===characterId),1,next);
       await save(fresh);
       json(res,200,{character:next});return true;
-     }finally{presentation.dispose();}
+     }finally{containers?.dispose();presentation.dispose();}
     });
    }
    error(res,404,'Endpoint not found');return true;

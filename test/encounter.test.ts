@@ -287,3 +287,50 @@ test('pending limit does not count retained completed operations',()=>{
   for(let i=0;i<5;i++){e.submit(input);assert.equal(e.run().status,'idle');}
   assert.equal(e.operations.size,5);
 });
+
+test('slower reaction remains queued while its faster Encounter parent continues',()=>{
+ const e=new Encounter('slow-reaction',{retainCompletedOperations:true});
+ const attacker=simpleActor(),defender=simpleActor();
+ defender.add({id:'reactor',fields:{value:{type:'number',value:0}}});
+ defender.registerHandler({id:'spawn',owner:'reactor',target:'@character',group:'on_hit',order:1,effects:[
+  {kind:'submit',definition:'reaction',source:{actor:'target'},target:{actor:'source'},speed:C(2),payload:{}}
+ ]});
+ defender.registerHandler({id:'followup',owner:'reactor',target:'@character',group:'on_hit',order:2,effects:[
+  {kind:'fieldAdd',path:C('stats.hp'),value:C(-1)}
+ ]});
+ e.addCharacter('attacker',attacker);e.addCharacter('defender',defender);
+ e.registerAction({id:'primary',targets:[{id:'to',min:1,max:1}],
+  stages:[{slot:'to',group:'on_hit',effects:[]}]});
+ e.registerAction({id:'reaction',targets:[{id:'to',min:1,max:1}],
+  stages:[{slot:'to',effects:[{kind:'fieldAdd',path:C('stats.hp'),value:C(-3)}]}]});
+ e.submit({definition:'primary',source:'attacker',targets:{to:['defender']},speed:8,payload:{}});
+ assert.equal(e.run(2).status,'limit');
+ assert.equal(hp(e,'defender'),19,'current faster parent processes next response handler');
+ assert.equal(hp(e,'attacker'),20,'slower reaction remains queued');
+ assert.equal(e.run().status,'idle');
+ assert.equal(hp(e,'attacker'),17);
+ assert.ok(e.log.findIndex(x=>x.startsWith('Completed primary'))<
+  e.log.findIndex(x=>x.startsWith('Completed reaction')));
+});
+test('higher-speed Encounter reaction interrupts at the handler boundary',()=>{
+ const e=new Encounter('fast-reaction',{retainCompletedOperations:true});
+ const attacker=simpleActor(),defender=simpleActor();
+ defender.add({id:'reactor',fields:{value:{type:'number',value:0}}});
+ defender.registerHandler({id:'spawn',owner:'reactor',target:'@character',group:'on_hit',order:1,effects:[
+  {kind:'submit',definition:'reaction',source:{actor:'target'},target:{actor:'source'},speed:C(10),payload:{}}
+ ]});
+ defender.registerHandler({id:'followup',owner:'reactor',target:'@character',group:'on_hit',order:2,effects:[
+  {kind:'fieldAdd',path:C('stats.hp'),value:C(-1)}
+ ]});
+ e.addCharacter('attacker',attacker);e.addCharacter('defender',defender);
+ e.registerAction({id:'primary',targets:[{id:'to',min:1,max:1}],
+  stages:[{slot:'to',group:'on_hit',effects:[]}]});
+ e.registerAction({id:'reaction',targets:[{id:'to',min:1,max:1}],
+  stages:[{slot:'to',effects:[{kind:'fieldAdd',path:C('stats.hp'),value:C(-3)}]}]});
+ e.submit({definition:'primary',source:'attacker',targets:{to:['defender']},speed:8,payload:{}});
+ assert.equal(e.run(2).status,'limit');
+ assert.equal(hp(e,'defender'),20,'parent followup waits');
+ assert.equal(hp(e,'attacker'),17,'fast reaction has already run');
+ assert.equal(e.run().status,'idle');
+ assert.equal(hp(e,'defender'),19);
+});

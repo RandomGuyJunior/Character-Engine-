@@ -1,13 +1,16 @@
 import {Engine} from '../dist/src/engine.js';
 import {Presentation} from '../dist/src/presentation.js';
 import {FEATURES,linkedProperties,elementFeatures,fieldSuggestions,interpolate,valueForLinkedPath,isChangedValue,addFeature,removeFeature} from './sheet-features.mjs';
-import {PART_KINDS,PART_PLACEMENTS,DISPLAY_MODES,CONDITIONAL_OPERATORS,displayParts,displayMode,effectiveDetailMode,visibleParts,newPart,movePart,hexColor,upgradeLegacyElement} from './composable-parts.mjs';
+import {PART_KINDS,PART_PLACEMENTS,DISPLAY_MODES,CONDITIONAL_OPERATORS,displayParts,displayMode,effectiveDetailMode,visibleParts,newPart,movePart,hexColor,upgradeLegacyElement,validDropReference} from './composable-parts.mjs';
 import {renderComposedCard,renderFocusedContent} from './composable-renderer.mjs';
+import {compileFormula,parseAuthoredValue,resolveFormulaReference} from './formula-language.mjs';
+import {FormulaSuggestionIndex} from './formula-index.mjs';
 
 const $=id=>document.getElementById(id);
 const state={user:null,characters:[],current:null,engine:null,presentation:null,
  edit:false,tab:'overview',selected:null,expanded:new Set(),authMode:'login',theme:'dark',
- uiLinks:new Map(),cardNodes:new Map(),focusedId:null};
+ uiLinks:new Map(),cardNodes:new Map(),focusedId:null,drag:null,
+ formulaIndex:new FormulaSuggestionIndex()};
 const el=(tag,text,cls)=>{
  const node=document.createElement(tag);
  if(text!==undefined&&text!==null)node.textContent=String(text);
@@ -40,6 +43,7 @@ const field=(label,value,handler,opts={})=>{
  if(opts.multiline)input.rows=opts.rows??3;
  if(opts.maxLength)input.maxLength=opts.maxLength;
  wrap.append(input);
+ if(opts.formulaAutocomplete)attachFormulaCompletion(wrap,input);
  if(opts.colorPicker){
   const picker=el('input');picker.type='color';
   picker.value=hexColor(input.value)?input.value:(opts.colorFallback??'#a9784b');
@@ -61,7 +65,11 @@ const field=(label,value,handler,opts={})=>{
  return wrap;
 };
 function button(label,handler,cls=''){
- const b=el('button',label,cls);b.type='button';b.addEventListener('click',event=>{
+ const b=el('button',label,cls);b.type='button';
+ b.title=/delete|remove/i.test(label)?'Remove the selected item; confirmation may be required.':
+  /move|↑|↓/i.test(label)?'Change the order or position of this item.':
+  /add|create/i.test(label)?'Create a new configurable item.':label;
+ b.addEventListener('click',event=>{
   event.stopPropagation();
   try{const result=handler(event);if(result?.catch)result.catch(e=>notify(e.message,true));}
   catch(e){notify(e.message,true);}
@@ -75,16 +83,33 @@ function selectField(label,values,selected,onChange,help){
  select.addEventListener('change',()=>{const x=onChange(select.value);if(x?.catch)x.catch(e=>notify(e.message,true));});
  wrap.append(select);return wrap;
 }
+const helpCopy={
+ 'Property name':'Unique readable reference for this character value. Use its name in formulas.',
+ 'Data type':'The kind of data accepted: number, text, boolean or JSON.',
+ 'Value or formula':'Enter a literal or a safe formula referencing other properties.',
+ 'Parent property':'Organizes this property under another. If admission rules apply, a move may be refused.',
+ 'Subvalue ID':'Identifier referenced as property.subvalue inside formulas.',
+ 'Bar caption (optional)':'Optional caption; otherwise show current / maximum automatically.',
+ 'Current / HP value':'Numeric property or subvalue that determines the filled portion of the bar.',
+ 'Maximum / Max HP':'Maximum numeric value represented by a full progress bar.',
+ 'Component width':'Number of columns this component spans inside its card.',
+ 'Visibility condition (optional)':'Hide the component when its linked property fails the configured condition.'
+};
 function helpLabel(text,description){
+ const content=description||helpCopy[text]||('Configure '+text.toLowerCase()+'.');
  const container=el('span',null,'label-with-help');
  container.append(el('span',text));
- if(description){
-  container.title=description;
-  const icon=el('span','?','help-icon');
-  icon.title=description;icon.tabIndex=0;icon.setAttribute('role','note');
-  icon.setAttribute('aria-label',text+': '+description);
-  container.append(icon);
- }
+ const icon=el('button','?','help-icon');icon.type='button';
+ icon.title=content;icon.setAttribute('aria-label','Help: '+text);
+ icon.setAttribute('aria-expanded','false');
+ icon.addEventListener('click',event=>{
+  event.preventDefault();event.stopPropagation();
+  const existing=container.querySelector('.help-popover');
+  if(existing){existing.remove();icon.setAttribute('aria-expanded','false');return;}
+  const pop=el('span',content,'help-popover');pop.setAttribute('role','status');
+  container.append(pop);icon.setAttribute('aria-expanded','true');
+ });
+ container.append(icon);
  return container;
 }
 /** One native, themed dialog; field values are collected and committed together. */
@@ -96,7 +121,9 @@ function editDialog({title,description='',fields=[],submit='Save',onSave}){
  host.replaceChildren();
  const controls=new Map();
  for(const spec of fields){
-  const wrap=el('label');wrap.append(helpLabel(spec.label,spec.help));
+  const wrap=el('label');wrap.className='config-field';
+  if(spec.type==='textarea'||spec.wide)wrap.classList.add('wide');
+  wrap.append(helpLabel(spec.label,spec.help));
   let control;
   if(spec.type==='select'){
    control=el('select');
@@ -122,6 +149,7 @@ function editDialog({title,description='',fields=[],submit='Save',onSave}){
    wrap.append(picker);
   }
   if(spec.variables)attachVariableCompletion(wrap,control,spec.variables);
+  if(spec.formulaAutocomplete)attachFormulaCompletion(wrap,control);
  }
  const oldSubmit=form.onsubmit,oldCancel=$('editor-cancel').onclick;
  const close=()=>{dialog.close();form.onsubmit=oldSubmit;$('editor-cancel').onclick=oldCancel;};
@@ -190,6 +218,45 @@ function attachVariableCompletion(wrap,input,properties){
  });
  input.addEventListener('blur',()=>{if(!surface.contains(document.activeElement))dismiss();});
 }
+/** Reference completion for the value/formula editor (never runs user code). */
+function attachFormulaCompletion(wrap,input){
+ const popup=el('div',null,'template-suggestions');popup.hidden=true;
+ wrap.classList.add('template-field');wrap.append(popup);
+ let choices=[],active=0,start=0,end=0;
+ const dismiss=()=>{popup.hidden=true;popup.replaceChildren();};
+ const choose=path=>{
+  input.value=input.value.slice(0,start)+path+input.value.slice(end);
+  const caret=start+path.length;input.focus();input.setSelectionRange(caret,caret);
+  input.dispatchEvent(new Event('input',{bubbles:true}));dismiss();
+ };
+ const update=()=>{
+  const pos=input.selectionStart??input.value.length;
+  const match=/(`[^`]*`(?:\.[\w]*)?|[A-Za-z_][\w.]*)$/.exec(input.value.slice(0,pos));
+  if(!match||match[1].length<2||!state.engine){dismiss();return;}
+  start=pos-match[1].length;end=pos;
+  // Search a precomputed, sorted name/ID index; typing never queries Engine.
+  choices=state.formulaIndex.search(match[1],10);
+  if(!choices.length){dismiss();return;}
+  active=0;popup.hidden=false;popup.replaceChildren();
+  for(const item of choices){
+   const option=el('button',item.path);option.type='button';
+   option.append(el('small',item.label));
+   option.addEventListener('mousedown',e=>e.preventDefault());
+   option.addEventListener('click',()=>choose(item.path));popup.append(option);
+  }
+ };
+ input.addEventListener('input',update);
+ input.addEventListener('keydown',event=>{
+  if(popup.hidden)return;
+  if(event.key==='Escape'){dismiss();event.preventDefault();}
+  if(event.key==='ArrowDown'||event.key==='ArrowUp'){
+   event.preventDefault();active=(active+(event.key==='ArrowDown'?1:-1)+choices.length)%choices.length;
+   [...popup.children].forEach((x,i)=>x.classList.toggle('selected',i===active));
+  }
+  if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();choose(choices[active].path);}
+ });
+ input.addEventListener('blur',()=>{if(!popup.contains(document.activeElement))dismiss();});
+}
 const pretty=v=>v===undefined?'—':typeof v==='object'?JSON.stringify(v):String(v);
 async function api(path,method='GET',body){
  const result=await fetch('/api/'+path,{method,headers:body===undefined?undefined:{'content-type':'application/json'},
@@ -250,10 +317,13 @@ function renderLibrary(){
  if(!state.characters.length)host.append(el('p','No characters yet.','hint'));
 }
 function disposeEngine(){state.presentation?.dispose();state.presentation=null;state.engine=null;}
-function hydrate(record){
+function hydrate(record,mutations=null){
+ const sameCharacter=state.formulaIndex.characterId===record.id;
  disposeEngine();
  state.current=record;
  state.engine=Engine.fromGame(record.game);
+ if(sameCharacter&&Array.isArray(mutations))state.formulaIndex.update(state.engine,mutations);
+ else state.formulaIndex.load(state.engine,record.id);
  state.presentation=new Presentation(state.engine,record.sheet,{id:'studio',tokens:{}});
  if(!record.sheet.tabs.some(t=>t.id===state.tab))state.tab=record.sheet.tabs[0]?.id??'overview';
  // UI cards are read-only projections; recompute only when a *linked*
@@ -282,7 +352,7 @@ async function edit(mutations,other={}){
  try{
   const {character}=await api('characters/'+encodeURIComponent(id),'PATCH',{
    revision:state.current.revision,mutations,...other});
-  hydrate(character);render();
+  hydrate(character,mutations);render();
   return character;
  }catch(e){
   if(e.status===409){const {character}=await api('characters/'+encodeURIComponent(id));hydrate(character);render();}
@@ -347,8 +417,19 @@ function render(){
 function renderTabs(){
  const host=$('sheet-tabs');host.replaceChildren();
  for(const tab of state.presentation.tabs.values()){
-  host.append(button(tab.title,()=>{state.tab=tab.id;renderTabs();renderSheet();},
-   'tab'+(tab.id===state.tab?' selected':'')));
+  const tabButton=button(tab.title,()=>{state.tab=tab.id;renderTabs();renderSheet();},
+   'tab'+(tab.id===state.tab?' selected':''));
+  tabButton.title='View this tab. In Edit Mode, drop a UI card here to move it between tabs.';
+  tabButton.addEventListener('dragover',event=>{
+   if(state.edit&&state.drag?.kind==='element'){event.preventDefault();event.dataTransfer.dropEffect='move';}
+  });
+  tabButton.addEventListener('drop',event=>{
+   if(!state.edit||state.drag?.kind!=='element')return;
+   event.preventDefault();
+   const dragged=state.drag.id;state.drag=null;
+   mutate({kind:'element.move',id:dragged,tab:tab.id,index:tab.elements.length});
+  });
+  host.append(tabButton);
  }
 }
 function propertyHierarchy(){
@@ -379,6 +460,23 @@ function renderPropertyTree(){
     state.selected={kind:'property',id};renderPropertyTree();renderInspector();
    },'property-row'+(state.selected?.kind==='property'&&state.selected.id===id?' selected':''));
   row.style.paddingLeft=Math.min(42,11+depth*12)+'px';row.append(el('small',id+' · '+value));
+  row.draggable=true;row.dataset.propertyId=id;
+  row.title='Drag this property into another property to change its parent. Container rules may reject invalid transfers.';
+  row.addEventListener('dragstart',event=>{
+   state.drag={kind:'property',id};event.dataTransfer.effectAllowed='move';
+   event.dataTransfer.setData('text/plain','property:'+id);
+  });
+  row.addEventListener('dragover',event=>{
+   if(state.drag?.kind!=='property'||state.drag.id===id)return;
+   event.preventDefault();event.dataTransfer.dropEffect='move';
+  });
+  row.addEventListener('drop',event=>{
+   if(state.drag?.kind!=='property'||state.drag.id===id)return;
+   event.preventDefault();event.stopPropagation();
+   const moving=state.drag.id;state.drag=null;
+   mutate({kind:'property.move',id:moving,parent:id});
+  });
+  row.addEventListener('dragend',()=>{state.drag=null;});
   host.append(row);
  }
  if(!host.childNodes.length)host.append(el('p','No properties. Use + Add.','hint'));
@@ -393,6 +491,8 @@ function refreshCard(id){
  const spec=state.presentation.elements.get(id);
  if(!old||!spec)return;
  const card=makeCard(spec);
+ if(state.edit&&spec.props?.draggable!==false)card.draggable=true;
+ addNestedCards(spec,card,new Set());
  old.replaceWith(card);
  state.cardNodes.set(id,card);
  refreshFocus(id);
@@ -597,6 +697,65 @@ function makeCard(spec){
  }
  return card;
 }
+function addNestedCards(spec,card,ancestors){
+ if(ancestors.has(spec.id))return;
+ const next=new Set(ancestors);next.add(spec.id);
+ const children=(spec.children??[]).map(id=>state.presentation.elements.get(id)).filter(Boolean);
+ if(!children.length)return;
+ const body=el('div',null,'nested-cards');
+ for(const child of children){
+  const item=makeCard(child);
+  if(state.edit&&child.props?.draggable!==false)item.draggable=true;
+  addNestedCards(child,item,next);
+  body.append(item);state.cardNodes.set(child.id,item);
+ }
+ card.append(body);
+}
+/** HTML drag/drop is an authoring interaction, never an alternate source of game truth. */
+function setupSheetDragging(host){
+ if(!state.edit||host.dataset.dragWired==='true')return;
+ host.dataset.dragWired='true';
+ const elementAt=event=>event.target.closest('[data-element-id]');
+ host.addEventListener('dragstart',event=>{
+  const card=elementAt(event);if(!card)return;
+  const id=card.dataset.elementId,spec=state.presentation.elements.get(id);
+  if(spec?.props?.draggable===false){event.preventDefault();return;}
+  state.drag={kind:'element',id};event.dataTransfer.effectAllowed='move';
+  event.dataTransfer.setData('text/plain','element:'+id);
+  card.classList.add('is-dragging');
+ });
+ host.addEventListener('dragend',()=>{
+  state.drag=null;host.querySelectorAll('.is-dragging,.drop-over').forEach(node=>
+   node.classList.remove('is-dragging','drop-over'));
+ });
+ host.addEventListener('dragover',event=>{
+  const card=elementAt(event);
+  if(state.drag?.kind!=='element'||!card||state.drag.id===card.dataset.elementId)return;
+  event.preventDefault();event.dataTransfer.dropEffect='move';
+  card.classList.add('drop-over');
+ });
+ host.addEventListener('dragleave',event=>{
+  const card=elementAt(event);if(card&&!card.contains(event.relatedTarget))card.classList.remove('drop-over');
+ });
+ host.addEventListener('drop',event=>{
+  const card=elementAt(event),drag=state.drag;
+  if(!card||drag?.kind!=='element'||drag.id===card.dataset.elementId)return;
+  event.preventDefault();event.stopPropagation();state.drag=null;
+  const targetId=card.dataset.elementId,target=state.presentation.elements.get(targetId);
+  if(target?.props?.dropTargetEnabled){
+   try{
+    if(!state.presentation.canNestElement(drag.id,targetId)){
+     notify('This container rejects the dragged UI element',true);return;
+    }
+    mutate({kind:'element.nest',id:drag.id,parent:targetId});
+   }catch(error){notify(String(error.message??error),true);}
+  }else{
+   const tab=state.presentation.tabs.get(state.tab);
+   const index=Math.max(0,tab.elements.indexOf(targetId));
+   mutate({kind:'element.move',id:drag.id,tab:state.tab,index});
+  }
+ });
+}
 function renderSheet(){
  if(!state.presentation)return;
  const host=$('sheet-elements');host.replaceChildren();
@@ -605,18 +764,31 @@ function renderSheet(){
  if(!tab)return;
  host.dataset.columns=String(tab.columns??2);
  $('sheet-columns').value=String(tab.columns??2);
+ const nested=new Set([...state.presentation.elements.values()].flatMap(spec=>spec.children??[]));
  const ordered=tab.elements.map((id,index)=>({id,index,spec:state.presentation.elements.get(id)}))
-  .filter(x=>x.spec).sort((a,b)=>(a.spec.order??a.index)-(b.spec.order??b.index)||a.index-b.index);
+  .filter(x=>x.spec&&!nested.has(x.id)).sort((a,b)=>(a.spec.order??a.index)-(b.spec.order??b.index)||a.index-b.index);
  for(const {spec} of ordered){
-  const card=makeCard(spec);host.append(card);state.cardNodes.set(spec.id,card);
-  const linked=Array.isArray(spec.props?.features)||Array.isArray(spec.props?.parts)?linkedProperties(spec):
-   spec.bind&&'property'in spec.bind?[spec.bind.property]:[];
-  for(const propertyId of linked){
-   let set=state.uiLinks.get(propertyId);
-   if(!set)state.uiLinks.set(propertyId,set=new Set());
-   set.add(spec.id);
+  const card=makeCard(spec);
+  if(state.edit&&spec.props?.draggable!==false)card.draggable=true;
+  addNestedCards(spec,card,new Set());host.append(card);state.cardNodes.set(spec.id,card);
+  // Index nested cards as well: each child remains independently reactive to
+  // its linked properties even though it no longer appears in the tab root list.
+  const visited=new Set(),stack=[spec];
+  while(stack.length){
+   const current=stack.pop();
+   if(!current||visited.has(current.id))continue;
+   visited.add(current.id);
+   const linked=Array.isArray(current.props?.features)||Array.isArray(current.props?.parts)?
+    linkedProperties(current):current.bind&&'property'in current.bind?[current.bind.property]:[];
+   for(const propertyId of linked){
+    let set=state.uiLinks.get(propertyId);
+    if(!set)state.uiLinks.set(propertyId,set=new Set());
+    set.add(current.id);
+   }
+   for(const child of current.children??[])stack.push(state.presentation.elements.get(child));
   }
  }
+ setupSheetDragging(host);
  if(!ordered.length){
   const empty=el('div',state.edit?'No UI elements yet. Click + UI Element to add one.':'This character sheet is empty. Enter Edit Mode to add its first element.','sheet-empty');
   host.append(empty);
@@ -653,6 +825,97 @@ function jsonValue(type,value){
  if(type==='json')return JSON.parse(value);
  return value;
 }
+function formulaPreview(formula,engine){
+ // For existing formulas preserve the original AST; editing the visible friendly
+ // expression starts a new formula. Never guess a lossy reverse conversion.
+ if(!formula)return '';
+ if('const' in formula)return JSON.stringify(formula.const);
+ if('ref' in formula){
+  const index=formula.ref.lastIndexOf('.'),id=formula.ref.slice(0,index),field=formula.ref.slice(index+1);
+  if(engine.hasProperty(id))
+   return state.formulaIndex.formatReference(id,field);
+  return formula.ref;
+ }
+ const ops={add:'+',sub:'-',mul:'*',div:'/',eq:'==',ne:'!=',lt:'<',lte:'<=',gt:'>',gte:'>=',and:'&&',or:'||'};
+ if(formula.op in ops&&formula.args?.length===2)
+  return '('+formulaPreview(formula.args[0],engine)+' '+ops[formula.op]+' '+formulaPreview(formula.args[1],engine)+')';
+ if(formula.op==='neg')return '-('+formulaPreview(formula.args[0],engine)+')';
+ if(formula.op==='not')return '!('+formulaPreview(formula.args[0],engine)+')';
+ return formula.op+'('+(formula.args??[]).map(x=>formulaPreview(x,engine)).join(', ')+')';
+}
+function containerConfiguration(){
+ const saved=state.current?.containerConfig;
+ return saved?structuredClone(saved):{version:1,aggregates:[],constraints:[]};
+}
+function renderContainerRules(host,id){
+ const config=containerConfiguration(),rules=config.constraints.filter(rule=>rule.container===id);
+ const section=el('details',null,'config-section');
+ section.append(el('summary','Container admission rules ('+rules.length+')'));
+ const content=el('div',null,'config-section-body');
+ content.append(el('p','These declarative rules are enforced by the Engine before changing item hierarchy. No client-side drag bypasses them.','hint'));
+ const metrics=el('div',null,'container-metrics');
+ for(const aggregate of config.aggregates){
+  const row=el('div',aggregate.id+' = sum of '+aggregate.sourceField+' across contained items','constraint-row');
+  row.title='Cached numeric aggregate. Updated incrementally when items move or source values change.';
+  metrics.append(row);
+ }
+ content.append(metrics);
+ content.append(inspectorButton('+ Add aggregate',()=>editDialog({
+  title:'New container aggregate',description:'Reusable cached total for capacity and other rules.',
+  fields:[
+   {key:'id',label:'Aggregate identifier',required:true,placeholder:'e.g. load',
+    help:'Name used in rules as proposed.load, current.load, or incoming.load.'},
+   {key:'sourceField',label:'Numeric source subvalue',required:true,placeholder:'e.g. weight',
+    help:'A field name on each item; the engine sums it recursively. Missing fields count as zero.'}],
+  onSave:async({id:metric,sourceField})=>{
+   const next=containerConfiguration();
+   if(next.aggregates.some(x=>x.id===metric))throw Error('Aggregate already exists');
+   next.aggregates.push({id:metric,sourceField});
+   await edit([],{containerConfig:next});
+  }
+ }),'accent'));
+ for(const rule of rules){
+  const line=el('div',null,'constraint-row');
+  const label=el('div',null,'constraint-description');
+  label.append(el('strong',rule.phase+' · '+(rule.message||rule.id)));
+  label.append(el('small',rule.id));
+  line.append(label,inspectorButton('Remove',()=>confirmDialog(
+   'Remove this admission rule? Existing container contents are not moved.',
+   async()=>{
+    const next=containerConfiguration();
+    next.constraints=next.constraints.filter(x=>x.id!==rule.id);
+    await edit([],{containerConfig:next});
+   }),'danger'));
+  content.append(line);
+ }
+ content.append(inspectorButton('+ Add admission rule',()=>editDialog({
+  title:'Container admission rule',
+  description:'Only true conditions allow the action. References include item.*, container.*, proposed.*, current.* and incoming.*.',
+  fields:[
+   {key:'phase',label:'When to evaluate',type:'select',value:'insert',options:[
+    ['insert','Inserting item'],['remove','Removing item'],['state','Capacity / state after move']],
+    help:'Insert checks the destination, remove checks the source, state checks affected container totals.'},
+   {key:'message',label:'Rejection message',required:true,placeholder:'Cannot fit in this container',
+    help:'Shown to the player when a drag operation is rejected.'},
+   {key:'condition',label:'Acceptance formula',required:true,type:'textarea',rows:3,wide:true,
+    value:'proposed.load <= container.maxLoad',
+    help:'A safe true/false expression; e.g. item.metadata.category == "weapon" or proposed.load <= container.maxLoad. No arbitrary JavaScript.'}
+  ],
+  onSave:async({phase,message,condition})=>{
+   const next=containerConfiguration();
+   const resolver=reference=>{
+    if(/^(item|container|proposed|current|incoming)\.[A-Za-z_][A-Za-z_0-9.]*/.test(reference))
+     return reference;
+    return resolveFormulaReference(reference,state.engine);
+   };
+   const allowWhen=compileFormula(condition,state.engine,{resolveReference:resolver});
+   next.constraints.push({id:'rule_'+crypto.randomUUID().replaceAll('-',''),
+    container:id,phase,message,allowWhen});
+   await edit([],{containerConfig:next});
+  }
+ }),'accent'));
+ section.append(content);host.append(section);
+}
 function renderPropertyInspector(host,id){
  const prop=state.engine.require(id);
  host.append(el('div','PROPERTY · '+id,'eyebrow'),el('h3',prop.name??id));
@@ -662,34 +925,55 @@ function renderPropertyInspector(host,id){
   [['','None (root)'],...state.engine.propertyIds().filter(x=>x!==id).map(x=>[x,x])],
   prop.parent??'',parent=>mutate({kind:'property.move',id,parent:parent||undefined}),
   'Optional organizational hierarchy. A child property still belongs only to this character.'));
- host.append(el('h3','Subvalues'));
- host.append(el('p','Subvalues are optional typed fields. A property can exist without any.','hint'));
- if(!Object.keys(prop.fields).length)
-  host.append(el('div','This property has no subvalues yet.','empty-subvalues'));
- for(const [key,spec] of Object.entries(prop.fields)){
+ // The canonical value is presented as part of the property itself. The
+ // existing internal `value` path is kept for stable dependencies and old saves.
+ host.append(el('h3','Primary value'));
+ const entries=Object.entries(prop.fields).sort(([a],[b])=>a==='value'?-1:b==='value'?1:0);
+ if(!Object.hasOwn(prop.fields,'value'))
+  host.append(inspectorButton('+ Set primary value',()=>editDialog({
+   title:'Set primary value',description:'Every property can directly hold one typed value.',
+   fields:[{key:'type',label:'Data type',type:'select',value:'number',
+    options:[['number','Number'],['string','Text'],['boolean','True / false'],['json','Structured JSON']],
+    help:'The property value datatype.'},
+    {key:'value',label:'Value / expression',value:'0',
+    help:'Enter a literal or formula, such as endurance + 5.',formulaAutocomplete:true}],
+   onSave:async({type,value})=>{
+    const result=parseAuthoredValue(value,type,state.engine);
+    return mutate({kind:'property.field.add',id,field:'value',config:
+     result.kind==='formula'?{type,formula:result.formula}:{type,value:result.value}});
+   }
+  }),'accent'));
+ if(entries.every(([key])=>key==='value'))
+  host.append(el('p','Optional named subvalues can be added below.','hint'));
+ let subHeading=false;
+ for(const [key,spec] of entries){
+  if(key!=='value'&&!subHeading){
+   host.append(el('h3','Subvalues'));
+   host.append(el('p','Named, typed values referenced as property.subvalue.','hint'));
+   subHeading=true;
+  }
   const section=el('section',null,'field-row');
   section.append(helpLabel((key==='value'?'Primary value':key)+' · '+spec.type,
    'One typed value belonging to this property. Formulas are calculated by the Engine, not by UI elements.'));
-  if(spec.formula!==undefined){
-   appendErrorSafe(section,'Calculation expression',JSON.stringify(spec.formula,null,2),
-    x=>mutate({kind:'property.formula.set',id,field:key,formula:JSON.parse(x)}),
-    {multiline:true,rows:4,help:'An optional calculation expression, represented as a typed JSON tree.'});
-   section.append(inspectorButton('Remove calculation',()=>mutate({
-    kind:'property.formula.set',id,field:key,formula:null})));
-  }else{
-   const value=state.engine.read(id+'.'+key)??spec.value;
-   appendErrorSafe(section,'Value',value===undefined?'':spec.type==='json'?JSON.stringify(value,null,2):String(value),
-    x=>mutate({kind:'property.value.set',id,field:key,value:jsonValue(spec.type,x)}),
-    {multiline:spec.type==='json',help:'Changes this character property. Linked sheet elements update when its value changes.'});
-   section.append(inspectorButton('+ Calculation',()=>editDialog({
-    title:'Add calculation',description:'Define an optional Engine formula. This is a calculation, unlike UI display text.',
-    fields:[{key:'formula',label:'Expression (JSON)',type:'textarea',required:true,rows:5,
-     value:'{"ref":"otherProperty.subvalue"}',
-     help:'Use the Engine expression AST, e.g. {"ref":"might.score"} or {"op":"add","args":[...]}.'}],
-    onSave:({formula})=>mutate({kind:'property.formula.set',id,field:key,formula:JSON.parse(formula)})
-   })));
-  }
-  section.append(inspectorButton('Remove subvalue',()=>confirmDialog(
+  const isFormula=spec.formula!==undefined;
+  const current=isFormula?'='+formulaPreview(spec.formula,state.engine):
+    (state.engine.read(id+'.'+key)??spec.value);
+  const authored=isFormula?current:
+    current===undefined?'':spec.type==='json'?JSON.stringify(current,null,2):String(current);
+  appendErrorSafe(section,'Value or formula',authored,async input=>{
+    const result=parseAuthoredValue(input,spec.type,state.engine);
+    if(result.kind==='formula')
+      await mutate({kind:'property.formula.set',id,field:key,formula:result.formula});
+    else if(isFormula)await edit([
+      {kind:'property.formula.set',id,field:key,formula:null},
+      {kind:'property.value.set',id,field:key,value:result.value}
+    ]);
+    else await mutate({kind:'property.value.set',id,field:key,value:result.value});
+  },{multiline:spec.type==='json',rows:3,
+    help:'Enter a literal or safe formula such as endurance + 5, mana.current, or `Hit Points`. Start with = to force formula mode.',formulaAutocomplete:true});
+  if(isFormula)section.append(el('small','Calculated: '+pretty(state.engine.read(id+'.'+key)),'formula-result'));
+  else section.append(el('small','Tip: use =max(0, endurance * 2) for a calculated value.','hint'));
+  if(key!=='value')section.append(inspectorButton('Remove subvalue',()=>confirmDialog(
    'Remove '+key+' from '+(prop.name??id)+'? This can affect formulas that use it.',
    ()=>mutate({kind:'property.field.remove',id,field:key})),'danger'));
   host.append(section);
@@ -703,11 +987,12 @@ function renderPropertyInspector(host,id){
    {key:'type',label:'Value type',type:'select',value:'number',options:[
     ['number','Number'],['string','Text'],['boolean','True / false'],['json','Structured JSON']]},
    {key:'value',label:'Initial value (optional)',placeholder:'Leave blank for no initial value',
-    help:'Nothing is created automatically. A starting value is assigned only if you supply one.'}
+    help:'Enter a literal or formula such as mana * 2. The field is optional and does not create another property.',formulaAutocomplete:true}
   ],
   onSave:({name,type,value})=>mutate({kind:'property.field.add',id,field:name,
-   config:{type,...(value.trim()?{value:jsonValue(type,value)}:{})}})
+   config:{type,...(value.trim()?(()=>{const parsed=parseAuthoredValue(value,type,state.engine);return parsed.kind==='formula'?{formula:parsed.formula}:{value:parsed.value};})():{})}})
  }),'accent'));
+ renderContainerRules(host,id);
  host.append(el('h3','Metadata'));
  host.append(el('p','Optional tags and attributes for organizing, selecting and describing properties.','hint'));
  for(const [key,value] of Object.entries(prop.metadata??{}))
@@ -775,6 +1060,54 @@ function linkedPropertyPicker(host,selectedIds,onSave){
  host.append(wrapper,inspectorButton('Save linked properties',()=>onSave([...chosen]),'accent'));
  render();
 }
+function renderDragControls(host,spec){
+ const props=spec.props??{},section=el('details');
+ section.className='config-section';section.append(el('summary','Drag & drop'));
+ const content=el('div',null,'config-section-body');
+ content.append(selectField('Drag this UI element',[['true','Yes'],['false','No']],
+  String(props.draggable!==false),value=>updateProps(spec,{draggable:value==='true'}),
+  'Allows dragging this card in Edit Mode to reorder it, move it between containers, or move it to another tab.'));
+ content.append(selectField('Accept UI elements inside',[['false','No'],['true','Yes']],
+  String(props.dropTargetEnabled===true),value=>updateProps(spec,{dropTargetEnabled:value==='true'}),
+  'Turns this card into a UI drop container. This changes only sheet layout, not the character inventory.'));
+ if(props.dropTargetEnabled){
+  appendErrorSafe(content,'Accepted UI types',Array.isArray(props.acceptedElementTypes)?
+   props.acceptedElementTypes.join(', '):'',
+   text=>updateProps(spec,{acceptedElementTypes:text.split(',').map(x=>x.trim()).filter(Boolean)}),
+   {help:'Comma-separated UI element types allowed into this card. Leave empty to accept any type.'});
+  appendErrorSafe(content,'Conditional drop admission',
+   props.dropWhen?'='+formulaPreview(props.dropWhen,state.engine):'',
+   text=>{
+    if(!text.trim()){
+     const copy=structuredClone(spec);
+     delete copy.props.dropWhen;
+     return mutate({kind:'element.update',element:copy});
+    }
+    const dropWhen=compileFormula(text,state.engine,{
+     resolveReference:reference=>{
+      if(!validDropReference(reference))
+       throw Error('Only drag.* and container.* UI references can be used in this condition');
+      return reference;
+     }
+    });
+    return updateProps(spec,{dropWhen});
+   },{help:'Optional boolean formula evaluated before a UI element may enter. Example: container.nextCount <= 3 && drag.type == "text". Available: drag.id, drag.type, drag.props.<name>, container.id, container.type, container.childCount, container.nextCount, container.props.<name>. This never changes character data.'});
+ }
+ const containers=[...state.presentation.elements.values()].filter(target=>{
+  try{return state.presentation.canNestElement(spec.id,target.id);}
+  catch{return false;}
+ });
+ content.append(selectField('Move into another UI container',
+  [['','Choose destination...'],...containers.map(target=>[target.id,target.text??target.id])],'',
+  targetId=>targetId?mutate({kind:'element.nest',id:spec.id,parent:targetId}):undefined,
+  'Accessible alternative to dragging: nest this UI element into the selected container. The server validates the destination.'));
+ content.append(selectField('Move to another tab',
+  [['','Choose tab...'],...[...state.presentation.tabs.values()].map(tab=>[tab.id,tab.title])],'',
+  tabId=>tabId?mutate({kind:'element.move',id:spec.id,tab:tabId,
+   index:state.presentation.tabs.get(tabId)?.elements.length??0}):undefined,
+  'Moves this visual element to the selected sheet tab. Does not move character properties.'));
+ section.append(content);host.append(section);
+}
 function renderComposedInspector(host,spec){
  const props=spec.props??{},linked=linkedProperties(spec),parts=displayParts(spec);
  const mode=displayMode(spec),appearance=props.appearance??{};
@@ -782,6 +1115,7 @@ function renderComposedInspector(host,spec){
  const changePart=(part,patch)=>saveParts(parts.map(x=>x.id===part.id?{...x,...patch}:x));
  host.append(el('div','COMPOSABLE ELEMENT · '+spec.id,'eyebrow'),el('h3',spec.text??spec.id));
  host.append(el('p','This is a container for independently positioned textboxes, icons, bars and buttons. None of its parts creates a calculation dependency.','hint'));
+ renderDragControls(host,spec);
  appendErrorSafe(host,'Header title',spec.text??'',text=>updateElement(spec,{text}),{
   help:'Text displayed in the separate header, like the green book-title bar in your example. You may use linked variables.'});
  appendErrorSafe(host,'Header icon / symbol',spec.icon??'',icon=>updateElement(spec,{icon}),{
@@ -967,7 +1301,16 @@ function editPartDialog(spec,part,options){
   {key:'maximum',label:'Maximum / Max HP',type:'select',value:part.maximum??'',options:[['','Choose...'],...options]},
   {key:'label',label:'Bar caption (optional)',value:part.label??'',variables:linked},
    {key:'barColor',label:'Bar fill color',value:part.barColor??'',colorPicker:true,
-    colorFallback:'#c4864d',help:'Color of the filled portion of the HP bar.'});
+    colorFallback:'#c4864d',help:'Color of the filled portion of the HP bar.'},
+   {key:'trackColor',label:'Empty-track color',value:part.trackColor??'',colorPicker:true,
+    colorFallback:'#30373b',help:'Color of the bar behind the filled portion.'},
+   {key:'textColor',label:'Number text color',value:part.textColor??'#ffffff',colorPicker:true,
+    colorFallback:'#ffffff',help:'Color of the number text over the HP bar.'},
+   {key:'barHeight',label:'Bar height (8–96 pixels)',type:'number',value:String(part.barHeight??28),
+    help:'Controls the height of the entire bar, including centered numbers.'},
+   {key:'barTextInside',label:'Number placement',type:'select',value:String(!!part.barTextInside),
+    options:[['true','Centered inside bar'],['false','Below bar']],
+    help:'Keep the current / maximum label centered in the full track as health changes, or show it below.'});
  fields.push(
   {key:'span',label:'Component width',type:'select',value:String(part.span??3),
    options:[['1','One inner column'],['2','Two inner columns'],['3','Full width']]},
@@ -1007,8 +1350,13 @@ function editPartDialog(spec,part,options){
    if(part.kind==='icon')edited.symbol=values.symbol;
    if(part.kind==='bar'){
     edited.current=values.current;edited.maximum=values.maximum;edited.label=values.label;
-    if(values.barColor&&!hexColor(values.barColor))throw Error('Invalid bar color');
-    edited.barColor=values.barColor;
+    for(const key of ['barColor','trackColor','textColor'])
+     if(values[key]&&!hexColor(values[key]))throw Error('Invalid '+key+' color');
+    const height=Number(values.barHeight);
+    if(!Number.isInteger(height)||height<8||height>96)throw Error('Bar height must be 8–96 pixels');
+    edited.barColor=values.barColor;edited.trackColor=values.trackColor;
+    edited.textColor=values.textColor;edited.barHeight=height;
+    edited.barTextInside=values.barTextInside==='true';
    }
    if(part.kind==='button')edited.action=values.action;
    if(values.conditionPath){
@@ -1022,6 +1370,7 @@ function editPartDialog(spec,part,options){
 }
 function renderElementInspector(host,spec){
  if(Array.isArray(spec.props?.parts))return renderComposedInspector(host,spec);
+ renderDragControls(host,spec);
  host.append(inspectorButton('Convert to composable card',()=>confirmDialog(
   'Convert this older element to ordered parts? Its original feature configuration will be retained, and you can edit the new parts afterward.',
   ()=>mutate({kind:'element.update',element:upgradeLegacyElement(spec)})),'accent'));
@@ -1176,19 +1525,20 @@ $('add-property').addEventListener('click',()=>{
     help:'The display name is also a readable variable alias, such as {{Mana}} or {{Mana.current}}.'},
    {key:'type',label:'Data type',type:'select',value:'number',options:[
     ['number','Number'],['string','Text'],['boolean','True / false'],['json','Structured JSON']],
-    help:'The type of this property’s primary value.'},
+    help:'The native type of this property. Its primary value is referenced by name; the internal value field is retained for backward compatibility.'},
    {key:'value',label:'Initial value (optional)',placeholder:'e.g. 10',
-    help:'If blank, the default is 0, empty text, false, or an empty JSON object depending on type.'},
+    help:'Type a literal, or a formula such as endurance + 5. Prefix with = to force expression mode. Blank uses the default value for the selected type.'},
    {key:'parent',label:'Parent (optional)',type:'select',value:currentParent,
     options:[['','None (root)'],...state.engine.propertyIds().map(x=>[x,state.engine.getPropertyName(x)??x])],
     help:'Optional grouping under another property. It does not change computational dependencies.'}
   ],
   onSave:async({name,type,value,parent})=>{
    const id='prop_'+crypto.randomUUID().replaceAll('-','');
-   const initial=value.trim()?jsonValue(type,value):
-    type==='number'?0:type==='boolean'?false:type==='json'?{}:'';
+   const parsed=value.trim()?parseAuthoredValue(value,type,state.engine):
+    {kind:'literal',value:type==='number'?0:type==='boolean'?false:type==='json'?{}:''};
+   const config=parsed.kind==='formula'?{type,formula:parsed.formula}:{type,value:parsed.value};
    await mutate({kind:'property.add',property:{id,name,...(parent?{parent}:{}),
-    fields:{value:{type,value:initial}}}});
+    fields:{value:config}}});
    state.selected={kind:'property',id};render();
   }
  });

@@ -10,6 +10,26 @@
  *
  * Other parts (bar, icon, button) may also have optional conditions.
  */
+import {validateExpr} from '../dist/src/validate.js';
+
+/** The UI drop expression language can access presentation metadata only. */
+export function validDropReference(reference){
+ return typeof reference==='string'&&(
+  ['drag.id','drag.type','container.id','container.type','container.childCount','container.nextCount'].includes(reference)||
+  /^(drag|container)\.props\.[A-Za-z_][A-Za-z_0-9]*$/.test(reference)
+ );
+}
+export function validateDropExpression(value){
+ validateExpr(value);
+ const stack=[value];
+ while(stack.length){
+  const node=stack.pop();
+  if('ref' in node){if(!validDropReference(node.ref))throw Error('Unsupported UI drop reference: '+node.ref);}
+  else if('op' in node)stack.push(...node.args);
+  else if(!('const' in node))throw Error('UI drop rules may only use references, constants and operators');
+ }
+}
+
 export const PART_KINDS=Object.freeze({
  text:'Text box',bar:'Progress bar',icon:'Icon',button:'Button'
 });
@@ -78,7 +98,7 @@ export function newPart(kind='text',slot='display'){
  if(!own(PART_KINDS,kind)||!own(PART_PLACEMENTS,slot))throw Error('Invalid UI part kind or placement');
  const part={id:'part_'+cryptoId(),kind,slot,span:3,column:1,
   text:kind==='text'?'':undefined,foreground:'',background:'',border:false,borderColor:''};
- if(kind==='bar'){part.current='';part.maximum='';part.label='';}
+ if(kind==='bar'){part.current='';part.maximum='';part.label='';part.barTextInside=true;part.barHeight=28;part.textColor='#ffffff';}
  if(kind==='icon'){part.symbol='✧';part.text=undefined;}
  if(kind==='button'){part.text='Action';part.action='none';}
  return part;
@@ -95,6 +115,15 @@ export function movePart(parts,id,direction){
  return copy;
 }
 export function validateParts(spec){
+ if(spec?.props?.dropTargetEnabled!==undefined&&typeof spec?.props?.dropTargetEnabled!=='boolean')
+  throw Error('Invalid UI drop-target setting');
+ if(spec?.props?.dropWhen!==undefined)validateDropExpression(spec.props.dropWhen);
+ if(spec?.props?.draggable!==undefined&&typeof spec?.props?.draggable!=='boolean')
+  throw Error('Invalid draggable setting');
+ if(spec?.props?.acceptedElementTypes!==undefined&&(!Array.isArray(spec?.props?.acceptedElementTypes)||
+  spec?.props?.acceptedElementTypes.length>32||
+  spec?.props?.acceptedElementTypes.some(type=>typeof type!=='string'||type.length>80)))
+  throw Error('Invalid accepted UI element types');
  const parts=spec?.props?.parts;
  if(parts===undefined)return;
  if(!Array.isArray(parts)||parts.length>100)throw Error('Invalid character sheet parts');
@@ -111,8 +140,12 @@ export function validateParts(spec){
   for(const k of ['text','label','symbol','current','maximum','action']){
    if(p[k]!==undefined&&(typeof p[k]!=='string'||p[k].length>10000))throw Error('Invalid UI part '+k);
   }
-  for(const k of ['foreground','background','borderColor'])
+  for(const k of ['foreground','background','borderColor','barColor','trackColor','textColor'])
    if(p[k]&&!hexColor(p[k]))throw Error('Invalid UI part color');
+  if(p.barTextInside!==undefined&&typeof p.barTextInside!=='boolean')
+   throw Error('Invalid bar number placement');
+  if(p.barHeight!==undefined&&(!Number.isInteger(p.barHeight)||p.barHeight<8||p.barHeight>96))
+   throw Error('Invalid bar height');
   if(p.border!==undefined&&typeof p.border!=='boolean')throw Error('Invalid UI part border');
   if(p.italic!==undefined&&typeof p.italic!=='boolean')throw Error('Invalid UI part italic');
   if(p.bold!==undefined&&typeof p.bold!=='boolean')throw Error('Invalid UI part bold');

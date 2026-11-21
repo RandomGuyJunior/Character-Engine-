@@ -943,14 +943,19 @@ export class Engine {
     validatePayload(payload,op.state==='setup'?undefined:this.#definitionsStore.get(op.definition)?.payloadSchema);
     const priorSpeed=op.speed,priorPayload=op.payload;
     const queued=op.state==='ready'||op.state==='suspended';
+    // Payload edits do not disturb the queue unless a configured ordering
+    // field changes. Default Speed/sequence ordering only repairs on Speed.
+    const priorityChanged=this.queueOrder.some(rule=>rule.key==='speed'?
+      !Object.is(priorSpeed,speed):rule.key==='payload'?
+      !Object.is(priorPayload[rule.field!],payload[rule.field!]):false);
     this.recordUndo(()=>{
-      if(queued)this.ready.remove(op);
+      if(queued&&priorityChanged)this.ready.remove(op);
       op.speed=priorSpeed;op.payload=priorPayload;
-      if(queued)this.ready.push(op);
+      if(queued&&priorityChanged)this.ready.push(op);
     });
-    if(queued)this.ready.remove(op);
+    if(queued&&priorityChanged)this.ready.remove(op);
     op.speed=speed;op.payload=payload;
-    if(queued)this.ready.push(op);
+    if(queued&&priorityChanged)this.ready.push(op);
   }
   /** Evaluate one data-defined effect (no user code execution or eval). */
   private effects(op:Operation,owner:string,effects:readonly Effect[]):void{
@@ -1042,9 +1047,14 @@ export class Engine {
             if(!this.options.retainCompletedOperations)this.#operationsStore.delete(op.id);
             break;
           }
-          // A child operation may outrank its parent. Even a slower child requires a
-          // fresh scheduler decision, preserving strict creation-order ties.
-          if(this.opSequence!==checkpoint.sequence)preempt=true;
+          // The heap is already priority-ordered when a child is queued. Only
+          // interrupt if a new operation actually outranks this one. A slower
+          // reaction waits; an equal-Speed child loses the creation-order tie.
+          // Do not pop/reinsert the active operation just to check priority.
+          if(this.opSequence!==checkpoint.sequence){
+            const next=this.ready.peek();
+            if(next&&this.above(next,op))preempt=true;
+          }
         }
         if((op.state as string)==='executing'){op.state='suspended';this.ready.push(op);}
       }

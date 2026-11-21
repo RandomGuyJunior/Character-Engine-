@@ -63,3 +63,63 @@ test('template-style text, conditions and UI element ID independent of property'
   const {engine:e,presentation:p}=createDemo();assert.equal(p.view('equippedWeapon').value,6);
   e.set('equipment.weapon','steelSword');assert.equal(p.view('equippedWeapon').value,9);p.dispose();
 });
+
+test('nested UI cards preserve bindings and do not change character hierarchy',()=>{
+ const e=new Engine();e.add({id:'hp',name:'HP',fields:{value:{type:'number',value:21}}});
+ const p=new Presentation(e,{id:'sheet',tabs:[{id:'overview',title:'Overview',elements:['container','child']}],
+  elements:[
+   {id:'container',type:'text',props:{dropTargetEnabled:true,acceptedElementTypes:['resource']}},
+   {id:'child',type:'resource',bind:{property:'hp',field:'value'}}
+  ]},light);
+ const before=e.revision;
+ assert.throws(()=>p.nestElement('container','container'),/cycle|nesting/i);
+ p.nestElement('child','container');
+ assert.equal(e.revision,before);
+ assert.deepEqual(p.exportLayout().tabs[0].elements,['container']);
+ assert.deepEqual(p.exportLayout().elements.find(x=>x.id==='container')?.children,['child']);
+ let calls=0;p.subscribe('child',()=>calls++);
+ e.set('hp.value',13);
+ assert.equal(p.view('child').value,13);assert.equal(calls,1);
+ p.moveElement('child','overview',0);
+ assert.deepEqual(p.exportLayout().elements.find(x=>x.id==='container')?.children,[]);
+ assert.deepEqual(p.exportLayout().tabs[0].elements,['child','container']);
+ p.dispose();
+});
+
+test('UI drop admission uses declarative limits without modifying character state',()=>{
+ const e=new Engine();
+ e.add({id:'hp',fields:{value:{type:'number',value:21}}});
+ const p=new Presentation(e,{id:'drop-policy',tabs:[{id:'overview',title:'Overview',elements:['slot','a','b','c']}],
+  elements:[
+   {id:'slot',type:'panel',props:{dropTargetEnabled:true,
+    dropWhen:{op:'and',args:[
+     {op:'eq',args:[{ref:'drag.type'},{const:'text'}]},
+     {op:'lte',args:[{ref:'container.nextCount'},{const:1}]}
+    ]}}},
+   {id:'a',type:'text'},
+   {id:'b',type:'text'},
+   {id:'c',type:'bar'}
+  ]},light);
+ const rev=e.revision;
+ assert.equal(p.canNestElement('a','slot'),true);
+ p.nestElement('a','slot');
+ assert.equal(e.revision,rev);
+ assert.equal(p.canNestElement('b','slot'),false);
+ assert.throws(()=>p.nestElement('b','slot'),/admission condition/);
+ assert.throws(()=>p.nestElement('c','slot'),/admission condition/);
+ assert.deepEqual(p.exportLayout().elements.find(x=>x.id==='slot')?.children,['a']);
+ assert.ok(p.exportLayout().tabs[0].elements.includes('b'));
+ p.moveElement('a','overview',0);
+ assert.equal(p.canNestElement('b','slot'),true);
+ p.nestElement('b','slot');
+ assert.equal(e.read('hp.value'),21);
+ p.dispose();
+});
+test('UI drop predicates reject arbitrary Engine references',()=>{
+ const e=new Engine();e.add({id:'hp',fields:{value:{type:'number',value:5}}});
+ const p=new Presentation(e,{id:'restricted',tabs:[{id:'overview',title:'Overview',elements:['slot','a']}],
+  elements:[{id:'slot',type:'panel',props:{dropTargetEnabled:true,dropWhen:{ref:'hp.value'}}},
+   {id:'a',type:'text'}]},light);
+ assert.throws(()=>p.nestElement('a','slot'),/Unsupported UI drop reference/);
+ p.dispose();
+});

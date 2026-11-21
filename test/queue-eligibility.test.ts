@@ -80,3 +80,32 @@ test('non-eligible high-Speed operation does not starve lower-Speed eligible wor
  assert.equal(mage.read('stats.ready'),false);
  assert.equal(encounter.operations.size,1);
 });
+
+test('newly submitted blocked high-Speed reaction preempts after a later handler unlocks it',()=>{
+ const encounter=new Encounter('dynamic-reactive-priority',{retainCompletedOperations:true});
+ const mage=actor(),goblin=actor();
+ mage.add({id:'reactionOwner',fields:{value:{type:'number',value:0}}});
+ mage.registerHandler({id:'create-blocked',owner:'reactionOwner',target:'@character',group:'react',
+  order:1,effects:[{kind:'submit',definition:'guarded_strike',
+   source:{actor:'source'},target:{actor:'target'},speed:C(10),payload:{}}]});
+ mage.registerHandler({id:'unlock',owner:'reactionOwner',target:'@character',group:'react',
+  order:2,effects:[{kind:'fieldSet',actor:'source',path:C('stats.ready'),value:C(true)}]});
+ mage.registerHandler({id:'followup',owner:'reactionOwner',target:'@character',group:'react',
+  order:3,effects:[{kind:'fieldAdd',path:C('stats.hp'),value:C(-1)}]});
+ encounter.addCharacter('mage',mage);encounter.addCharacter('goblin',goblin);
+ encounter.registerAction({id:'parent',targets:[{id:'victim',min:1,max:1}],
+  stages:[{slot:'victim',group:'react',effects:[]}]});
+ encounter.registerAction({id:'guarded_strike',targets:[{id:'victim',min:1,max:1}],
+  queueWhen:{source:'stats.ready'},
+  stages:[{slot:'victim',effects:[{kind:'fieldAdd',path:C('stats.hp'),value:C(-4)}]}]});
+ encounter.submit({definition:'parent',source:'mage',targets:{victim:['mage']},speed:5,payload:{}});
+ // First handler submits the faster but still-blocked reaction.
+ // Second handler unlocks it; the reaction must then interrupt before followup.
+ assert.equal(encounter.run(3).status,'limit');
+ assert.equal(mage.read('stats.hp'),16,'newly eligible reaction executes before the parent followup');
+ assert.equal(encounter.run().status,'idle');
+ assert.equal(mage.read('stats.hp'),15);
+ const child=encounter.log.findIndex(line=>line.startsWith('Completed guarded_strike'));
+ const parent=encounter.log.findIndex(line=>line.startsWith('Completed parent'));
+ assert.ok(child>=0&&parent>=0&&child<parent);
+});

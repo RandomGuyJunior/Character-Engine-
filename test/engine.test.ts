@@ -176,3 +176,46 @@ test('dynamic field creation and name edits are structural, not a whole-sheet re
   assert.equal(e.read('character.current'),20);e.rename('character','Hero');assert.equal(e.require('character').name,'Hero');
   e.removeField('character','current');assert.equal(e.read('character.current'),undefined);
 });
+
+test('slower reaction does not suspend the active faster operation at a handler boundary',()=>{
+ const e=new Engine({retainCompletedOperations:true});
+ e.add(prop('source'));e.add(prop('target'));e.add(prop('reaction_owner'));
+ e.registerOperationDefinition({id:'primary',triggers:[{on:'target',group:'responses'}],apply:[]});
+ e.registerOperationDefinition({id:'reaction',triggers:[],apply:[
+  {kind:'fieldAdd',path:C('source.value'),value:C(100)}
+ ]});
+ e.registerHandler({id:'spawn',owner:'reaction_owner',target:'target',group:'responses',order:1,effects:[
+  {kind:'submit',definition:'reaction',source:{actor:'source'},target:{actor:'target'},speed:C(2),payload:{}}
+ ]});
+ e.registerHandler({id:'followup',owner:'reaction_owner',target:'target',group:'responses',order:2,effects:[
+  {kind:'fieldAdd',path:C('target.value'),value:C(1)}
+ ]});
+ e.submit({definition:'primary',source:'source',target:'target',speed:8,payload:{}});
+ assert.equal(e.run(2).status,'limit');
+ assert.equal(e.read('target.value'),1,'parent must continue directly to its next handler');
+ assert.equal(e.read('source.value'),0,'slower reaction should not run during this slice');
+ assert.equal(e.run().status,'idle');
+ assert.equal(e.read('source.value'),100);
+ assert.ok(e.log.findIndex(x=>x.startsWith('Completed primary'))<
+  e.log.findIndex(x=>x.startsWith('Completed reaction')));
+});
+test('faster child reaction interrupts the parent at the next handler boundary',()=>{
+ const e=new Engine({retainCompletedOperations:true});
+ e.add(prop('source'));e.add(prop('target'));e.add(prop('reaction_owner'));
+ e.registerOperationDefinition({id:'primary',triggers:[{on:'target',group:'responses'}],apply:[]});
+ e.registerOperationDefinition({id:'reaction',triggers:[],apply:[
+  {kind:'fieldAdd',path:C('source.value'),value:C(100)}
+ ]});
+ e.registerHandler({id:'spawn',owner:'reaction_owner',target:'target',group:'responses',order:1,effects:[
+  {kind:'submit',definition:'reaction',source:{actor:'source'},target:{actor:'target'},speed:C(10),payload:{}}
+ ]});
+ e.registerHandler({id:'followup',owner:'reaction_owner',target:'target',group:'responses',order:2,effects:[
+  {kind:'fieldAdd',path:C('target.value'),value:C(1)}
+ ]});
+ e.submit({definition:'primary',source:'source',target:'target',speed:8,payload:{}});
+ assert.equal(e.run(2).status,'limit');
+ assert.equal(e.read('target.value'),0,'parent next handler must wait for faster reaction');
+ assert.equal(e.read('source.value'),100,'faster reaction should execute first');
+ assert.equal(e.run().status,'idle');
+ assert.equal(e.read('target.value'),1);
+});

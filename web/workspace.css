@@ -164,3 +164,30 @@ body[data-theme="light"] .composed-part.is-bar .meter span{
  align-items:center;justify-content:center;width:100%;height:100%;font-size:12px;
  font-weight:700;line-height:1.15;white-space:nowrap;text-shadow:0 1px 2px #0008;
  color:#fff;z-index:1;pointer-events:none;background:transparent;border-radius:0}
+
+/* Compact, consistent configuration surfaces with clear grouping. */
+.dialog.editor-dialog{width:min(96vw,690px);max-height:min(88vh,900px);padding:22px}
+.dialog-form-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;margin-top:12px}
+.dialog-form-fields .config-field{min-width:0;margin:2px 0}
+.dialog-form-fields .config-field.wide{grid-column:1/-1}
+.dialog-form-fields input,.dialog-form-fields select,.dialog-form-fields textarea{margin-top:5px;padding:9px 10px}
+.dialog h2{margin:0 0 4px}.dialog p{margin:3px 0 9px;line-height:1.5}
+.label-with-help{position:relative;display:inline-flex;align-items:center;gap:6px;min-width:0}
+.label-with-help .help-icon{width:19px;height:19px;min-width:19px;min-height:19px;padding:0;
+ border:1px solid var(--glow);border-radius:50%;font-size:11px;line-height:18px;
+ color:var(--accent);background:transparent;cursor:help}
+.help-popover{position:absolute;top:calc(100% + 5px);left:0;z-index:80;width:max-content;
+ max-width:min(310px,75vw);padding:10px 12px;border:1px solid var(--glow);
+ border-radius:9px;background:var(--panel2);color:var(--text);box-shadow:0 8px 25px #0005;
+ font-size:12px;line-height:1.5;font-weight:400;white-space:normal}
+.config-section{margin:12px 0;border:1px solid var(--border);border-radius:10px;padding:9px 11px}
+.config-section>summary{cursor:pointer;font-weight:650;color:var(--text);font-size:12px}
+.config-section-body{padding:7px 4px 2px}
+.formula-result{display:block;color:var(--accent);font-size:11px;padding:5px}
+.sheet-card.is-dragging{opacity:.52;border-style:dashed}
+.sheet-card.drop-over{outline:2px dashed var(--accent);outline-offset:3px}
+.nested-cards{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;margin:8px 0 0;
+ padding:10px;border:1px dashed var(--glow);border-radius:10px;background:var(--canvas)}
+.nested-cards .sheet-card{min-width:0;min-height:55px}
+@media(max-width:560px){.dialog-form-fields{grid-template-columns:1fr}
+ .dialog.editor-dialog{padding:15px}.dialog-form-fields .config-field.wide{grid-column:auto}}

@@ -27,8 +27,10 @@ test('server enforces saved container rules and UI nesting without moving game s
    {kind:'property.add',property:{id:'stone',name:'Stone',fields:{weight:{type:'number',value:15}}}},
    {kind:'property.add',property:{id:'feather',name:'Feather',fields:{weight:{type:'number',value:2}}}},
    {kind:'element.add',tab:'overview',element:{id:'slot',type:'text',
-    props:{parts:[],linkedProperties:[],dropTargetEnabled:true,acceptedElementTypes:['text']}}},
+    props:{parts:[],linkedProperties:[],dropTargetEnabled:true,acceptedElementTypes:['text'],
+     dropWhen:{op:'lte',args:[{ref:'container.nextCount'},{const:1}]}}}},
    {kind:'element.add',tab:'overview',element:{id:'note',type:'text',props:{parts:[],linkedProperties:[]}}},
+   {kind:'element.add',tab:'overview',element:{id:'note2',type:'text',props:{parts:[],linkedProperties:[]}}},
    {kind:'element.add',tab:'overview',element:{id:'stat',type:'resource',props:{parts:[],linkedProperties:[]}}}
   ]},cookie);
   assert.equal(first.status,200,JSON.stringify(first.data));
@@ -61,6 +63,10 @@ test('server enforces saved container rules and UI nesting without moving game s
    {kind:'element.nest',id:'stat',parent:'slot'}
   ]},cookie);
   assert.equal(denied.status,400);
+  const deniedByCondition=await request('characters/'+id,'PATCH',{revision:4,mutations:[
+   {kind:'element.nest',id:'note2',parent:'slot'}
+  ]},cookie);
+  assert.equal(deniedByCondition.status,400,'server must enforce UI capacity rule');
   const out=await request('characters/'+id,'PATCH',{revision:4,mutations:[
    {kind:'element.move',id:'note',tab:'overview',index:0}
   ]},cookie);

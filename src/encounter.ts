@@ -5,7 +5,7 @@
 import { Engine } from './engine.js';
 import type { QueueOrderRule } from './engine.js';
 import { BinaryHeap } from './heap.js';
-import { ruleFingerprint, validateAction } from './encounter-rules.js';
+import { ruleFingerprint, validateAction, assertAtomicEffects } from './encounter-rules.js';
 import {
   validateEffects,
   validatePayload,

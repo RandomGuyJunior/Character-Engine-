@@ -2,6 +2,18 @@
 
 This is the **historical changelog**, not the current roadmap. Statements such as “not implemented,” “current limitations,” and historical test counts apply **at the time of that release**. For the present v0.22 state, see [README](README.md), [API](docs/API.md), [Requirements](docs/REQUIREMENTS.md) and [Roadmap](ROADMAP.md).
 
+## v0.25 — streamlined character editor, typed properties and character deletion
+
+- New properties and UI elements receive opaque generated IDs rather than user-entered identifiers.
+- Property creation chooses Number, Text, Boolean or JSON and creates a typed primary `value`; additional subvalues remain optional.
+- UI text references can resolve unique linked-property names, such as `{{Mana}}` and `{{Mana.current}}`, with name-based typing suggestions.
+- Replace linked-property checkbox lists with searchable results and removable selected chips.
+- Inspector field changes save on change/blur rather than requiring each field's Save button.
+- Replace the default light-green headers with warm bronze, remove the empty display placeholder on expandable-only cards, and make progress bars visibly thicker with configurable fill.
+- Provide owner-only character deletion with explicit typed confirmation and revision checks. This local deletion has no recovery mechanism.
+- Add character ownership/deletion and property-alias regression tests; full public-server authentication and visual browser testing remain open.
+
+
 ## v0.24 — composable cards, rich focus and conditional textboxes
 
 - Character sidebar now displays only names, without player-visible type/revision metadata. Notifications automatically disappear after a short interval.

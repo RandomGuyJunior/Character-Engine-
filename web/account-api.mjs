@@ -12,6 +12,7 @@ import {join} from 'node:path';
 import {Engine} from '../dist/src/engine.js';
 import {Presentation} from '../dist/src/presentation.js';
 import {validateSnapshotInput} from '../dist/src/validate.js';
+import {validateParts} from './composable-parts.mjs';
 
 const scrypt=promisify(rawScrypt);
 const COOKIE='ajourney_session';
@@ -77,11 +78,12 @@ const applyMutation=(engine,presentation,mutation)=>{
  case 'property.metadata.set':engine.setMetadata(safeId(mutation.id),safeId(mutation.key),mutation.value);break;
  case 'tab.add':presentation.addTab({id:safeId(mutation.id),title:checkName(mutation.title),elements:[]});break;
  case 'tab.rename':presentation.renameTab(safeId(mutation.id),checkName(mutation.title));break;
+ case 'tab.columns.set':presentation.setTabColumns(safeId(mutation.id),mutation.columns);break;
  case 'tab.remove':presentation.removeTab(safeId(mutation.id));break;
   case 'element.add':{
-  safeId(mutation.element?.id);presentation.addElement(mutation.element,safeId(mutation.tab));break;
+  safeId(mutation.element?.id);validateParts(mutation.element);presentation.addElement(mutation.element,safeId(mutation.tab));break;
  }
- case 'element.update':safeId(mutation.element?.id);presentation.updateElement(mutation.element);break;
+ case 'element.update':safeId(mutation.element?.id);validateParts(mutation.element);presentation.updateElement(mutation.element);break;
  case 'element.remove':presentation.removeElement(safeId(mutation.id));break;
  case 'element.move':presentation.moveElement(safeId(mutation.id),safeId(mutation.tab),mutation.index);break;
  default:throw Error('Unsupported editing command');

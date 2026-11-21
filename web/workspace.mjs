@@ -298,6 +298,24 @@ $('create-form').addEventListener('submit',async event=>{
   notify('Character created');
  }catch(e){notify(e.message,true);}
 });
+$('delete-character').addEventListener('click',()=>{
+ if(!state.current)return;
+ const character=state.current;
+ editDialog({
+  title:'Delete character',
+  description:'This permanently removes '+character.name+' from your local account. This action cannot be undone. Type DELETE to confirm.',
+  submit:'Delete character',
+  fields:[{key:'confirmation',label:'Type DELETE to confirm',required:true,
+   help:'This extra confirmation prevents accidental character deletion.'}],
+  onSave:async({confirmation})=>{
+   if(confirmation!=='DELETE')throw Error('Type DELETE exactly to delete this character.');
+   await api('characters/'+encodeURIComponent(character.id),'DELETE',
+    {revision:character.revision,confirm:true});
+   disposeEngine();state.current=null;state.selected=null;state.edit=false;
+   await refreshLibrary();render();notify('Character deleted');
+  }
+ });
+});
 $('rename-character').addEventListener('click',()=>editDialog({
  title:'Rename character',description:'The character ID and all its properties remain unchanged.',
  fields:[{key:'name',label:'Character name',required:true,value:state.current?.name??'',maxLength:100}],
@@ -720,6 +738,40 @@ function updateProps(spec,partial){return updateElement(spec,{props:{...spec.pro
 /** Structured inspector for composable cards. Legacy feature-only elements keep
  * the older editor until they are explicitly upgraded.
  */
+/**
+ * Searchable linked-property selector: large property lists are filtered
+ * rather than all rendered at once. Chips remove individual links.
+ */
+function linkedPropertyPicker(host,selectedIds,onSave){
+ const chosen=new Set(selectedIds),wrapper=el('div',null,'linked-picker');
+ const selected=el('div',null,'linked-chips'),search=el('input'),
+ results=el('div',null,'linked-results');
+ search.type='search';search.placeholder='Search properties by name or ID…';
+ search.setAttribute('aria-label','Search character properties');
+ search.setAttribute('autocomplete','off');
+ const propertyIds=state.engine.propertyIds();
+ function render(){
+  selected.replaceChildren();
+  for(const id of chosen){
+   const name=state.engine.hasProperty(id)?state.engine.require(id).name??id:id;
+   selected.append(button(name+' ×',()=>{chosen.delete(id);render();},'linked-chip'));
+  }
+  results.replaceChildren();
+  const query=search.value.trim().toLowerCase();
+  if(!query){results.hidden=true;return;}
+  results.hidden=false;
+  const matches=propertyIds.filter(id=>!chosen.has(id)&&
+   (id.toLowerCase().includes(query)||(state.engine.require(id).name??'').toLowerCase().includes(query))).slice(0,15);
+  for(const id of matches)results.append(button(state.engine.require(id).name??id,()=>{
+   chosen.add(id);search.value='';render();search.focus();
+  },'linked-result'));
+  if(!matches.length)results.append(el('small','No matching properties','hint'));
+ }
+ search.addEventListener('input',render);
+ wrapper.append(selected,search,results);
+ host.append(wrapper,inspectorButton('Save linked properties',()=>onSave([...chosen]),'accent'));
+ render();
+}
 function renderComposedInspector(host,spec){
  const props=spec.props??{},linked=linkedProperties(spec),parts=displayParts(spec);
  const mode=displayMode(spec),appearance=props.appearance??{};
@@ -733,16 +785,7 @@ function renderComposedInspector(host,spec){
   help:'An optional Unicode icon or symbol displayed beside the header title.'});
  const head=el('h3','Linked properties');head.title='Select the character properties whose subvalues this element may display.';
  host.append(head);
- const select=el('div',null,'linked-list'),chosen=new Set(linked);
- for(const id of state.engine.propertyIds()){
-  const property=state.engine.require(id),label=el('label'),check=el('input');
-  check.type='checkbox';check.value=id;check.checked=chosen.has(id);
-  check.addEventListener('change',()=>check.checked?chosen.add(id):chosen.delete(id));
-  label.append(check,el('span',(property.name??id)+' ('+id+')'));select.append(label);
- }
- host.append(select,inspectorButton('Save linked properties',()=>updateProps(spec,{
-  linkedProperties:[...chosen]
- }),'accent'));
+ linkedPropertyPicker(host,linked,ids=>updateProps(spec,{linkedProperties:ids}));
  const options=fieldSuggestions(state.engine,linked).map(x=>[x.path,x.path+' · '+pretty(x.value)]);
  if(options.length){
   const details=el('details'),summary=el('summary','Available variables ('+options.length+')');
@@ -984,21 +1027,9 @@ function renderElementInspector(host,spec){
  linkedHeading.append(helpLabel('Linked properties',
   'Select one or more character properties. Their subvalues become available in the variable suggestions below. A UI link only reads their values; it does not create a calculation dependency.'));
  host.append(linkedHeading);
- const list=el('div',null,'linked-list');
- const selected=new Set(linked);
- const propertyIds=state.engine.propertyIds();
- for(const id of propertyIds){
-  const property=state.engine.require(id);
-  const label=el('label'),check=el('input');
-  check.type='checkbox';check.checked=selected.has(id);check.value=id;
-  check.addEventListener('change',()=>{if(check.checked)selected.add(id);else selected.delete(id);});
-  label.append(check,el('span',(property.name??id)+' ('+id+')'));list.append(label);
- }
- if(!propertyIds.length)list.append(el('p','No properties yet. Create one using + Add in the left panel.','hint'));
- host.append(list,inspectorButton('Save linked properties',()=>updateElement(spec,{
-  bind:undefined,bindings:undefined,
-  props:{...props,linkedProperties:[...selected]}
- }),'accent'));
+ linkedPropertyPicker(host,linked,ids=>updateElement(spec,{
+  bind:undefined,bindings:undefined,props:{...props,linkedProperties:ids}
+ }));
  const suggestions=fieldSuggestions(state.engine,linked);
  if(suggestions.length){
   const details=el('details'),summary=el('summary','Available variables ('+suggestions.length+')');

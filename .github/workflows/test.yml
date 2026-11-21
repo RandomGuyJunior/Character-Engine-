@@ -24,3 +24,5 @@ jobs:
 
       - name: Multi-character targeting and encounter performance scenario
         run: npm run benchmark:encounter
+      - name: Indexed operation queue performance comparison
+        run: npm run benchmark:heap

@@ -37,6 +37,7 @@ import { formatFormula } from './formula-display.mjs';
 import { createStudioControls } from './studio-controls.mjs';
 
 const $ = id => document.getElementById(id);
+// -- Canonical Studio state; browser widgets receive it through dependency injection --
 const state = {
   user: null,
   characters: [],
@@ -122,6 +123,7 @@ $('logout').addEventListener('click', async () => {
   $('studio').hidden = true;
   $('logout').hidden = true;
 });
+// -- Authentication, character library and server-backed editing --
 async function enterStudio() {
   $('auth-screen').hidden = true;
   $('studio').hidden = false;
@@ -339,6 +341,7 @@ function render() {
   renderSheet();
   renderInspector();
 }
+// -- Character hierarchy navigation and sheet tabs --
 function renderTabs() {
   const host = $('sheet-tabs');
   host.replaceChildren();
@@ -923,6 +926,7 @@ function setupSheetDragging(host) {
     }
   });
 }
+// -- Reactive card rendering and drag/drop interaction --
 function renderSheet() {
   if (!state.presentation) {
     return;
@@ -1017,6 +1021,7 @@ function appendErrorSafe(host, label, value, handler, opts = {}) {
     )
   );
 }
+// -- Shared inspector entry point and mutation helpers --
 function renderInspector() {
   const host = $('inspector-content');
   host.replaceChildren();
@@ -1079,6 +1084,7 @@ function containerConfiguration() {
   const saved = state.current?.containerConfig;
   return saved ? structuredClone(saved) : { version: 1, aggregates: [], constraints: [] };
 }
+// -- Opt-in container constraints and property editing --
 function renderContainerRules(host, id) {
   const config = containerConfiguration(),
     rules = config.constraints.filter(rule => rule.container === id);
@@ -2430,6 +2436,7 @@ function editPartDialog(spec, part, options) {
     }
   });
 }
+// -- Composable UI element authoring --
 function renderElementInspector(host, spec) {
   if (Array.isArray(spec.props?.parts)) {
     return renderComposedInspector(host, spec);
@@ -2935,6 +2942,7 @@ $('export-character').addEventListener('click', () => {
   a.click();
   URL.revokeObjectURL(url);
 });
+// -- Application initialization --
 async function start() {
   try {
     const { user } = await api('session');

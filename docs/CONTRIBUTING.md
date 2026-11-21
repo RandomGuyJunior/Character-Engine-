@@ -1,5 +1,9 @@
 # Documentation and contribution policy
 
+For readable source formatting, naming and safe behavior-preserving refactors, see
+[Code style and maintainability](CODE_STYLE.md). Run `npm run check:style`
+before committing source edits.
+
 Documentation is part of the feature, not a follow-up task.
 
 ## Required when changing engine behavior

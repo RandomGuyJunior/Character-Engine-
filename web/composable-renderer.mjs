@@ -49,17 +49,28 @@ export function renderPart(part,engine,linked,{onCommand,onOpenDetails}={}){
   case 'icon':element.append(node('span',render(part.symbol||'✧')));break;
   case 'bar':{
    const current=valueForLinkedPath(part.current,engine,linked),maximum=valueForLinkedPath(part.maximum,engine,linked);
-   const outer=node('div',undefined,'meter'),fill=node('span');
+   const outer=node('div',undefined,'meter'),fill=node('span',undefined,'meter-fill');
    const percent=typeof current==='number'&&typeof maximum==='number'&&maximum>0?
     Math.max(0,Math.min(100,100*current/maximum)):0;
    fill.style.width=percent+'%';
    if(hexColor(part.barColor))fill.style.background=part.barColor;
+   if(hexColor(part.trackColor))outer.style.backgroundColor=part.trackColor;
+   if(Number.isFinite(Number(part.barHeight))&&Number(part.barHeight)>=8&&Number(part.barHeight)<=96)
+    outer.style.height=Number(part.barHeight)+'px';
+   const caption=render(part.label||'')||(String(current??'—')+' / '+String(maximum??'—'));
    outer.append(fill);
+   if(part.barTextInside){
+    outer.classList.add('has-overlay');
+    const label=node('span',caption,'meter-label');
+    if(hexColor(part.textColor))label.style.color=part.textColor;
+    outer.append(label);
+   }
    outer.setAttribute('role','progressbar');
    outer.setAttribute('aria-valuemin','0');outer.setAttribute('aria-valuemax','100');
    outer.setAttribute('aria-valuenow',String(Math.round(percent)));
+   outer.setAttribute('aria-valuetext',caption);
    element.append(outer);
-   element.append(node('small',render(part.label||'')||(String(current??'—')+' / '+String(maximum??'—'))));
+   if(!part.barTextInside)element.append(node('small',caption));
    break;
   }
   case 'button':{

@@ -18,11 +18,14 @@ jobs:
           node-version: '22'
       - name: Install pinned dependencies and refresh lockfile
         run: npm install --no-audit --no-fund
+      - name: Safely expand single-line control blocks
+        run: npm run lint:fix
       - name: Format all source, tests, examples and browser assets
         run: npm run format
       - name: Validate source and behavior before publishing formatted tree
         run: |
           npm run check:style
+          npm run lint
           npm test
           node scripts/check-docs.mjs
       - name: Commit formatting only to the test branch

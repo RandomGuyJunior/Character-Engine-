@@ -1,6 +1,6 @@
-# Design requirements and acceptance matrix (v0.22)
+# Design requirements and acceptance matrix (v0.23)
 
-Source of truth: [Design alignment](DESIGN_ALIGNMENT.md), the actual current code, and executable tests. **Implemented** does not mean formally verified. The v0.22 CI suite passed **249 of 249 tests** on GitHub Actions, including randomized hierarchy aggregation tests. Passing tests establish verified scenarios, not universal correctness or browser/GPU performance.
+Source of truth: [Design alignment](DESIGN_ALIGNMENT.md), the actual current code, and executable tests. **Implemented** does not mean formally verified. The v0.23 CI suite passed **253 of 253 tests** on GitHub Actions, including randomized hierarchy aggregation tests. Passing tests establish verified scenarios, not universal correctness or browser/GPU performance.
 
 For release acceptance, see [Production-readiness gates](PRODUCTION_READINESS.md). The matrix distinguishes implemented behavior from test coverage and outstanding risks.
 
@@ -39,6 +39,16 @@ Status definitions: **Implemented** = code exists for the agreed central behavio
 | Measured optimization and leak freedom | Partial | Synthetic benchmarks and bounded log/queue | p50/p95/p99, GC, low-end devices; reference parity |
 | Deterministic randomized CI and replay seeds | Partial | Seeded merger and queue tests introduced | All subsystems property-based fuzzed and shrunk |
 | Cross-version schema migrations | Not implemented | Snapshot version 1, rejects incompatible plans | Upgrade old saves without changing game meaning |
+
+## Modular UI editing requirements (v0.23)
+
+| Requirement | Verified first implementation | Open work |
+| --- | --- | --- |
+| Property/UI graph separation | UI links are display-only; actual value-change notifications trigger indexed card refresh | Browser-level performance/interaction tests |
+| Multiple linked properties per UI element | `props.linkedProperties` with Save, scoped field tokens and autocomplete `{{id.field}}` | Visual per-property binding pickers for more complex components |
+| No implicit subvalue | New property has empty fields; typed subvalues added on demand | Rich type editing and safe field renames |
+| Opt-in display functionality | Reorderable Text, bar, Tooltip, Expandable details, Button | Advanced visual feature library and non-JSON rule/action authoring |
+| Styled creation flow and help | Themed dialogs for new tab/property/UI element/subvalue and label help icons | Browser E2E, keyboard/screen-reader audit |
 
 ## Character Studio acceptance (v0.22)
 

@@ -1,5 +1,6 @@
 import {Engine} from '../dist/src/engine.js';
 import {Presentation} from '../dist/src/presentation.js';
+import {FEATURES,linkedProperties,elementFeatures,fieldSuggestions,interpolate,valueForLinkedPath,isChangedValue,addFeature,removeFeature} from './sheet-features.mjs';
 
 const $=id=>document.getElementById(id);
 const state={user:null,characters:[],current:null,engine:null,presentation:null,
@@ -14,7 +15,8 @@ const notify=(message,isError=false)=>{
  toast.classList.toggle('error',isError);
 };
 const field=(label,value,handler,opts={})=>{
- const wrap=el('label',label),input=el(opts.multiline?'textarea':'input');
+ const wrap=el('label'),input=el(opts.multiline?'textarea':'input');
+ wrap.append(helpLabel(label,opts.help));
  if(!opts.multiline)input.type=opts.type??'text';
  input.value=value===undefined?'':String(value);
  input.disabled=Boolean(opts.disabled);
@@ -38,13 +40,117 @@ function button(label,handler,cls=''){
   catch(e){notify(e.message,true);}
  });return b;
 }
-function selectField(label,values,selected,onChange){
- const wrap=el('label',label),select=el('select');
+function selectField(label,values,selected,onChange,help){
+ const wrap=el('label'),select=el('select');wrap.append(helpLabel(label,help));
  for(const [value,caption] of values){
   const o=el('option',caption);o.value=value;o.selected=value===String(selected??'');select.append(o);
  }
  select.addEventListener('change',()=>{const x=onChange(select.value);if(x?.catch)x.catch(e=>notify(e.message,true));});
  wrap.append(select);return wrap;
+}
+function helpLabel(text,description){
+ const container=el('span',null,'label-with-help');
+ container.append(el('span',text));
+ if(description){
+  const icon=el('span','?','help-icon');
+  icon.title=description;icon.tabIndex=0;icon.setAttribute('role','note');
+  icon.setAttribute('aria-label',text+': '+description);
+  container.append(icon);
+ }
+ return container;
+}
+/** One native, themed dialog; field values are collected and committed together. */
+function editDialog({title,description='',fields=[],submit='Save',onSave}){
+ const dialog=$('editor-dialog'),form=$('editor-form'),host=$('editor-dialog-fields');
+ $('editor-dialog-title').textContent=title;
+ $('editor-dialog-description').textContent=description;
+ $('editor-submit').textContent=submit;
+ host.replaceChildren();
+ const controls=new Map();
+ for(const spec of fields){
+  const wrap=el('label');wrap.append(helpLabel(spec.label,spec.help));
+  let control;
+  if(spec.type==='select'){
+   control=el('select');
+   for(const [value,label] of spec.options??[]){
+    const o=el('option',label);o.value=value;control.append(o);
+   }
+   control.value=String(spec.value??'');
+  }else{
+   control=el(spec.type==='textarea'?'textarea':'input');
+   if(spec.type!=='textarea')control.type=spec.type??'text';
+   control.value=String(spec.value??'');
+   if(spec.type==='textarea')control.rows=spec.rows??4;
+  }
+  control.name=spec.key;control.required=!!spec.required;
+  if(spec.placeholder)control.placeholder=spec.placeholder;
+  if(spec.maxLength)control.maxLength=spec.maxLength;
+  wrap.append(control);host.append(wrap);controls.set(spec.key,control);
+  if(spec.variables)attachVariableCompletion(wrap,control,spec.variables);
+ }
+ const oldSubmit=form.onsubmit,oldCancel=$('editor-cancel').onclick;
+ const close=()=>{dialog.close();form.onsubmit=oldSubmit;$('editor-cancel').onclick=oldCancel;};
+ $('editor-cancel').onclick=close;
+ form.onsubmit=async event=>{
+  event.preventDefault();
+  const values=Object.fromEntries([...controls].map(([k,v])=>[k,v.value]));
+  const submitButton=$('editor-submit');submitButton.disabled=true;
+  try{await onSave(values);close();}
+  catch(e){notify(e.message,true);}
+  finally{submitButton.disabled=false;}
+ };
+ dialog.showModal();
+ controls.values().next().value?.focus();
+}
+function confirmDialog(message,onYes){
+ editDialog({title:'Confirm action',description:message,
+  submit:'Confirm',fields:[],onSave:onYes});
+}
+/** VS Code-like variable completion after '{{' with only linked subvalues. */
+function attachVariableCompletion(wrap,input,properties){
+ if(!properties?.length)return;
+ const surface=el('div',null,'template-suggestions');
+ surface.hidden=true;wrap.classList.add('template-field');wrap.append(surface);
+ let choices=[],active=0,start=0,end=0;
+ const dismiss=()=>{surface.hidden=true;surface.replaceChildren();};
+ const update=()=>{
+  const pos=input.selectionStart??input.value.length;
+  const prefix=input.value.slice(0,pos);
+  const match=/\{\{([^{}\n]*)$/.exec(prefix);
+  if(!match){dismiss();return;}
+  start=pos-match[0].length;end=pos;
+  const query=match[1].toLowerCase().trim();
+  choices=fieldSuggestions(state.engine,properties)
+   .filter(x=>(x.path+' '+x.label).toLowerCase().includes(query)).slice(0,12);
+  if(!choices.length){dismiss();return;}
+  active=0;surface.replaceChildren();surface.hidden=false;
+  for(const entry of choices){
+   const option=el('button',entry.path);
+   option.type='button';
+   option.append(el('small',entry.label+' · '+pretty(entry.value)));
+   option.addEventListener('mousedown',e=>e.preventDefault());
+   option.addEventListener('click',()=>choose(entry.path));
+   surface.append(option);
+  }
+ };
+ const choose=path=>{
+  input.value=input.value.slice(0,start)+'{{'+path+'}}'+input.value.slice(end);
+  const pos=start+path.length+4;
+  input.focus();input.setSelectionRange(pos,pos);
+  input.dispatchEvent(new Event('input',{bubbles:true}));dismiss();
+ };
+ input.addEventListener('input',update);
+ input.addEventListener('click',update);
+ input.addEventListener('keydown',e=>{
+  if(surface.hidden)return;
+  if(e.key==='Escape'){dismiss();e.preventDefault();}
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+   e.preventDefault();active=(active+(e.key==='ArrowDown'?1:-1)+choices.length)%choices.length;
+   [...surface.children].forEach((x,i)=>x.classList.toggle('selected',i===active));
+  }
+  if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();choose(choices[active].path);}
+ });
+ input.addEventListener('blur',()=>{if(!surface.contains(document.activeElement))dismiss();});
 }
 const pretty=v=>v===undefined?'—':typeof v==='object'?JSON.stringify(v):String(v);
 async function api(path,method='GET',body){

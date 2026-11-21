@@ -306,6 +306,7 @@ export class Engine {
     }
     return a.sequence < b.sequence;
   }
+  // -- Public revisions, transactional saves and observable changes --
   get revision() {
     return this.version;
   }
@@ -525,6 +526,7 @@ export class Engine {
     }
   }
   /** Merge outputs are normal stored number fields, initialized to zero. */
+  // -- Merge groups and lightweight conditions --
   registerMergeGroup(def: MergeGroupDefinition): void {
     this.transaction(() => {
       const [id, field] = parts(def.output),
@@ -743,6 +745,7 @@ export class Engine {
     );
   }
   /** Internal mutable lookup for formula, hierarchy, and modifier paths. */
+  // -- Property inspection and incremental expression evaluation --
   #mutableProperty(id: string): Property {
     const p = this.#propertiesStore.get(id);
     if (!p) {
@@ -1138,6 +1141,7 @@ export class Engine {
         throw Error(`Unknown expression operator: ${String(op)}`);
     }
   }
+  // -- Stored fields and dependency graph maintenance --
   set(key: string, value: Json, source?: string): void {
     if (!this.transactionDepth && !this.committing) {
       return this.transaction(() => this.set(key, value, source));
@@ -1473,6 +1477,7 @@ export class Engine {
     }
   }
   // Properties, hierarchy and indexed metadata
+  // -- Property hierarchy, lifecycle and indexed selectors --
   add(spec: PropertySpec): void {
     if (!this.transactionDepth && !this.committing) {
       this.transaction(() => this.add(spec));
@@ -2037,6 +2042,7 @@ export class Engine {
     this.modifiersByTarget.set(target, new Set(ordered));
     this.rebind(target);
   }
+  // -- Source-owned modifiers and dynamic selector membership --
   addModifier(input: Modifier): void {
     if (!this.transactionDepth && !this.committing) {
       this.transaction(() => this.addModifier(input));
@@ -2214,6 +2220,7 @@ export class Engine {
     return specs.map(x => x.id);
   }
   // Events own their triggers; assigned properties supply optional ordered handlers.
+  // -- Declarative events, policies and character-side event handlers --
   registerEvent(event: EventSpec) {
     validateEventSpec(event);
     if (this.#eventsStore.has(event.id)) {
@@ -2407,6 +2414,7 @@ export class Engine {
     }
   }
   // Each operation is action-specific. Handler registrations live in TARGET-side indexes only.
+  // -- Local operations and handler-driven scheduling --
   registerOperationDefinition(def: OperationDefinition) {
     if (this.#definitionsStore.has(def.id)) {
       throw Error(`Duplicate operation definition ${def.id}`);
@@ -2947,6 +2955,7 @@ export class Engine {
     }
   }
   /** Character data and character-side runtime rules, but no layout or ephemeral operations. */
+  // -- Persistence and compatible snapshot restoration --
   exportCharacter() {
     return {
       version: 1,

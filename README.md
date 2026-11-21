@@ -1,4 +1,4 @@
-# Ajourney Character Engine — v0.22
+# Ajourney Character Engine — v0.23
 
 A framework-independent TypeScript prototype for **configurable RPG character state, incremental calculations, events, operations, and presentation**. Game-specific rules (attributes, damage types, Origins, inventory policies) are data, not hardcoded engine types.
 
@@ -39,6 +39,12 @@ Open **http://localhost:4173/** after `npm run web` to begin at the Character St
 **Security boundary:** This is a **localhost-only development service**, with salted scrypt password hashes, HttpOnly same-site sessions, request bounds and character ownership/revision checks. Its single-process JSON file is *not* a production database or audited identity provider. Do not expose port 4173 to the internet or use a real reused password. See [Character Studio setup and security limitations](docs/CHARACTER_STUDIO.md) and [Production readiness](docs/PRODUCTION_READINESS.md).
 
 The prior [combat demo](web/index.html), [Visual Composer](web/editor.html), and [GM Party Manager](web/parties.html) remain separately accessible.
+
+## Modular sheet display features and linked properties (v0.23)
+
+**Edit Mode now links each UI element to zero, one or multiple character properties.** The user first selects which properties to expose; only those properties' subvalues are offered in the text editor as `{{propertyId.fieldId}}` variables, with on-type completion after `{{`. UI elements are *display projections*, not Engine dependency-graph nodes. A cached property read or a value written without an actual change does **not** refresh its card: a reverse index dispatches actual changed-value notifications only to elements linked to the changed property.
+
+UI features are opt-in and reorderable: **Text**, **Progress bar** (current and maximum linked numeric fields), **Tooltip**, **Expandable information** and **Button**. Feature settings appear only after a feature is added. UI and property creation use composer-themed dialogs (not browser prompts), with hover/focus help on unfamiliar fields. Newly created properties have **no automatic `value:0` subvalue**; add a field only if required. Previous sheet elements remain compatible.
 
 ## Design fidelity and release scope
 
@@ -109,7 +115,7 @@ The editor and browser demos are prototypes. Passing TypeScript tests and JavaSc
 
 ## Validation and performance
 
-`npm test` runs the **current** suite, not a fixed historical test count. The v0.22 CI run passed **249 tests** (v0.21 baseline: 247), including randomized container aggregation checks and the earlier 5,000-edit document stress test. The editor benchmark measured 4,000 updates to a 3,000-node document in approximately **595 ms** on one GitHub runner (about 149 microseconds per edit). These are **workload-specific measurements**, not guaranteed latency or GPU results.
+`npm test` runs the **current** suite, not a fixed historical test count. The v0.23 CI run passed **253 tests** (v0.22 baseline: 249), including randomized container aggregation checks and the earlier 5,000-edit document stress test. The editor benchmark measured 4,000 updates to a 3,000-node document in approximately **595 ms** on one GitHub runner (about 149 microseconds per edit). These are **workload-specific measurements**, not guaranteed latency or GPU results.
 
 The character Engine never runs animation frames in the recommended composition architecture. `DOMComposition` delegates animation to the Web Animations API, while value bindings subscribe to targeted Presentation changes. See [Performance](PERFORMANCE.md) for limitations and measurement instructions.
 

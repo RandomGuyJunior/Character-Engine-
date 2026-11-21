@@ -687,42 +687,96 @@ export class Engine {
   removeSubtree(id:string){const visit=(p:string)=>{for(const child of [...this.#mutableProperty(p).children])visit(child);this.remove(p);};this.transaction(()=>visit(id));}
   private indexProperty(p:Property){for(const field of Object.keys(p.fields))if(this.indexedFieldNames.has(field))this.markFieldIndexDirty(path(p.id,field));for(const [field,value]of Object.entries(p.metadata??{})){let map=this.#indexesStore.get(field);if(!map)this.#indexesStore.set(field,map=new Map());let set=map.get(value);if(!set)map.set(value,set=new Set());set.add(p.id);}}
   private unindexProperty(p:Property){for(const field of Object.keys(p.fields)){const key=path(p.id,field);this.markFieldIndexDirty(key);}for(const [field,value]of Object.entries(p.metadata??{})){const set=this.#indexesStore.get(field)?.get(value);set?.delete(p.id);}}
-  // The first query for a field costs O(properties); subsequent queries use inverted indexes.
-  private ensureFieldIndex(field:string){
-    if(this.indexedFieldNames.has(field))return;
-    this.indexedFieldNames.add(field);this.#fieldIndexesStore.set(field,new Map());
-    for(const p of this.#propertiesStore.values())if(p.fields[field])this.markFieldIndexDirty(path(p.id,field));
-  }
-  private updateFieldIndex(key:string):void{
-    const [id,field]=parts(key);
-    if(!this.indexedFieldNames.has(field))return;
-    const p=this.#propertiesStore.get(id);
-    const old=this.fieldIndexValues.get(key);
-    if(old!==undefined){const values=this.#fieldIndexesStore.get(field)!,ids=values.get(old);ids?.delete(id);if(ids?.size===0)values.delete(old);this.fieldIndexValues.delete(key);}
-    if(!p?.fields[field])return;
-    // Inactive instances remain indexed for explicit includeInactive inspection.
-    const value=this.active(id)?this.#readInternal(key):p.last.get(field)??p.fields[field].value;
-    if(value!==undefined&&(value===null||typeof value!=='object')){
-      const scalar=value as Scalar,values=this.#fieldIndexesStore.get(field)!;
-      let ids=values.get(scalar);if(!ids)values.set(scalar,ids=new Set());ids.add(id);this.fieldIndexValues.set(key,scalar);
+  // First use of a field selector indexes existing properties once.
+  // Subsequent reads refresh only entries dirtied by supported Engine mutations.
+  private ensureFieldIndex(field: string): void {
+    if (this.indexedFieldNames.has(field)) return;
+
+    this.indexedFieldNames.add(field);
+    this.#fieldIndexesStore.set(field, new Map());
+
+    for (const property of this.#propertiesStore.values()) {
+      if (property.fields[field]) {
+        this.markFieldIndexDirty(path(property.id, field));
+      }
     }
   }
-  private flushFieldIndex(field:string){
-    const dirty=this.dirtyFieldIndexes.get(field);
-    if(!dirty?.size)return;
+
+  /** Replace one field's membership in its scalar-value index. */
+  private updateFieldIndex(key: string): void {
+    const [id, field] = parts(key);
+    if (!this.indexedFieldNames.has(field)) return;
+
+    const property = this.#propertiesStore.get(id);
+    const indexedValue = this.fieldIndexValues.get(key);
+
+    if (indexedValue !== undefined) {
+      const byValue = this.#fieldIndexesStore.get(field)!;
+      const oldMembers = byValue.get(indexedValue);
+      oldMembers?.delete(id);
+      if (oldMembers?.size === 0) byValue.delete(indexedValue);
+      this.fieldIndexValues.delete(key);
+    }
+
+    if (!property?.fields[field]) return;
+
+    // Inactive properties still expose their last value to includeInactive
+    // selectors; they remain filtered from active-only results below.
+    const value = this.active(id)
+      ? this.#readInternal(key)
+      : property.last.get(field) ?? property.fields[field].value;
+
+    // JSON objects are not scalar-index keys.
+    if (value === undefined || (value !== null && typeof value === 'object')) {
+      return;
+    }
+
+    const scalar = value as Scalar;
+    const byValue = this.#fieldIndexesStore.get(field)!;
+    let members = byValue.get(scalar);
+    if (!members) {
+      members = new Set();
+      byValue.set(scalar, members);
+    }
+    members.add(id);
+    this.fieldIndexValues.set(key, scalar);
+  }
+
+  private flushFieldIndex(field: string): void {
+    const dirty = this.dirtyFieldIndexes.get(field);
+    if (!dirty?.size) return;
+
     this.dirtyFieldIndexes.delete(field);
-    for(const key of dirty)this.updateFieldIndex(key);
-  }
-  select(selector:Selector):string[]{
-    const lists:Set<string>[]=[];
-    for(const [field,value] of Object.entries(selector.where))lists.push(this.#indexesStore.get(field)?.get(value)??new Set());
-    for(const [field,value] of Object.entries(selector.fields??{})){
-      this.ensureFieldIndex(field);this.flushFieldIndex(field);
-      lists.push(this.#fieldIndexesStore.get(field)?.get(value)??new Set());
+    for (const key of dirty) {
+      this.updateFieldIndex(key);
     }
-    if(!lists.length)return [...this.#propertiesStore.keys()].filter(id=>selector.activeOnly===false||this.active(id));
-    lists.sort((a,b)=>a.size-b.size);
-    return [...lists[0]].filter(id=>(selector.activeOnly===false||this.active(id))&&lists.every(set=>set.has(id)));
+  }
+
+  /** Intersect the smallest available index first, then apply activation. */
+  select(selector: Selector): string[] {
+    const candidateSets: Set<string>[] = [];
+
+    for (const [field, value] of Object.entries(selector.where)) {
+      candidateSets.push(this.#indexesStore.get(field)?.get(value) ?? new Set());
+    }
+
+    for (const [field, value] of Object.entries(selector.fields ?? {})) {
+      this.ensureFieldIndex(field);
+      this.flushFieldIndex(field);
+      candidateSets.push(this.#fieldIndexesStore.get(field)?.get(value) ?? new Set());
+    }
+
+    const include = (id: string) =>
+      selector.activeOnly === false || this.active(id);
+
+    if (!candidateSets.length) {
+      return [...this.#propertiesStore.keys()].filter(include);
+    }
+
+    candidateSets.sort((left, right) => left.size - right.size);
+    return [...candidateSets[0]].filter(id =>
+      include(id) && candidateSets.every(set => set.has(id))
+    );
   }
   setMetadata(id:string,field:string,value:Scalar):void{if(!this.transactionDepth&&!this.committing){this.transaction(()=>this.setMetadata(id,field,value));return;}
     const p=this.#mutableProperty(id),old=p.metadata?.[field];if(equal(old,value))return;

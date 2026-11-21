@@ -5,14 +5,27 @@
  * new expression. Stable IDs are shown when a display name is ambiguous.
  */
 const binarySymbols = Object.freeze({
-  add: '+', sub: '-', mul: '*', div: '/',
-  eq: '==', ne: '!=', lt: '<', lte: '<=',
-  gt: '>', gte: '>=', and: '&&', or: '||'
+  add: '+',
+  sub: '-',
+  mul: '*',
+  div: '/',
+  eq: '==',
+  ne: '!=',
+  lt: '<',
+  lte: '<=',
+  gt: '>',
+  gte: '>=',
+  and: '&&',
+  or: '||'
 });
 
 export function formatFormula(formula, engine, suggestionIndex) {
-  if (!formula) return '';
-  if ('const' in formula) return JSON.stringify(formula.const);
+  if (!formula) {
+    return '';
+  }
+  if ('const' in formula) {
+    return JSON.stringify(formula.const);
+  }
 
   if ('ref' in formula) {
     const separator = formula.ref.lastIndexOf('.');
@@ -26,11 +39,22 @@ export function formatFormula(formula, engine, suggestionIndex) {
 
   const format = argument => formatFormula(argument, engine, suggestionIndex);
   if (formula.op in binarySymbols && formula.args?.length === 2) {
-    return '(' + format(formula.args[0]) + ' ' +
-      binarySymbols[formula.op] + ' ' + format(formula.args[1]) + ')';
+    return (
+      '(' +
+      format(formula.args[0]) +
+      ' ' +
+      binarySymbols[formula.op] +
+      ' ' +
+      format(formula.args[1]) +
+      ')'
+    );
   }
-  if (formula.op === 'neg') return '-(' + format(formula.args[0]) + ')';
-  if (formula.op === 'not') return '!(' + format(formula.args[0]) + ')';
+  if (formula.op === 'neg') {
+    return '-(' + format(formula.args[0]) + ')';
+  }
+  if (formula.op === 'not') {
+    return '!(' + format(formula.args[0]) + ')';
+  }
 
   return formula.op + '(' + (formula.args ?? []).map(format).join(', ') + ')';
 }

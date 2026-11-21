@@ -164,10 +164,7 @@
         {
           "kind": "decision",
           "prompt": "Use Counter Strike?",
-          "choices": [
-            "yes",
-            "no"
-          ],
+          "choices": ["yes", "no"],
           "onChoice": {
             "yes": [
               {

@@ -31,9 +31,10 @@ const binary = Object.freeze({
   '||': ['or', 1]
 });
 
-const ident=/^[A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*$/;
+const ident = /^[A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*$/;
 const REFERENCE_QUOTED = /^`([^`]{1,100})`(?:\.([A-Za-z_][A-Za-z_0-9]*))?$/;
-const FORMULA_TOKENIZER = /\s*(?:(\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)|([A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*)|(`[^`]+`(?:\.[A-Za-z_][A-Za-z_0-9]*)?)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|(==|!=|<=|>=|&&|\|\||[()+*\/!,<>-]))/gy;
+const FORMULA_TOKENIZER =
+  /\s*(?:(\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)|([A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*)|(`[^`]+`(?:\.[A-Za-z_][A-Za-z_0-9]*)?)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|(==|!=|<=|>=|&&|\|\||[()+*\/!,<>-]))/gy;
 
 /**
  * Resolve a human-readable property name or an explicit stable property ID.
@@ -48,14 +49,13 @@ export function resolveFormulaReference(reference, engine) {
 
   const dot = reference.indexOf('.');
   const name = quoted ? quoted[1] : dot < 0 ? reference : reference.slice(0, dot);
-  const field = quoted
-    ? quoted[2] ?? 'value'
-    : dot < 0 ? 'value' : reference.slice(dot + 1);
+  const field = quoted ? (quoted[2] ?? 'value') : dot < 0 ? 'value' : reference.slice(dot + 1);
 
   // Some lightweight test adapters expose propertyIds(), not hasProperty().
-  const hasId = typeof engine.hasProperty === 'function'
-    ? engine.hasProperty(name)
-    : engine.propertyIds().includes(name);
+  const hasId =
+    typeof engine.hasProperty === 'function'
+      ? engine.hasProperty(name)
+      : engine.propertyIds().includes(name);
 
   if (hasId && Object.hasOwn(engine.require(name).fields, field)) {
     return name + '.' + field;
@@ -77,26 +77,28 @@ export function resolveFormulaReference(reference, engine) {
     throw Error('Unknown property or subvalue: ' + reference);
   }
   if (paths.length > 1) {
-    throw Error(
-      'Ambiguous name "' + name + '". Use a unique property name or its ID.'
-    );
+    throw Error('Ambiguous name "' + name + '". Use a unique property name or its ID.');
   }
   return paths[0];
 }
-
 
 /**
  * A bounded precedence-climbing parser. Tokenization and AST construction
  * are deliberately separate so authoring errors remain easy to diagnose.
  */
-export function compileFormula(input, engine, {
-  maxTokens = 256,
-  maxDepth = 32,
-  resolveReference
-} = {}) {
-  const source = String(input ?? '').trim().replace(/^=/, '').trim();
+export function compileFormula(
+  input,
+  engine,
+  { maxTokens = 256, maxDepth = 32, resolveReference } = {}
+) {
+  const source = String(input ?? '')
+    .trim()
+    .replace(/^=/, '')
+    .trim();
 
-  if (!source) throw Error('Formula cannot be empty');
+  if (!source) {
+    throw Error('Formula cannot be empty');
+  }
   if (source.length > 2048) {
     throw Error('Formula is too long (max 2048 characters)');
   }
@@ -114,27 +116,39 @@ export function compileFormula(input, engine, {
 
     index = tokenizer.lastIndex;
     tokens.push({
-      kind: match[1] ? 'number'
-        : (match[2] || match[3]) ? 'identifier'
-        : match[4] ? 'string' : 'symbol',
+      kind: match[1]
+        ? 'number'
+        : match[2] || match[3]
+          ? 'identifier'
+          : match[4]
+            ? 'string'
+            : 'symbol',
       value: match[1] ?? match[2] ?? match[3] ?? match[4] ?? match[5]
     });
-    if (tokens.length > maxTokens) throw Error('Formula has too many tokens');
+    if (tokens.length > maxTokens) {
+      throw Error('Formula has too many tokens');
+    }
   }
 
   let position = 0;
   const peek = () => tokens[position]?.value;
   const take = () => tokens[position++];
   const expect = expected => {
-    if (peek() !== expected) throw Error('Expected "' + expected + '"');
+    if (peek() !== expected) {
+      throw Error('Expected "' + expected + '"');
+    }
     take();
   };
 
   const parseExpression = (precedence = 0, depth = 0) => {
-    if (depth > maxDepth) throw Error('Formula nesting limit exceeded');
+    if (depth > maxDepth) {
+      throw Error('Formula nesting limit exceeded');
+    }
 
     const token = take();
-    if (!token) throw Error('Unexpected end of formula');
+    if (!token) {
+      throw Error('Unexpected end of formula');
+    }
 
     let node;
 
@@ -151,9 +165,10 @@ export function compileFormula(input, engine, {
     } else if (token.kind === 'string') {
       const raw = token.value;
       node = {
-        const: raw[0] === '"'
-          ? JSON.parse(raw)
-          : raw.slice(1, -1).replace(/\\'/g, "'").replace(/\\\\/g, '\\')
+        const:
+          raw[0] === '"'
+            ? JSON.parse(raw)
+            : raw.slice(1, -1).replace(/\\'/g, "'").replace(/\\\\/g, '\\')
       };
     } else if (token.kind === 'identifier') {
       if (token.value === 'true' || token.value === 'false' || token.value === 'null') {
@@ -170,7 +185,9 @@ export function compileFormula(input, engine, {
         if (peek() !== ')') {
           do {
             args.push(parseExpression(0, depth + 1));
-            if (peek() !== ',') break;
+            if (peek() !== ',') {
+              break;
+            }
             take();
           } while (true);
         }
@@ -209,7 +226,9 @@ export function compileFormula(input, engine, {
   };
 
   const expression = parseExpression();
-  if (position !== tokens.length) throw Error('Unexpected token: ' + peek());
+  if (position !== tokens.length) {
+    throw Error('Unexpected token: ' + peek());
+  }
   return expression;
 }
 

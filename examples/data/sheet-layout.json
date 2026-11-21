@@ -5,30 +5,17 @@
     {
       "id": "overview",
       "title": "Overview",
-      "elements": [
-        "healthBar",
-        "equippedWeapon",
-        "might",
-        "deftness",
-        "warning"
-      ]
+      "elements": ["healthBar", "equippedWeapon", "might", "deftness", "warning"]
     },
     {
       "id": "combat",
       "title": "Combat",
-      "elements": [
-        "healthNumber",
-        "resistance",
-        "extraInfo"
-      ]
+      "elements": ["healthNumber", "resistance", "extraInfo"]
     },
     {
       "id": "inventory",
       "title": "Inventory",
-      "elements": [
-        "handContainer",
-        "backpackContainer"
-      ]
+      "elements": ["handContainer", "backpackContainer"]
     }
   ],
   "elements": [
@@ -109,9 +96,7 @@
       "id": "resistance",
       "type": "section",
       "text": "Heat Resistance",
-      "children": [
-        "extraInfo"
-      ],
+      "children": ["extraInfo"],
       "expanded": false
     },
     {

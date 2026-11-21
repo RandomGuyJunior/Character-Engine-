@@ -111,6 +111,10 @@ export class Encounter {
   private executingCause?:EncounterOperation;
   private readonly queueFilters=new Map<string,Expr>();
   private sequence=0;
+  // Incremented by committed character changes, only needed when queued
+  // eligibility predicates can change. Ordinary handler boundaries do not scan.
+  private eligibilityRevision=0;
+  private readonly detachEligibility=new Map<string,()=>void>();
   private setupCount=0;
   private liveCount=0;
   private running=false;
@@ -180,10 +184,14 @@ export class Encounter {
       return ()=>this.cancel(op.id);
     });
     this.#characterStore.set(id,engine);this.detachCharacterQueue.set(id,detach);
+    this.detachEligibility.set(id,engine.subscribeChanges(changes=>{
+      if(changes.length)this.eligibilityRevision++;
+    }));
   }
   removeCharacter(id:string){if([...this.#operationStore.values()].some(o=>!['completed','cancelled'].includes(o.state)&&(o.source===id||Object.values(o.targets).some(ids=>ids.includes(id)))))
     throw Error(`Cannot remove character ${id} during a pending operation`);
     const detach=this.detachCharacterQueue.get(id);detach?.();this.detachCharacterQueue.delete(id);
+    this.detachEligibility.get(id)?.();this.detachEligibility.delete(id);
     this.#characterStore.delete(id);for(const members of this.#groupStore.values())members.delete(id);
   }
   join(group:string,actor:string){name(group,'group ID');this.actor(actor);
@@ -431,6 +439,12 @@ export class Encounter {
     return {op:chosen,blocked:skipped.length>0,failed,error};
   }
   private higherEligible(op:EncounterOperation):boolean{
+    // Heap peek is O(1). If the best queued priority cannot preempt the
+    // running operation, no lower entry can, even when some are blocked.
+    const highest=this.queue.peek();
+    if(!highest||!this.above(highest,op))return false;
+    // Eligibility is deliberately evaluated only when new work arrives or
+    // committed character state can change the result of a blocked predicate.
     const next=this.takeEligible();
     if(next.failed)throw Error('Eligibility failed for '+next.failed.id+': '+next.error);
     if(next.op)this.queue.push(next.op);
@@ -458,6 +472,7 @@ export class Encounter {
           return {status:waiting?'waiting':next.blocked?'blocked':'idle',operation:waiting,steps};
         }
         op.state='executing';const action=this.action(op.definition);let preempt=false;
+        let seenEligibilityRevision=this.eligibilityRevision;
         if(action.transaction==='atomic'){
           try{
             this.executeAtomic(op,action);
@@ -498,7 +513,9 @@ export class Encounter {
           }
           if((op.state as EncounterOperation['state'])==='waiting'&&this.waitingPolicy==='halt')return {status:'waiting',operation:op,steps};
           if((op.state as EncounterOperation['state'])==='cancelled'){if(!this.keepCompleted)this.#operationStore.delete(op.id);break;}
-          if((this.sequence!==checkpoint.sequence||blockedObserved)&&this.higherEligible(op))preempt=true;
+          const eligibilityChanged=blockedObserved&&this.eligibilityRevision!==seenEligibilityRevision;
+          seenEligibilityRevision=this.eligibilityRevision;
+          if((this.sequence!==checkpoint.sequence||eligibilityChanged)&&this.higherEligible(op))preempt=true;
         }
         if(op.state==='executing'){op.state='suspended';this.queue.push(op);}
       }

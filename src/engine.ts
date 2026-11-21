@@ -2,12 +2,12 @@ import {
   validateExpr,
   validateEffects,
   validatePayload,
-  validateJson,
   validateEventSpec,
   validateEventHandlerSpec,
   validateSnapshotInput
 } from './validate.js';
 import { BinaryHeap } from './heap.js';
+import { path, parts, isNumber, number, text, equal, expressionRefs, checkType, matches } from './engine-utils.js';
 import { Library } from './library.js';
 import { MergeRuntime } from './merging.js';
 import type {
@@ -42,62 +42,6 @@ import type {
 } from './types.js';
 export * from './types.js';
 export { validateExpr, validateEffects, validatePayload } from './validate.js';
-
-const path = (id: string, field: string) => `${id}.${field}`;
-const parts = (key: string): [string, string] => {
-  const dot = key.lastIndexOf('.');
-  if (dot < 1 || dot === key.length - 1) throw Error(`Expected property.field: ${key}`);
-  return [key.slice(0, dot), key.slice(dot + 1)];
-};
-const isNumber = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
-const number = (n: unknown): number => {
-  if (!isNumber(n)) throw Error(`Expected finite number; got ${String(n)}`);
-  return n;
-};
-const text = (v: unknown): string => {
-  if (typeof v !== 'string') throw Error(`Expected string; got ${String(v)}`);
-  return v;
-};
-const equal = (a: unknown, b: unknown) => Object.is(a, b); // JSON objects should be immutable between sets
-function expressionRefs(e: Expr, found: Set<string>, self?: string) {
-  if ('ref' in e) found.add(e.ref);
-  else if ('self' in e && self) found.add(path(self, e.self));
-  else if ('op' in e) for (const a of e.args) expressionRefs(a, found, self);
-}
-function checkType(field: FieldSpec, value: Json): void {
-  if (field.type === 'json') {
-    validateJson(value, 'Property field');
-    return;
-  }
-  if (value === null) return;
-  if (typeof value !== field.type || value instanceof Array)
-    throw Error(`Type mismatch: expected ${field.type}`);
-  if (typeof value === 'number' && !Number.isFinite(value)) throw Error('Non-finite numeric value');
-}
-function matches(trigger: ChangeTrigger, change: Change) {
-  if (change.kind !== 'value' || trigger.path !== change.path) return false;
-  const a = change.old,
-    b = change.value,
-    v = trigger.value;
-  switch (trigger.test) {
-    case 'changed':
-      return !equal(a, b);
-    case 'increased':
-      return isNumber(a) && isNumber(b) && b > a;
-    case 'decreased':
-      return isNumber(a) && isNumber(b) && b < a;
-    case 'becomes':
-      return equal(b, v) && !equal(a, b);
-    case 'appears':
-      return a === undefined && b !== undefined;
-    case 'disappears':
-      return a !== undefined && b === undefined;
-    case 'crossesAbove':
-      return isNumber(v) && isNumber(a) && isNumber(b) && a <= v && b > v;
-    case 'crossesBelow':
-      return isNumber(v) && isNumber(a) && isNumber(b) && a >= v && b < v;
-  }
-}
 
 /** A stable, JSON-serializable queue ordering. Missing payload fields are always lowest priority. */
 export type QueueOrderRule = {

@@ -61,3 +61,22 @@ test('rename, deletion, addition, and duplicate-name collisions stay consistent'
  index.update(engine,[{kind:'property.add',property:{id:'new_id'}}]);
  assert.equal(index.search('reso')[0].path,'Resolve');
 });
+
+test('existing formula references retain stable identity when names collide',async()=>{
+ const {engine,data}=fixture();
+ const index=new FormulaSuggestionIndex();index.load(engine,'character-one');
+ assert.equal(index.formatReference('might_id'),'Might');
+ data.get('mana_id').name='Might';
+ index.update(engine,[{kind:'property.rename',id:'mana_id'}]);
+ assert.equal(index.formatReference('might_id'),'might_id');
+ assert.equal(index.formatReference('mana_id','current'),'mana_id.current');
+ const {compileFormula}=await import('./formula-language.mjs');
+ const bridge={...engine,getPropertyName:id=>data.get(id)?.name};
+ assert.deepEqual(compileFormula(index.formatReference('might_id')+' + 1',bridge),
+  {op:'add',args:[{ref:'might_id.value'},{const:1}]});
+ assert.deepEqual(compileFormula(index.formatReference('mana_id','current'),bridge),
+  {ref:'mana_id.current'});
+ data.get('mana_id').name='Wisdom';
+ index.update(engine,[{kind:'property.rename',id:'mana_id'}]);
+ assert.equal(index.formatReference('might_id'),'Might');
+});

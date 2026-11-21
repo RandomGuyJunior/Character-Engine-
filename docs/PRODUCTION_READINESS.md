@@ -1,4 +1,4 @@
-# Production-readiness gates — Character Engine v0.23
+# Production-readiness gates — Character Engine v0.24
 
 **Current verdict: NOT PRODUCTION-CERTIFIED.** This repository is a tested, performance-oriented framework prototype. CI demonstrates only its covered invariants, not complete safety, correctness, security or deployment readiness. The following is an acceptance checklist, not an assertion that the missing functionality is already implemented.
 
@@ -58,6 +58,12 @@ The localhost-only service intentionally lacks production TLS/secure cookies, a 
 ## Character UI editing refinement (v0.23)
 
 The browser now keeps a reverse lookup from **linked character property IDs to UI cards**, not a second mathematical formula graph. It responds only to changes carrying actual value differences and updates the affected visible cards. Modular opt-in display features, autocomplete, empty properties and styled authoring dialogs improve usability. This milestone **does not** complete browser accessibility/E2E, authoritative production authentication, database persistence, full rules authoring or hostile-input security; the overall release remains **NOT PRODUCTION-CERTIFIED**.
+
+## Composable display and interaction hardening (v0.24)
+
+The v0.24 Character Studio allows owners to author a multi-part card (including independent header colors, borders, repeated textboxes, conditional visibility, focus dialogs, and 3-column positioning), instead of a forced flat layout. Conditions only inspect explicitly linked properties, and the server rejects invalid layout ranges, colors, and unlinked condition references. Rich text is deliberately rendered as safe DOM text/emphasis/bullets, not arbitrary HTML. Earlier feature-only cards can be explicitly converted without deleting saved legacy props.
+
+**Still not production-certified:** real browser/visual/accessibility tests, WYSIWYG rich-text and general rules authoring, production identity and password lifecycle, transactional database, multiuser concurrency, and broader hostile-input tests remain outstanding. Do not use local account services on a public network.
 
 ## Required release procedure
 

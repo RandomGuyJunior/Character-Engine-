@@ -984,7 +984,16 @@ function editPartDialog(spec,part,options){
   {key:'maximum',label:'Maximum / Max HP',type:'select',value:part.maximum??'',options:[['','Choose...'],...options]},
   {key:'label',label:'Bar caption (optional)',value:part.label??'',variables:linked},
    {key:'barColor',label:'Bar fill color',value:part.barColor??'',colorPicker:true,
-    colorFallback:'#c4864d',help:'Color of the filled portion of the HP bar.'});
+    colorFallback:'#c4864d',help:'Color of the filled portion of the HP bar.'},
+   {key:'trackColor',label:'Empty-track color',value:part.trackColor??'',colorPicker:true,
+    colorFallback:'#30373b',help:'Color of the bar behind the filled portion.'},
+   {key:'textColor',label:'Number text color',value:part.textColor??'#ffffff',colorPicker:true,
+    colorFallback:'#ffffff',help:'Color of the number text over the HP bar.'},
+   {key:'barHeight',label:'Bar height (8–96 pixels)',type:'number',value:String(part.barHeight??28),
+    help:'Controls the height of the entire bar, including centered numbers.'},
+   {key:'barTextInside',label:'Number placement',type:'select',value:String(!!part.barTextInside),
+    options:[['true','Centered inside bar'],['false','Below bar']],
+    help:'Keep the current / maximum label centered in the full track as health changes, or show it below.'});
  fields.push(
   {key:'span',label:'Component width',type:'select',value:String(part.span??3),
    options:[['1','One inner column'],['2','Two inner columns'],['3','Full width']]},
@@ -1024,8 +1033,13 @@ function editPartDialog(spec,part,options){
    if(part.kind==='icon')edited.symbol=values.symbol;
    if(part.kind==='bar'){
     edited.current=values.current;edited.maximum=values.maximum;edited.label=values.label;
-    if(values.barColor&&!hexColor(values.barColor))throw Error('Invalid bar color');
-    edited.barColor=values.barColor;
+    for(const key of ['barColor','trackColor','textColor'])
+     if(values[key]&&!hexColor(values[key]))throw Error('Invalid '+key+' color');
+    const height=Number(values.barHeight);
+    if(!Number.isInteger(height)||height<8||height>96)throw Error('Bar height must be 8–96 pixels');
+    edited.barColor=values.barColor;edited.trackColor=values.trackColor;
+    edited.textColor=values.textColor;edited.barHeight=height;
+    edited.barTextInside=values.barTextInside==='true';
    }
    if(part.kind==='button')edited.action=values.action;
    if(values.conditionPath){

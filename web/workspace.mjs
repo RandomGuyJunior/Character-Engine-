@@ -151,12 +151,15 @@ function attachVariableCompletion(wrap,input,properties){
  const update=()=>{
   const pos=input.selectionStart??input.value.length;
   const prefix=input.value.slice(0,pos);
-  const match=/\{\{([^{}\n]*)$/.exec(prefix);
-  if(!match){dismiss();return;}
-  start=pos-match[0].length;end=pos;
-  const query=match[1].toLowerCase().trim();
+  // Typing Mana or {{Mana.current suggests a linked property value.
+  const explicit=/\{\{([^{}\n]*)$/.exec(prefix);
+  const bare=explicit?null:/(?:^|[^\w.])([A-Za-z][\w.]*)$/.exec(prefix);
+  if(!explicit&&(!bare||bare[1].length<2)){dismiss();return;}
+  start=explicit?pos-explicit[0].length:pos-bare[1].length;end=pos;
+  const query=(explicit?explicit[1]:bare[1]).toLowerCase().trim();
   choices=fieldSuggestions(state.engine,properties)
-   .filter(x=>(x.path+' '+x.label).toLowerCase().includes(query)).slice(0,12);
+   .filter(x=>explicit?(x.path+' '+x.label).toLowerCase().includes(query):
+    x.path.toLowerCase().startsWith(query)).slice(0,12);
   if(!choices.length){dismiss();return;}
   active=0;surface.replaceChildren();surface.hidden=false;
   for(const entry of choices){

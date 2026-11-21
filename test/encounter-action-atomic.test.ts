@@ -26,7 +26,9 @@ function setup(id: string) {
 test('atomic multi-target failure rolls back all earlier targets and their observers', () => {
   const { encounter, source, first, second } = setup('atomic-all');
   let observed = 0;
-  for (const e of [source, first, second]) e.subscribeChanges(() => observed++);
+  for (const e of [source, first, second]) {
+    e.subscribeChanges(() => observed++);
+  }
   encounter.registerAction({
     id: 'area',
     transaction: 'atomic',
@@ -61,7 +63,9 @@ test('atomic multi-target failure rolls back all earlier targets and their obser
   const result = encounter.run();
   assert.equal(result.status, 'error');
   assert.equal(op.state, 'failed');
-  for (const engine of [source, first, second]) assert.equal(engine.read('stats.hp'), 30);
+  for (const engine of [source, first, second]) {
+    assert.equal(engine.read('stats.hp'), 30);
+  }
   assert.equal(observed, 0);
   assert.equal(op.stageIndex, 0);
   assert.equal(op.targetIndex, 0);

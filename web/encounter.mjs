@@ -10,10 +10,11 @@ const labels = {
   goblin2: ['⚔️', 'Goblin Warrior']
 };
 let casted = false;
-for (const slot of definition.targets)
+for (const slot of definition.targets) {
   selected[slot.id] = encounter
     .eligible(definition.id, slot.id, lifeSiphonInput.source)
     .slice(0, slot.min);
+}
 function renderRoster() {
   const host = $('roster');
   host.replaceChildren();
@@ -81,9 +82,13 @@ function renderSlots() {
       button.setAttribute('aria-pressed', String(selected[slot.id].includes(id)));
       button.onclick = () => {
         const current = selected[slot.id];
-        if (current.includes(id)) selected[slot.id] = current.filter(x => x !== id);
-        else if (current.length < slot.max) selected[slot.id] = [...current, id];
-        else if (slot.max === 1) selected[slot.id] = [id];
+        if (current.includes(id)) {
+          selected[slot.id] = current.filter(x => x !== id);
+        } else if (current.length < slot.max) {
+          selected[slot.id] = [...current, id];
+        } else if (slot.max === 1) {
+          selected[slot.id] = [id];
+        }
         renderSlots();
       };
       options.append(button);
@@ -120,10 +125,14 @@ function resolve() {
       choice.append(button);
     }
   }
-  if (result.status === 'error') $('history').textContent += `\nError: ${result.error}`;
+  if (result.status === 'error') {
+    $('history').textContent += `\nError: ${result.error}`;
+  }
 }
 $('cast').onclick = () => {
-  if (casted) return;
+  if (casted) {
+    return;
+  }
   try {
     encounter.submit({ ...lifeSiphonInput, targets: structuredClone(selected) });
     casted = true;

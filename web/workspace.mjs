@@ -149,7 +149,9 @@ function renderLibrary() {
     );
     host.append(link);
   }
-  if (!state.characters.length) host.append(el('p', 'No characters yet.', 'hint'));
+  if (!state.characters.length) {
+    host.append(el('p', 'No characters yet.', 'hint'));
+  }
 }
 function disposeEngine() {
   state.presentation?.dispose();
@@ -161,23 +163,34 @@ function hydrate(record, mutations = null) {
   disposeEngine();
   state.current = record;
   state.engine = Engine.fromGame(record.game);
-  if (sameCharacter && Array.isArray(mutations)) state.formulaIndex.update(state.engine, mutations);
-  else state.formulaIndex.load(state.engine, record.id);
+  if (sameCharacter && Array.isArray(mutations)) {
+    state.formulaIndex.update(state.engine, mutations);
+  } else {
+    state.formulaIndex.load(state.engine, record.id);
+  }
   state.presentation = new Presentation(state.engine, record.sheet, { id: 'studio', tokens: {} });
-  if (!record.sheet.tabs.some(t => t.id === state.tab))
+  if (!record.sheet.tabs.some(t => t.id === state.tab)) {
     state.tab = record.sheet.tabs[0]?.id ?? 'overview';
+  }
   // UI cards are read-only projections; recompute only when a *linked*
   // property's field value changes. No UI-element dependency nodes are added
   // to the character's mathematical graph.
   state.engine.subscribeChanges(changes => {
     const changed = new Set();
-    for (const change of changes)
+    for (const change of changes) {
       if (isChangedValue(change)) {
         const sep = change.path.lastIndexOf('.');
-        if (sep < 0) continue;
-        for (const id of state.uiLinks.get(change.path.slice(0, sep)) ?? []) changed.add(id);
+        if (sep < 0) {
+          continue;
+        }
+        for (const id of state.uiLinks.get(change.path.slice(0, sep)) ?? []) {
+          changed.add(id);
+        }
       }
-    for (const id of changed) refreshCard(id);
+    }
+    for (const id of changed) {
+      refreshCard(id);
+    }
   });
 }
 async function selectCharacter(id) {
@@ -194,7 +207,9 @@ async function selectCharacter(id) {
   }
 }
 async function edit(mutations, other = {}) {
-  if (!state.current) throw Error('Select a character first');
+  if (!state.current) {
+    throw Error('Select a character first');
+  }
   const id = state.current.id;
   try {
     const { character } = await api('characters/' + encodeURIComponent(id), 'PATCH', {
@@ -235,7 +250,9 @@ $('create-form').addEventListener('submit', async event => {
   }
 });
 $('delete-character').addEventListener('click', () => {
-  if (!state.current) return;
+  if (!state.current) {
+    return;
+  }
   const character = state.current;
   editDialog({
     title: 'Delete character',
@@ -253,7 +270,9 @@ $('delete-character').addEventListener('click', () => {
       }
     ],
     onSave: async ({ confirmation }) => {
-      if (confirmation !== 'DELETE') throw Error('Type DELETE exactly to delete this character.');
+      if (confirmation !== 'DELETE') {
+        throw Error('Type DELETE exactly to delete this character.');
+      }
       await api('characters/' + encodeURIComponent(character.id), 'DELETE', {
         revision: character.revision,
         confirm: true
@@ -300,7 +319,9 @@ function render() {
   $('empty-state').hidden = Boolean(state.current);
   $('character-area').hidden = !state.current;
   renderLibrary();
-  if (!state.current) return;
+  if (!state.current) {
+    return;
+  }
   $('character-name').textContent = state.current.name;
   $('character-id').textContent = '';
   $('edit-mode').textContent = state.edit ? '✓ Finish editing' : '✎ Edit Mode';
@@ -308,8 +329,9 @@ function render() {
   $('editing-banner').hidden = !state.edit;
   $('property-explorer').hidden = !state.edit;
   $('inspector').hidden = !state.edit;
-  for (const id of ['add-element', 'add-tab', 'rename-tab', 'remove-tab'])
+  for (const id of ['add-element', 'add-tab', 'rename-tab', 'remove-tab']) {
     $(id).hidden = !state.edit;
+  }
   $('columns-label').hidden = !state.edit;
   $('edit-guidance').hidden = !state.edit;
   renderPropertyTree();
@@ -338,7 +360,9 @@ function renderTabs() {
       }
     });
     tabButton.addEventListener('drop', event => {
-      if (!state.edit || state.drag?.kind !== 'element') return;
+      if (!state.edit || state.drag?.kind !== 'element') {
+        return;
+      }
       event.preventDefault();
       const dragged = state.drag.id;
       state.drag = null;
@@ -356,24 +380,38 @@ function propertyHierarchy() {
   for (const id of ids) {
     const parent = state.engine.parentOf(id);
     if (parent && all.has(parent)) {
-      if (!children.has(parent)) children.set(parent, []);
+      if (!children.has(parent)) {
+        children.set(parent, []);
+      }
       children.get(parent).push(id);
     }
   }
   function visit(id, depth) {
-    if (seen.has(id)) return;
+    if (seen.has(id)) {
+      return;
+    }
     seen.add(id);
     result.push({ id, depth });
-    for (const child of children.get(id) ?? []) visit(child, depth + 1);
+    for (const child of children.get(id) ?? []) {
+      visit(child, depth + 1);
+    }
   }
-  for (const id of ids) if (!state.engine.parentOf(id)) visit(id, 0);
-  for (const id of ids) visit(id, 0);
+  for (const id of ids) {
+    if (!state.engine.parentOf(id)) {
+      visit(id, 0);
+    }
+  }
+  for (const id of ids) {
+    visit(id, 0);
+  }
   return result;
 }
 function renderPropertyTree() {
   const host = $('property-tree');
   host.replaceChildren();
-  if (!state.edit) return;
+  if (!state.edit) {
+    return;
+  }
   for (const { id, depth } of propertyHierarchy()) {
     const prop = state.engine.require(id);
     const value = Object.keys(prop.fields)
@@ -402,12 +440,16 @@ function renderPropertyTree() {
       event.dataTransfer.setData('text/plain', 'property:' + id);
     });
     row.addEventListener('dragover', event => {
-      if (state.drag?.kind !== 'property' || state.drag.id === id) return;
+      if (state.drag?.kind !== 'property' || state.drag.id === id) {
+        return;
+      }
       event.preventDefault();
       event.dataTransfer.dropEffect = 'move';
     });
     row.addEventListener('drop', event => {
-      if (state.drag?.kind !== 'property' || state.drag.id === id) return;
+      if (state.drag?.kind !== 'property' || state.drag.id === id) {
+        return;
+      }
       event.preventDefault();
       event.stopPropagation();
       const moving = state.drag.id;
@@ -419,7 +461,9 @@ function renderPropertyTree() {
     });
     host.append(row);
   }
-  if (!host.childNodes.length) host.append(el('p', 'No properties. Use + Add.', 'hint'));
+  if (!host.childNodes.length) {
+    host.append(el('p', 'No properties. Use + Add.', 'hint'));
+  }
 }
 function dataPath(bind) {
   return bind && 'property' in bind ? bind.property + '.' + bind.field : undefined;
@@ -433,9 +477,13 @@ function infoForProperty(id) {
 function refreshCard(id) {
   const old = state.cardNodes.get(id);
   const spec = state.presentation.elements.get(id);
-  if (!old || !spec) return;
+  if (!old || !spec) {
+    return;
+  }
   const card = makeCard(spec);
-  if (state.edit && spec.props?.draggable !== false) card.draggable = true;
+  if (state.edit && spec.props?.draggable !== false) {
+    card.draggable = true;
+  }
   addNestedCards(spec, card, new Set());
   old.replaceWith(card);
   state.cardNodes.set(id, card);
@@ -465,7 +513,9 @@ function renderModularCard(spec, card) {
   }
   if (features.includes('tooltip')) {
     const tooltip = render(props.tooltip ?? '');
-    if (tooltip) card.title = tooltip;
+    if (tooltip) {
+      card.title = tooltip;
+    }
     card.setAttribute('aria-label', ((spec.text ?? spec.id) + ' — ' + tooltip).trim());
   }
   for (const feature of features) {
@@ -501,24 +551,33 @@ function renderModularCard(spec, card) {
       if (open) {
         const details = el('div', render(props.expandText ?? ''), 'feature-expand');
         card.append(details);
-        if (props.expandAllFields)
+        if (props.expandAllFields) {
           for (const id of linked) {
-            if (!state.engine.hasProperty(id)) continue;
-            for (const detail of infoForProperty(id)) card.append(el('div', detail, 'detail-line'));
+            if (!state.engine.hasProperty(id)) {
+              continue;
+            }
+            for (const detail of infoForProperty(id)) {
+              card.append(el('div', detail, 'detail-line'));
+            }
           }
+        }
       }
-      if (!state.edit)
+      if (!state.edit) {
         card.append(
           button(
             open ? '⌃ Collapse' : '⌄ More information',
             () => {
-              if (open) state.expanded.delete(spec.id);
-              else state.expanded.add(spec.id);
+              if (open) {
+                state.expanded.delete(spec.id);
+              } else {
+                state.expanded.add(spec.id);
+              }
               refreshCard(spec.id);
             },
             'card-toggle'
           )
         );
+      }
     }
     if (feature === 'button' && !state.edit) {
       card.append(
@@ -526,12 +585,16 @@ function renderModularCard(spec, card) {
           render(props.buttonLabel ?? 'Action'),
           () => {
             if (props.buttonAction === 'expand') {
-              if (state.expanded.has(spec.id)) state.expanded.delete(spec.id);
-              else state.expanded.add(spec.id);
+              if (state.expanded.has(spec.id)) {
+                state.expanded.delete(spec.id);
+              } else {
+                state.expanded.add(spec.id);
+              }
               refreshCard(spec.id);
             } else if (props.buttonAction === 'command') {
-              if (!state.presentation.dispatch(spec.id, 'click'))
+              if (!state.presentation.dispatch(spec.id, 'click')) {
                 notify('No action has been configured for this button.', true);
+              }
             }
           },
           'feature-button'
@@ -554,7 +617,9 @@ function renderModularCard(spec, card) {
 }
 function closeFocus() {
   const dialog = $('focus-dialog');
-  if (dialog.open) dialog.close();
+  if (dialog.open) {
+    dialog.close();
+  }
   state.focusedId = null;
 }
 $('focus-close').addEventListener('click', closeFocus);
@@ -562,7 +627,9 @@ $('focus-dialog').addEventListener('close', () => {
   state.focusedId = null;
 });
 function openFocus(spec) {
-  if (effectiveDetailMode(spec, state.engine, linkedProperties(spec)) !== 'focus') return;
+  if (effectiveDetailMode(spec, state.engine, linkedProperties(spec)) !== 'focus') {
+    return;
+  }
   state.focusedId = spec.id;
   const appearance = spec.props?.appearance ?? {};
   const focusTop = $('focus-dialog').querySelector('.focus-top');
@@ -574,10 +641,14 @@ function openFocus(spec) {
   renderFocusedContent(spec, state.engine, $('focus-content'), {
     onCommand: () => state.presentation.dispatch(spec.id, 'click')
   });
-  if (!$('focus-dialog').open) $('focus-dialog').showModal();
+  if (!$('focus-dialog').open) {
+    $('focus-dialog').showModal();
+  }
 }
 function refreshFocus(id) {
-  if (state.focusedId !== id || !$('focus-dialog').open) return;
+  if (state.focusedId !== id || !$('focus-dialog').open) {
+    return;
+  }
   const spec = state.presentation.elements.get(id);
   if (!spec || effectiveDetailMode(spec, state.engine, linkedProperties(spec)) !== 'focus') {
     closeFocus();
@@ -595,14 +666,18 @@ function makeCard(spec) {
       expanded: state.expanded.has(spec.id),
       onEdit: () => selectElement(spec.id),
       onExpand: () => {
-        if (state.expanded.has(spec.id)) state.expanded.delete(spec.id);
-        else state.expanded.add(spec.id);
+        if (state.expanded.has(spec.id)) {
+          state.expanded.delete(spec.id);
+        } else {
+          state.expanded.add(spec.id);
+        }
         refreshCard(spec.id);
       },
       onFocus: () => openFocus(spec),
       onCommand: () => {
-        if (!state.presentation.dispatch(spec.id, 'click'))
+        if (!state.presentation.dispatch(spec.id, 'click')) {
           notify('No action configured for this button', true);
+        }
       }
     });
   }
@@ -620,8 +695,12 @@ function makeCard(spec) {
     card.hidden = true;
     return card;
   }
-  if (Array.isArray(spec.props?.features)) return renderModularCard(spec, card);
-  if (spec.props?.tooltip) card.title = String(spec.props.tooltip);
+  if (Array.isArray(spec.props?.features)) {
+    return renderModularCard(spec, card);
+  }
+  if (spec.props?.tooltip) {
+    card.title = String(spec.props.tooltip);
+  }
   if (!view.visible) {
     card.hidden = true;
     return card;
@@ -636,7 +715,9 @@ function makeCard(spec) {
   for (const segment of displayOrder) {
     if (segment === 'label') {
       const label = el('div', null, 'sheet-label');
-      if (view.icon) label.append(el('span', view.icon));
+      if (view.icon) {
+        label.append(el('span', view.icon));
+      }
       label.append(el('span', view.text ?? spec.id));
       card.append(label);
     }
@@ -645,10 +726,12 @@ function makeCard(spec) {
       view.type !== 'text' &&
       view.type !== 'section' &&
       view.type !== 'collection'
-    )
+    ) {
       card.append(el('div', pretty(view.value), 'sheet-value'));
-    if (segment === 'description' && spec.props?.description)
+    }
+    if (segment === 'description' && spec.props?.description) {
       card.append(el('div', String(spec.props.description), 'sheet-description'));
+    }
     if (segment === 'bar' && view.type === 'resource') {
       const current = Number(view.value),
         max = Number(view.values.maximum);
@@ -662,10 +745,13 @@ function makeCard(spec) {
       }
     }
     if (segment === 'details' && detailOpen) {
-      if (spec.props?.details) card.append(el('div', String(spec.props.details), 'detail-line'));
+      if (spec.props?.details) {
+        card.append(el('div', String(spec.props.details), 'detail-line'));
+      }
       if (primaryPath && state.engine.hasProperty(spec.bind.property)) {
-        for (const info of infoForProperty(spec.bind.property))
+        for (const info of infoForProperty(spec.bind.property)) {
           card.append(el('div', info, 'detail-line'));
+        }
       }
       for (const child of view.children ?? []) {
         try {
@@ -673,11 +759,12 @@ function makeCard(spec) {
           card.append(el('div', (v.text ?? child) + ': ' + pretty(v.value), 'detail-line'));
         } catch {}
       }
-      if (spec.selector)
+      if (spec.selector) {
         for (const item of view.members ?? []) {
           const property = state.engine.require(item);
           card.append(el('div', property.name ?? item, 'detail-line'));
         }
+      }
     }
   }
   if (spec.type === 'collection') {
@@ -702,8 +789,11 @@ function makeCard(spec) {
       button(
         detailOpen ? '⌃ Collapse' : '⌄ More information',
         () => {
-          if (detailOpen) state.expanded.delete(spec.id);
-          else state.expanded.add(spec.id);
+          if (detailOpen) {
+            state.expanded.delete(spec.id);
+          } else {
+            state.expanded.add(spec.id);
+          }
           renderSheet();
         },
         'card-toggle'
@@ -738,17 +828,23 @@ function makeCard(spec) {
   return card;
 }
 function addNestedCards(spec, card, ancestors) {
-  if (ancestors.has(spec.id)) return;
+  if (ancestors.has(spec.id)) {
+    return;
+  }
   const next = new Set(ancestors);
   next.add(spec.id);
   const children = (spec.children ?? [])
     .map(id => state.presentation.elements.get(id))
     .filter(Boolean);
-  if (!children.length) return;
+  if (!children.length) {
+    return;
+  }
   const body = el('div', null, 'nested-cards');
   for (const child of children) {
     const item = makeCard(child);
-    if (state.edit && child.props?.draggable !== false) item.draggable = true;
+    if (state.edit && child.props?.draggable !== false) {
+      item.draggable = true;
+    }
     addNestedCards(child, item, next);
     body.append(item);
     state.cardNodes.set(child.id, item);
@@ -757,12 +853,16 @@ function addNestedCards(spec, card, ancestors) {
 }
 /** HTML drag/drop is an authoring interaction, never an alternate source of game truth. */
 function setupSheetDragging(host) {
-  if (!state.edit || host.dataset.dragWired === 'true') return;
+  if (!state.edit || host.dataset.dragWired === 'true') {
+    return;
+  }
   host.dataset.dragWired = 'true';
   const elementAt = event => event.target.closest('[data-element-id]');
   host.addEventListener('dragstart', event => {
     const card = elementAt(event);
-    if (!card) return;
+    if (!card) {
+      return;
+    }
     const id = card.dataset.elementId,
       spec = state.presentation.elements.get(id);
     if (spec?.props?.draggable === false) {
@@ -782,19 +882,25 @@ function setupSheetDragging(host) {
   });
   host.addEventListener('dragover', event => {
     const card = elementAt(event);
-    if (state.drag?.kind !== 'element' || !card || state.drag.id === card.dataset.elementId) return;
+    if (state.drag?.kind !== 'element' || !card || state.drag.id === card.dataset.elementId) {
+      return;
+    }
     event.preventDefault();
     event.dataTransfer.dropEffect = 'move';
     card.classList.add('drop-over');
   });
   host.addEventListener('dragleave', event => {
     const card = elementAt(event);
-    if (card && !card.contains(event.relatedTarget)) card.classList.remove('drop-over');
+    if (card && !card.contains(event.relatedTarget)) {
+      card.classList.remove('drop-over');
+    }
   });
   host.addEventListener('drop', event => {
     const card = elementAt(event),
       drag = state.drag;
-    if (!card || drag?.kind !== 'element' || drag.id === card.dataset.elementId) return;
+    if (!card || drag?.kind !== 'element' || drag.id === card.dataset.elementId) {
+      return;
+    }
     event.preventDefault();
     event.stopPropagation();
     state.drag = null;
@@ -818,13 +924,17 @@ function setupSheetDragging(host) {
   });
 }
 function renderSheet() {
-  if (!state.presentation) return;
+  if (!state.presentation) {
+    return;
+  }
   const host = $('sheet-elements');
   host.replaceChildren();
   state.uiLinks = new Map();
   state.cardNodes = new Map();
   const tab = state.presentation.tabs.get(state.tab);
-  if (!tab) return;
+  if (!tab) {
+    return;
+  }
   host.dataset.columns = String(tab.columns ?? 2);
   $('sheet-columns').value = String(tab.columns ?? 2);
   const nested = new Set(
@@ -836,7 +946,9 @@ function renderSheet() {
     .sort((a, b) => (a.spec.order ?? a.index) - (b.spec.order ?? b.index) || a.index - b.index);
   for (const { spec } of ordered) {
     const card = makeCard(spec);
-    if (state.edit && spec.props?.draggable !== false) card.draggable = true;
+    if (state.edit && spec.props?.draggable !== false) {
+      card.draggable = true;
+    }
     addNestedCards(spec, card, new Set());
     host.append(card);
     state.cardNodes.set(spec.id, card);
@@ -846,7 +958,9 @@ function renderSheet() {
       stack = [spec];
     while (stack.length) {
       const current = stack.pop();
-      if (!current || visited.has(current.id)) continue;
+      if (!current || visited.has(current.id)) {
+        continue;
+      }
       visited.add(current.id);
       const linked =
         Array.isArray(current.props?.features) || Array.isArray(current.props?.parts)
@@ -856,11 +970,14 @@ function renderSheet() {
             : [];
       for (const propertyId of linked) {
         let set = state.uiLinks.get(propertyId);
-        if (!set) state.uiLinks.set(propertyId, (set = new Set()));
+        if (!set) {
+          state.uiLinks.set(propertyId, (set = new Set()));
+        }
         set.add(current.id);
       }
-      for (const child of current.children ?? [])
+      for (const child of current.children ?? []) {
         stack.push(state.presentation.elements.get(child));
+      }
     }
   }
   setupSheetDragging(host);
@@ -903,7 +1020,9 @@ function appendErrorSafe(host, label, value, handler, opts = {}) {
 function renderInspector() {
   const host = $('inspector-content');
   host.replaceChildren();
-  if (!state.edit) return;
+  if (!state.edit) {
+    return;
+  }
   const target = state.selected;
   if (!target) {
     host.append(
@@ -938,14 +1057,20 @@ function mutate(mutation) {
 function jsonValue(type, value) {
   if (type === 'number') {
     const n = Number(value);
-    if (!value.trim() || !Number.isFinite(n)) throw Error('Enter a finite number');
+    if (!value.trim() || !Number.isFinite(n)) {
+      throw Error('Enter a finite number');
+    }
     return n;
   }
   if (type === 'boolean') {
-    if (!['true', 'false'].includes(value.trim())) throw Error('Enter true or false');
+    if (!['true', 'false'].includes(value.trim())) {
+      throw Error('Enter true or false');
+    }
     return value.trim() === 'true';
   }
-  if (type === 'json') return JSON.parse(value);
+  if (type === 'json') {
+    return JSON.parse(value);
+  }
   return value;
 }
 // The editor delegates AST formatting to a pure, independently tested module.
@@ -1004,7 +1129,9 @@ function renderContainerRules(host, id) {
           ],
           onSave: async ({ id: metric, sourceField }) => {
             const next = containerConfiguration();
-            if (next.aggregates.some(x => x.id === metric)) throw Error('Aggregate already exists');
+            if (next.aggregates.some(x => x.id === metric)) {
+              throw Error('Aggregate already exists');
+            }
             next.aggregates.push({ id: metric, sourceField });
             await edit([], { containerConfig: next });
           }
@@ -1081,8 +1208,9 @@ function renderContainerRules(host, id) {
                 /^(item|container|proposed|current|incoming)\.[A-Za-z_][A-Za-z_0-9.]*/.test(
                   reference
                 )
-              )
+              ) {
                 return reference;
+              }
               return resolveFormulaReference(reference, state.engine);
             };
             const allowWhen = compileFormula(condition, state.engine, {
@@ -1135,7 +1263,7 @@ function renderPropertyInspector(host, id) {
   const entries = Object.entries(prop.fields).sort(([a], [b]) =>
     a === 'value' ? -1 : b === 'value' ? 1 : 0
   );
-  if (!Object.hasOwn(prop.fields, 'value'))
+  if (!Object.hasOwn(prop.fields, 'value')) {
     host.append(
       inspectorButton(
         '+ Set primary value',
@@ -1181,8 +1309,10 @@ function renderPropertyInspector(host, id) {
         'accent'
       )
     );
-  if (entries.every(([key]) => key === 'value'))
+  }
+  if (entries.every(([key]) => key === 'value')) {
     host.append(el('p', 'Optional named subvalues can be added below.', 'hint'));
+  }
   let subHeading = false;
   for (const [key, spec] of entries) {
     if (key !== 'value' && !subHeading) {
@@ -1214,14 +1344,16 @@ function renderPropertyInspector(host, id) {
       authored,
       async input => {
         const result = parseAuthoredValue(input, spec.type, state.engine);
-        if (result.kind === 'formula')
+        if (result.kind === 'formula') {
           await mutate({ kind: 'property.formula.set', id, field: key, formula: result.formula });
-        else if (isFormula)
+        } else if (isFormula) {
           await edit([
             { kind: 'property.formula.set', id, field: key, formula: null },
             { kind: 'property.value.set', id, field: key, value: result.value }
           ]);
-        else await mutate({ kind: 'property.value.set', id, field: key, value: result.value });
+        } else {
+          await mutate({ kind: 'property.value.set', id, field: key, value: result.value });
+        }
       },
       {
         multiline: spec.type === 'json',
@@ -1230,15 +1362,16 @@ function renderPropertyInspector(host, id) {
         formulaAutocomplete: true
       }
     );
-    if (isFormula)
+    if (isFormula) {
       section.append(
         el('small', 'Calculated: ' + pretty(state.engine.read(id + '.' + key)), 'formula-result')
       );
-    else
+    } else {
       section.append(
         el('small', 'Tip: use =max(0, endurance * 2) for a calculated value.', 'hint')
       );
-    if (key !== 'value')
+    }
+    if (key !== 'value') {
       section.append(
         inspectorButton(
           'Remove subvalue',
@@ -1254,6 +1387,7 @@ function renderPropertyInspector(host, id) {
           'danger'
         )
       );
+    }
     host.append(section);
   }
   host.append(
@@ -1322,10 +1456,11 @@ function renderPropertyInspector(host, id) {
       'hint'
     )
   );
-  for (const [key, value] of Object.entries(prop.metadata ?? {}))
+  for (const [key, value] of Object.entries(prop.metadata ?? {})) {
     appendErrorSafe(host, key, String(value), v =>
       mutate({ kind: 'property.metadata.set', id, key, value: jsonValue(typeof value, v) })
     );
+  }
   host.append(
     inspectorButton('+ Add metadata', () =>
       editDialog({
@@ -1361,8 +1496,9 @@ function elementFieldOptions() {
   const out = [['', 'No binding']];
   for (const id of state.engine.propertyIds()) {
     const prop = state.engine.require(id);
-    for (const key of Object.keys(prop.fields))
+    for (const key of Object.keys(prop.fields)) {
       out.push([id + '.' + key, (prop.name ?? id) + ' · ' + key]);
+    }
   }
   return out;
 }
@@ -1424,7 +1560,7 @@ function linkedPropertyPicker(host, selectedIds, onSave) {
             (state.engine.require(id).name ?? '').toLowerCase().includes(query))
       )
       .slice(0, 15);
-    for (const id of matches)
+    for (const id of matches) {
       results.append(
         button(
           state.engine.require(id).name ?? id,
@@ -1437,7 +1573,10 @@ function linkedPropertyPicker(host, selectedIds, onSave) {
           'linked-result'
         )
       );
-    if (!matches.length) results.append(el('small', 'No matching properties', 'hint'));
+    }
+    if (!matches.length) {
+      results.append(el('small', 'No matching properties', 'hint'));
+    }
   }
   search.addEventListener('input', render);
   wrapper.append(selected, search, results);
@@ -1505,10 +1644,11 @@ function renderDragControls(host, spec) {
         }
         const dropWhen = compileFormula(text, state.engine, {
           resolveReference: reference => {
-            if (!validDropReference(reference))
+            if (!validDropReference(reference)) {
               throw Error(
                 'Only drag.* and container.* UI references can be used in this condition'
               );
+            }
             return reference;
           }
         });
@@ -1608,7 +1748,9 @@ function renderComposedInspector(host, spec) {
       summary = el('summary', 'Available variables (' + options.length + ')');
     details.append(summary);
     const list = el('div', null, 'linked-fields');
-    for (const [path] of options.slice(0, 150)) list.append(el('code', '{{' + path + '}}'));
+    for (const [path] of options.slice(0, 150)) {
+      list.append(el('code', '{{' + path + '}}'));
+    }
     details.append(list);
     host.append(details);
   }
@@ -1634,7 +1776,9 @@ function renderComposedInspector(host, spec) {
       label,
       appearance[key] ?? fallback,
       value => {
-        if (!hexColor(value)) throw Error('Use a six-digit hex color, e.g. #785638');
+        if (!hexColor(value)) {
+          throw Error('Use a six-digit hex color, e.g. #785638');
+        }
         return updateProps(spec, { appearance: { ...appearance, [key]: value } });
       },
       { help: description, colorPicker: true, colorFallback: fallback }
@@ -1674,8 +1818,9 @@ function renderComposedInspector(host, spec) {
       'An optional border around the entire card.'
     )
   );
-  if (appearance.border !== false)
+  if (appearance.border !== false) {
     appearanceColor('Outer border color', 'borderColor', 'Border around the card.', '#374147');
+  }
   host.append(el('h3', 'Card placement'));
   const columns = state.presentation.tabs.get(state.tab)?.columns ?? 2;
   const width = Number(spec.grid?.span ?? 1);
@@ -1693,8 +1838,9 @@ function renderComposedInspector(host, spec) {
     )
   );
   const starts = [['', 'Automatic position']];
-  for (let col = 1; col <= columns - width + 1; col++)
+  for (let col = 1; col <= columns - width + 1; col++) {
     starts.push([String(col), col === 1 ? 'Left' : col === 2 ? 'Middle' : 'Right']);
+  }
   host.append(
     selectField(
       'Start column',
@@ -1718,10 +1864,11 @@ function renderComposedInspector(host, spec) {
         return mutate({ kind: 'element.update', element: next });
       })
     );
-  } else
+  } else {
     host.append(
       inspectorButton('+ Add hover tooltip', () => updateProps(spec, { tooltip: '' }), 'accent')
     );
+  }
   host.append(el('h3', 'Click behavior'));
   host.append(
     selectField(
@@ -1738,7 +1885,7 @@ function renderComposedInspector(host, spec) {
     linked,
     mode === 'expand' ? 'expanded' : 'focus'
   );
-  if (mode !== 'none' && !present.length)
+  if (mode !== 'none' && !present.length) {
     host.append(
       el(
         'p',
@@ -1748,6 +1895,7 @@ function renderComposedInspector(host, spec) {
         'hint'
       )
     );
+  }
   host.append(el('h3', 'Contents · ordered components'));
   const note = el(
     'p',
@@ -1789,7 +1937,7 @@ function renderComposedInspector(host, spec) {
             help: 'Displayed in a small label above this part.'
           }
         ];
-        if (kind === 'text')
+        if (kind === 'text') {
           fields.push({
             key: 'text',
             label: 'Text content',
@@ -1797,8 +1945,11 @@ function renderComposedInspector(host, spec) {
             rows: 4,
             help: 'Use **bold**, *italics*, bullet lines, and {{linked.propertyField}} variables. The box can be repeated.'
           });
-        if (kind === 'icon') fields.push({ key: 'symbol', label: 'Icon / symbol', value: '✧' });
-        if (kind === 'bar')
+        }
+        if (kind === 'icon') {
+          fields.push({ key: 'symbol', label: 'Icon / symbol', value: '✧' });
+        }
+        if (kind === 'bar') {
           fields.push(
             {
               key: 'current',
@@ -1813,7 +1964,10 @@ function renderComposedInspector(host, spec) {
               options: [['', 'Choose...'], ...options]
             }
           );
-        if (kind === 'button') fields.push({ key: 'text', label: 'Button label', value: 'Action' });
+        }
+        if (kind === 'button') {
+          fields.push({ key: 'text', label: 'Button label', value: 'Action' });
+        }
         if (isHidden) {
           fields.push({
             key: 'slot',
@@ -1854,15 +2008,20 @@ function renderComposedInspector(host, spec) {
           onSave: async values => {
             const part = newPart(kind, isHidden ? values.slot : placement);
             part.title = values.title;
-            if (kind === 'text' || kind === 'button') part.text = values.text;
-            if (kind === 'icon') part.symbol = values.symbol;
+            if (kind === 'text' || kind === 'button') {
+              part.text = values.text;
+            }
+            if (kind === 'icon') {
+              part.symbol = values.symbol;
+            }
             if (kind === 'bar') {
               part.current = values.current;
               part.maximum = values.maximum;
             }
             if (isHidden) {
-              if (!values.conditionPath)
+              if (!values.conditionPath) {
                 throw Error('Choose a linked subvalue to control visibility');
+              }
               part.condition = {
                 path: values.conditionPath,
                 op: values.conditionOp,
@@ -1948,7 +2107,9 @@ function renderComposedInspector(host, spec) {
     JSON.stringify(spec, null, 2),
     value => {
       const element = JSON.parse(value);
-      if (element.id !== spec.id) throw Error('Cannot rename the element ID in JSON');
+      if (element.id !== spec.id) {
+        throw Error('Cannot rename the element ID in JSON');
+      }
       return mutate({ kind: 'element.update', element });
     },
     {
@@ -1961,7 +2122,9 @@ function renderComposedInspector(host, spec) {
 }
 function parseConditionValue(text) {
   const input = String(text ?? '').trim();
-  if (!input) return '';
+  if (!input) {
+    return '';
+  }
   try {
     return JSON.parse(input);
   } catch {
@@ -1991,7 +2154,7 @@ function editPartDialog(spec, part, options) {
       help: 'The focus and expansion modes are mutually exclusive.'
     }
   ];
-  if (part.kind === 'text')
+  if (part.kind === 'text') {
     fields.push({
       key: 'text',
       label: 'Text / rich text',
@@ -2001,9 +2164,11 @@ function editPartDialog(spec, part, options) {
       variables: linked,
       help: 'Write regular text and insert linked values by typing {{. Use **bold**, *italic*, and bullet lines.'
     });
-  if (part.kind === 'icon')
+  }
+  if (part.kind === 'icon') {
     fields.push({ key: 'symbol', label: 'Symbol', value: part.symbol ?? '✧' });
-  if (part.kind === 'button')
+  }
+  if (part.kind === 'button') {
     fields.push(
       { key: 'text', label: 'Button caption', value: part.text ?? 'Action', variables: linked },
       {
@@ -2018,7 +2183,8 @@ function editPartDialog(spec, part, options) {
         ]
       }
     );
-  if (part.kind === 'bar')
+  }
+  if (part.kind === 'bar') {
     fields.push(
       {
         key: 'current',
@@ -2078,6 +2244,7 @@ function editPartDialog(spec, part, options) {
         help: 'Keep the current / maximum label centered in the full track as health changes, or show it below.'
       }
     );
+  }
   fields.push(
     {
       key: 'span',
@@ -2198,10 +2365,14 @@ function editPartDialog(spec, part, options) {
     onSave: values => {
       const span = Number(values.span),
         col = values.column ? Number(values.column) : undefined;
-      if (col && col + span > 4)
+      if (col && col + span > 4) {
         throw Error('Part width exceeds the 3-column container. Choose another start or width.');
-      for (const color of ['foreground', 'background', 'borderColor'])
-        if (values[color] && !hexColor(values[color])) throw Error('Use #RRGGBB colors');
+      }
+      for (const color of ['foreground', 'background', 'borderColor']) {
+        if (values[color] && !hexColor(values[color])) {
+          throw Error('Use #RRGGBB colors');
+        }
+      }
       const edited = {
         ...part,
         title: values.title,
@@ -2216,24 +2387,34 @@ function editPartDialog(spec, part, options) {
         bold: values.bold === 'true',
         italic: values.italic === 'true'
       };
-      if (part.kind === 'text' || part.kind === 'button') edited.text = values.text;
-      if (part.kind === 'icon') edited.symbol = values.symbol;
+      if (part.kind === 'text' || part.kind === 'button') {
+        edited.text = values.text;
+      }
+      if (part.kind === 'icon') {
+        edited.symbol = values.symbol;
+      }
       if (part.kind === 'bar') {
         edited.current = values.current;
         edited.maximum = values.maximum;
         edited.label = values.label;
-        for (const key of ['barColor', 'trackColor', 'textColor'])
-          if (values[key] && !hexColor(values[key])) throw Error('Invalid ' + key + ' color');
+        for (const key of ['barColor', 'trackColor', 'textColor']) {
+          if (values[key] && !hexColor(values[key])) {
+            throw Error('Invalid ' + key + ' color');
+          }
+        }
         const height = Number(values.barHeight);
-        if (!Number.isInteger(height) || height < 8 || height > 96)
+        if (!Number.isInteger(height) || height < 8 || height > 96) {
           throw Error('Bar height must be 8–96 pixels');
+        }
         edited.barColor = values.barColor;
         edited.trackColor = values.trackColor;
         edited.textColor = values.textColor;
         edited.barHeight = height;
         edited.barTextInside = values.barTextInside === 'true';
       }
-      if (part.kind === 'button') edited.action = values.action;
+      if (part.kind === 'button') {
+        edited.action = values.action;
+      }
       if (values.conditionPath) {
         edited.condition = {
           path: values.conditionPath,
@@ -2242,13 +2423,17 @@ function editPartDialog(spec, part, options) {
             ? { value: parseConditionValue(values.conditionValue) }
             : {})
         };
-      } else delete edited.condition;
+      } else {
+        delete edited.condition;
+      }
       return updateProps(spec, { parts: parts.map(x => (x.id === part.id ? edited : x)) });
     }
   });
 }
 function renderElementInspector(host, spec) {
-  if (Array.isArray(spec.props?.parts)) return renderComposedInspector(host, spec);
+  if (Array.isArray(spec.props?.parts)) {
+    return renderComposedInspector(host, spec);
+  }
   renderDragControls(host, spec);
   host.append(
     inspectorButton(
@@ -2338,9 +2523,12 @@ function renderElementInspector(host, spec) {
       )
     );
     host.append(addRow);
-  } else host.append(el('p', 'All available features have been added.', 'hint'));
-  if (!features.length)
+  } else {
+    host.append(el('p', 'All available features have been added.', 'hint'));
+  }
+  if (!features.length) {
     host.append(el('div', 'No features yet. Use + Add feature above.', 'empty-subvalues'));
+  }
   const options = suggestions.map(x => [x.path, x.path + ' · ' + pretty(x.value)]);
   for (const [index, feature] of features.entries()) {
     const entry = FEATURES[feature],
@@ -2351,7 +2539,9 @@ function renderElementInspector(host, spec) {
     const reorder = delta => {
       const moved = [...features],
         next = index + delta;
-      if (next < 0 || next >= moved.length) return;
+      if (next < 0 || next >= moved.length) {
+        return;
+      }
       [moved[index], moved[next]] = [moved[next], moved[index]];
       return updateProps(spec, { features: moved });
     };
@@ -2470,7 +2660,7 @@ function renderElementInspector(host, spec) {
           'Toggle the details on this card or execute the click action specified in Advanced configuration.'
         )
       );
-      if (props.buttonAction === 'command')
+      if (props.buttonAction === 'command') {
         section.append(
           el(
             'p',
@@ -2478,6 +2668,7 @@ function renderElementInspector(host, spec) {
             'hint'
           )
         );
+      }
     }
     host.append(section);
   }
@@ -2541,7 +2732,9 @@ function renderElementInspector(host, spec) {
     JSON.stringify(spec, null, 2),
     value => {
       const element = JSON.parse(value);
-      if (element.id !== spec.id) throw Error('The element identifier cannot be changed here');
+      if (element.id !== spec.id) {
+        throw Error('The element identifier cannot be changed here');
+      }
       return mutate({ kind: 'element.update', element });
     },
     {
@@ -2587,7 +2780,9 @@ $('add-tab').addEventListener('click', () =>
 );
 $('rename-tab').addEventListener('click', () => {
   const current = state.presentation.tabs.get(state.tab);
-  if (!current) return;
+  if (!current) {
+    return;
+  }
   editDialog({
     title: 'Rename sheet tab',
     description: 'Only its display title changes.',
@@ -2599,7 +2794,9 @@ $('rename-tab').addEventListener('click', () => {
 });
 $('remove-tab').addEventListener('click', () => {
   const current = state.presentation.tabs.get(state.tab);
-  if (!current) return;
+  if (!current) {
+    return;
+  }
   confirmDialog('Remove ' + current.title + '? Only empty tabs may be removed.', async () => {
     await mutate({ kind: 'tab.remove', id: state.tab });
     state.tab = state.presentation.tabs.keys().next().value;
@@ -2726,7 +2923,9 @@ $('add-element').addEventListener('click', () => {
   });
 });
 $('export-character').addEventListener('click', () => {
-  if (!state.current) return;
+  if (!state.current) {
+    return;
+  }
   const body = JSON.stringify(state.current, null, 2),
     blob = new Blob([body], { type: 'application/json' });
   const url = URL.createObjectURL(blob),

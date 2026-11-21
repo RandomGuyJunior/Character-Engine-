@@ -170,7 +170,9 @@ test('container cache restores correctness after nested and outer rollback', () 
 test('randomized failing savepoints preserve reference model and revision', () => {
   const e = new Engine();
   const ids = Array.from({ length: 40 }, (_, i) => 'v' + i);
-  for (const id of ids) e.add(item(id, 0));
+  for (const id of ids) {
+    e.add(item(id, 0));
+  }
   const values = new Map(ids.map(id => [id, 0]));
   let state = 0x5eed42;
   const next = () => {
@@ -186,23 +188,32 @@ test('randomized failing savepoints preserve reference model and revision', () =
     }));
     const fail = n % 3 === 0;
     const version = e.revision;
-    if (fail)
+    if (fail) {
       assert.throws(
         () =>
           e.transaction(() => {
-            for (const change of changes) e.set(change.id + '.value', change.value);
+            for (const change of changes) {
+              e.set(change.id + '.value', change.value);
+            }
             throw Error('injected');
           }),
         /injected/
       );
-    else {
+    } else {
       e.transaction(() => {
-        for (const change of changes) e.set(change.id + '.value', change.value);
+        for (const change of changes) {
+          e.set(change.id + '.value', change.value);
+        }
       });
-      for (const change of changes) values.set(change.id, change.value);
+      for (const change of changes) {
+        values.set(change.id, change.value);
+      }
     }
-    if (fail) assert.equal(e.revision, version);
-    for (const id of ids)
+    if (fail) {
+      assert.equal(e.revision, version);
+    }
+    for (const id of ids) {
       assert.equal(e.read(id + '.value'), values.get(id), 'step ' + n + ': ' + id);
+    }
   }
 });

@@ -460,7 +460,7 @@ test('a modifier-created cycle suppresses its SOURCE, not the modified target', 
 test('deep linear dependency graphs avoid call stack exhaustion', () => {
   const e = new Engine({ maxLog: 0 });
   const n = 2000;
-  for (let i = 0; i < n; i++)
+  for (let i = 0; i < n; i++) {
     e.add({
       id: `n${i}`,
       fields: {
@@ -470,6 +470,7 @@ test('deep linear dependency graphs avoid call stack exhaustion', () => {
             : { type: 'number', formula: E('add', R(`n${i - 1}.value`), C(1)) }
       }
     });
+  }
   assert.equal(e.read(`n${n - 1}.value`), n);
   e.set('n0.value', 4);
   assert.equal(e.read(`n${n - 1}.value`), n + 3);

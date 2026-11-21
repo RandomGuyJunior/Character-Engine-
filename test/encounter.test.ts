@@ -66,11 +66,12 @@ test('reject missing targets, incorrect groups, unsupported extra roles, and dup
     { victim: ['goblin1'], recipient: ['goblin1'] },
     { victim: ['goblin1'], recipient: ['nobody'] },
     { victim: ['goblin1', 'goblin1'], recipient: ['mage'] }
-  ])
+  ]) {
     assert.throws(
       () => e.submit({ ...base, targets: targets as Record<string, string[]> }),
       /target|character|slot|group|count|selection|Duplicate|Character/i
     );
+  }
   assert.equal(e.operations.size, 0);
 });
 
@@ -123,7 +124,9 @@ test('one target slot supports a variable number of selected characters', () => 
     payload: {}
   });
   assert.equal(e.run().status, 'idle');
-  for (let i = 0; i < 5; i++) assert.equal(hp(e, `creature_${i}`), i % 2 === 0 ? 17 : 20);
+  for (let i = 0; i < 5; i++) {
+    assert.equal(hp(e, `creature_${i}`), i % 2 === 0 ? 17 : 20);
+  }
 });
 
 test('no group restriction targets any character and an empty optional slot is skipped', () => {
@@ -173,7 +176,9 @@ test('session restore at a pending decision yields same result as uninterrupted 
   b.decide(op.id, 'yes');
   assert.equal(a.run().status, 'idle');
   assert.equal(b.run().status, 'idle');
-  for (const id of a.characters.keys()) assert.equal(hp(b, id), hp(a, id));
+  for (const id of a.characters.keys()) {
+    assert.equal(hp(b, id), hp(a, id));
+  }
   assert.deepEqual(b.exportSession().operations, []);
 });
 
@@ -423,7 +428,9 @@ test('per-step revalidation notices character leaving its configured group', () 
 
 test('reaction can submit a second action with several named targets', () => {
   const e = new Encounter('reactions');
-  for (const id of ['a', 'b', 'c']) e.addCharacter(id, simpleActor());
+  for (const id of ['a', 'b', 'c']) {
+    e.addCharacter(id, simpleActor());
+  }
   const source = e.actor('b');
   source.add({ id: 'counter', fields: { value: { type: 'number', value: 1 } } });
   e.registerAction({

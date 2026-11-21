@@ -24,12 +24,15 @@ import type {
 const isRecord = (x: unknown): x is Record<string, unknown> =>
   !!x && typeof x === 'object' && !Array.isArray(x);
 const name = (x: unknown, label: string): string => {
-  if (typeof x !== 'string' || !x) throw Error(`Invalid ${label}`);
+  if (typeof x !== 'string' || !x) {
+    throw Error(`Invalid ${label}`);
+  }
   return x;
 };
 const numeric = (x: unknown, label: string): number => {
-  if (typeof x !== 'number' || !Number.isFinite(x))
+  if (typeof x !== 'number' || !Number.isFinite(x)) {
     throw Error(`Invalid ${label}: expected a finite number`);
+  }
   return x;
 };
 const actorKey = '@character';
@@ -152,20 +155,26 @@ function ruleFingerprint(rule: EncounterAction): string {
 }
 
 function assertAtomicEffects(effects: readonly Effect[]): void {
-  for (const effect of effects)
-    if (['decision', 'submit', 'submitTargets', 'cancel'].includes(effect.kind))
+  for (const effect of effects) {
+    if (['decision', 'submit', 'submitTargets', 'cancel'].includes(effect.kind)) {
       throw Error('Atomic action cannot contain scheduler control effect: ' + effect.kind);
+    }
+  }
 }
 function validateAction(def: EncounterAction) {
   name(def?.id, 'action ID');
-  if (!Array.isArray(def.targets) || !Array.isArray(def.stages))
+  if (!Array.isArray(def.targets) || !Array.isArray(def.stages)) {
     throw Error('Action needs target slots and stages');
-  if (!def.targets.length || def.targets.length > 32 || def.stages.length > 256)
+  }
+  if (!def.targets.length || def.targets.length > 32 || def.stages.length > 256) {
     throw Error('Invalid number of target slots or stages');
+  }
   const slotIds = new Set<string>();
   for (const slot of def.targets) {
     name(slot?.id, 'target slot ID');
-    if (slotIds.has(slot.id)) throw Error(`Duplicate target slot: ${slot.id}`);
+    if (slotIds.has(slot.id)) {
+      throw Error(`Duplicate target slot: ${slot.id}`);
+    }
     slotIds.add(slot.id);
     if (
       !Number.isSafeInteger(slot.min) ||
@@ -173,40 +182,64 @@ function validateAction(def: EncounterAction) {
       slot.min < 0 ||
       slot.max < slot.min ||
       slot.max > 10000
-    )
+    ) {
       throw Error(`Invalid target count in slot ${slot.id}`);
-    if (slot.group !== undefined) name(slot.group, 'character group');
-    if (slot.excludeSource !== undefined && typeof slot.excludeSource !== 'boolean')
+    }
+    if (slot.group !== undefined) {
+      name(slot.group, 'character group');
+    }
+    if (slot.excludeSource !== undefined && typeof slot.excludeSource !== 'boolean') {
       throw Error('Invalid source exclusion');
+    }
   }
   if (
     def.targetValidation !== undefined &&
     !['on-submit', 'per-step'].includes(def.targetValidation)
-  )
+  ) {
     throw Error('Invalid target validation policy');
-  if (def.transaction !== undefined && !['sequential', 'atomic'].includes(def.transaction))
+  }
+  if (def.transaction !== undefined && !['sequential', 'atomic'].includes(def.transaction)) {
     throw Error('Invalid action transaction policy');
-  if (def.transaction === 'atomic')
-    for (const stage of def.stages) assertAtomicEffects(stage.effects ?? []);
-  if (def.allowSharedTargets !== undefined && typeof def.allowSharedTargets !== 'boolean')
+  }
+  if (def.transaction === 'atomic') {
+    for (const stage of def.stages) {
+      assertAtomicEffects(stage.effects ?? []);
+    }
+  }
+  if (def.allowSharedTargets !== undefined && typeof def.allowSharedTargets !== 'boolean') {
     throw Error('Invalid target sharing policy');
+  }
   for (const stage of def.stages) {
-    if (!slotIds.has(stage.slot)) throw Error(`Unknown stage target slot ${stage.slot}`);
+    if (!slotIds.has(stage.slot)) {
+      throw Error(`Unknown stage target slot ${stage.slot}`);
+    }
     if (
       Boolean(stage.group) === Boolean(stage.property) &&
       (stage.group !== undefined || stage.property !== undefined)
-    )
+    ) {
       throw Error('Stage needs at most one response group or property');
-    if (stage.group !== undefined) name(stage.group, 'response group');
-    if (stage.property !== undefined) name(stage.property, 'response property');
-    if (stage.targetKey !== undefined) name(stage.targetKey, 'response target key');
+    }
+    if (stage.group !== undefined) {
+      name(stage.group, 'response group');
+    }
+    if (stage.property !== undefined) {
+      name(stage.property, 'response property');
+    }
+    if (stage.targetKey !== undefined) {
+      name(stage.targetKey, 'response target key');
+    }
     validateEffects(stage.effects ?? []);
   }
-  if (def.queueWhen !== undefined) validateExpr(def.queueWhen);
-  if (def.payloadSchema)
-    for (const type of Object.values(def.payloadSchema))
-      if (!['number', 'string', 'boolean', 'json'].includes(type))
+  if (def.queueWhen !== undefined) {
+    validateExpr(def.queueWhen);
+  }
+  if (def.payloadSchema) {
+    for (const type of Object.values(def.payloadSchema)) {
+      if (!['number', 'string', 'boolean', 'json'].includes(type)) {
         throw Error('Unknown payload schema type');
+      }
+    }
+  }
 }
 /** Registry and one Speed queue for all actors in the encounter. Does not own character properties. */
 export class Encounter {
@@ -260,16 +293,19 @@ export class Encounter {
    */
   submitFromCharacter(actorId: string, input: OperationInput): EncounterOperation {
     this.actor(actorId);
-    if (input.source !== actorId)
+    if (input.source !== actorId) {
       throw Error('Character-originated operation source must match its actor ID');
+    }
     const action = this.action(input.definition);
-    if (action.targets.length !== 1)
+    if (action.targets.length !== 1) {
       throw Error(
         'Character operation command requires one target slot; use Encounter.submit for multi-target actions'
       );
+    }
     const slot = action.targets[0];
-    if (slot.min !== 1 || slot.max !== 1)
+    if (slot.min !== 1 || slot.max !== 1) {
       throw Error('Character operation command requires exactly one target');
+    }
     return this.submit({
       definition: input.definition,
       source: actorId,
@@ -290,14 +326,18 @@ export class Encounter {
         { key: 'sequence', direction: 'asc' }
       ]
     );
-    if (!this.order.length) throw Error('Encounter requires queue ordering');
-    for (const rule of this.order)
+    if (!this.order.length) {
+      throw Error('Encounter requires queue ordering');
+    }
+    for (const rule of this.order) {
       if (
         !['speed', 'sequence', 'payload'].includes(rule.key) ||
         !['asc', 'desc'].includes(rule.direction) ||
         (rule.key === 'payload' && !rule.field)
-      )
+      ) {
         throw Error('Invalid encounter queue rule');
+      }
+    }
     this.queue = new BinaryHeap((a, b) => this.above(a, b));
     this.keepCompleted = options.retainCompletedOperations ?? false;
     this.maxLog = options.maxLog ?? 1000;
@@ -305,36 +345,51 @@ export class Encounter {
     this.waitingPolicy = options.waitingPolicy ?? 'halt';
     this.maxOperationDepth = options.maxOperationDepth ?? 64;
     this.maxAtomicWork = options.maxAtomicWork ?? 10000;
-    if (!Number.isSafeInteger(this.maxAtomicWork) || this.maxAtomicWork < 1)
+    if (!Number.isSafeInteger(this.maxAtomicWork) || this.maxAtomicWork < 1) {
       throw Error('Invalid atomic work limit');
-    if (!Number.isSafeInteger(this.maxOperationDepth) || this.maxOperationDepth < 0)
+    }
+    if (!Number.isSafeInteger(this.maxOperationDepth) || this.maxOperationDepth < 0) {
       throw Error('Invalid maximum operation ancestry depth');
-    if (!['halt', 'continue'].includes(this.waitingPolicy))
+    }
+    if (!['halt', 'continue'].includes(this.waitingPolicy)) {
       throw Error('Invalid encounter waiting policy');
-    for (const filter of options.queueFilters ?? []) this.registerQueueFilter(filter);
-    if (!Number.isSafeInteger(this.maxPending) || this.maxPending < 1)
+    }
+    for (const filter of options.queueFilters ?? []) {
+      this.registerQueueFilter(filter);
+    }
+    if (!Number.isSafeInteger(this.maxPending) || this.maxPending < 1) {
       throw Error('Invalid pending operation limit');
+    }
   }
   /** Queue-wide, data-defined eligibility rules independent of priority ordering. */
   registerQueueFilter(spec: QueueFilter): void {
-    if (this.running) throw Error('Cannot edit queue filters during execution');
+    if (this.running) {
+      throw Error('Cannot edit queue filters during execution');
+    }
     name(spec.id, 'queue filter ID');
-    if (this.queueFilters.has(spec.id)) throw Error('Duplicate queue filter ' + spec.id);
+    if (this.queueFilters.has(spec.id)) {
+      throw Error('Duplicate queue filter ' + spec.id);
+    }
     validateExpr(spec.when);
     this.queueFilters.set(spec.id, structuredClone(spec.when));
   }
   unregisterQueueFilter(id: string): void {
-    if (this.running) throw Error('Cannot edit queue filters during execution');
+    if (this.running) {
+      throw Error('Cannot edit queue filters during execution');
+    }
     this.queueFilters.delete(id);
   }
   listQueueFilters(): QueueFilter[] {
     return [...this.queueFilters].map(([id, when]) => ({ id, when: structuredClone(when) }));
   }
   private trace(value: string) {
-    if (this.maxLog === 0) return;
+    if (this.maxLog === 0) {
+      return;
+    }
     this.#logStore.push(value);
-    if (this.#logStore.length > this.maxLog)
+    if (this.#logStore.length > this.maxLog) {
       this.#logStore.splice(0, this.#logStore.length - this.maxLog);
+    }
   }
   private above(a: EncounterOperation, b: EncounterOperation) {
     for (const rule of this.order) {
@@ -350,9 +405,15 @@ export class Encounter {
           : rule.key === 'sequence'
             ? b.sequence
             : b.payload[rule.field!];
-      if (Object.is(x, y)) continue;
-      if (x === null || x === undefined) return false;
-      if (y === null || y === undefined) return true;
+      if (Object.is(x, y)) {
+        continue;
+      }
+      if (x === null || x === undefined) {
+        return false;
+      }
+      if (y === null || y === undefined) {
+        return true;
+      }
       const cmp =
         typeof x === 'number' && typeof y === 'number'
           ? x < y
@@ -367,9 +428,12 @@ export class Encounter {
   }
   addCharacter(id: string, engine: Engine) {
     name(id, 'character ID');
-    if (this.#characterStore.has(id)) throw Error(`Duplicate character ${id}`);
-    if ([...this.#characterStore.values()].includes(engine))
+    if (this.#characterStore.has(id)) {
+      throw Error(`Duplicate character ${id}`);
+    }
+    if ([...this.#characterStore.values()].includes(engine)) {
       throw Error('An Engine can belong to only one actor in an Encounter');
+    }
     // Binding is strict: actor events and direct commands must not create local queued work.
     const detach = engine.attachOperationQueue(input => {
       const op = this.submitFromCharacter(id, input);
@@ -380,7 +444,9 @@ export class Encounter {
     this.detachEligibility.set(
       id,
       engine.subscribeChanges(changes => {
-        if (changes.length) this.eligibilityRevision++;
+        if (changes.length) {
+          this.eligibilityRevision++;
+        }
       })
     );
   }
@@ -391,21 +457,26 @@ export class Encounter {
           !['completed', 'cancelled'].includes(o.state) &&
           (o.source === id || Object.values(o.targets).some(ids => ids.includes(id)))
       )
-    )
+    ) {
       throw Error(`Cannot remove character ${id} during a pending operation`);
+    }
     const detach = this.detachCharacterQueue.get(id);
     detach?.();
     this.detachCharacterQueue.delete(id);
     this.detachEligibility.get(id)?.();
     this.detachEligibility.delete(id);
     this.#characterStore.delete(id);
-    for (const members of this.#groupStore.values()) members.delete(id);
+    for (const members of this.#groupStore.values()) {
+      members.delete(id);
+    }
   }
   join(group: string, actor: string) {
     name(group, 'group ID');
     this.actor(actor);
     let members = this.#groupStore.get(group);
-    if (!members) this.#groupStore.set(group, (members = new Set()));
+    if (!members) {
+      this.#groupStore.set(group, (members = new Set()));
+    }
     members.add(actor);
   }
   leave(group: string, actor: string) {
@@ -416,7 +487,9 @@ export class Encounter {
   }
   actor(id: string): Engine {
     const engine = this.#characterStore.get(id);
-    if (!engine) throw Error(`Character not in encounter: ${id}`);
+    if (!engine) {
+      throw Error(`Character not in encounter: ${id}`);
+    }
     return engine;
   }
   hasCharacter(id: string): boolean {
@@ -426,13 +499,18 @@ export class Encounter {
     return this.#characterStore.size;
   }
   hasUnfinishedOperations(): boolean {
-    for (const op of this.#operationStore.values())
-      if (!['completed', 'cancelled'].includes(op.state)) return true;
+    for (const op of this.#operationStore.values()) {
+      if (!['completed', 'cancelled'].includes(op.state)) {
+        return true;
+      }
+    }
     return false;
   }
   registerAction(input: EncounterAction) {
     validateAction(input);
-    if (this.#actionStore.has(input.id)) throw Error(`Duplicate action definition ${input.id}`);
+    if (this.#actionStore.has(input.id)) {
+      throw Error(`Duplicate action definition ${input.id}`);
+    }
     this.#actionStore.set(input.id, structuredClone(input));
   }
   /** Change a rule only when no queued/active operation refers to it.
@@ -440,18 +518,26 @@ export class Encounter {
    */
   replaceAction(input: EncounterAction): void {
     validateAction(input);
-    if (this.running) throw Error('Cannot replace action while Encounter is executing');
-    if (!this.#actionStore.has(input.id)) throw Error('Unknown encounter action ' + input.id);
-    for (const op of this.#operationStore.values())
-      if (op.definition === input.id && !['completed', 'cancelled'].includes(op.state))
+    if (this.running) {
+      throw Error('Cannot replace action while Encounter is executing');
+    }
+    if (!this.#actionStore.has(input.id)) {
+      throw Error('Unknown encounter action ' + input.id);
+    }
+    for (const op of this.#operationStore.values()) {
+      if (op.definition === input.id && !['completed', 'cancelled'].includes(op.state)) {
         throw Error('Cannot replace action while operations depend on it');
+      }
+    }
     this.#actionStore.set(input.id, structuredClone(input));
   }
   eligible(actionId: string, slotId: string, source: string): string[] {
     const action = this.action(actionId);
     this.actor(source);
     const slot = action.targets.find(s => s.id === slotId);
-    if (!slot) throw Error(`Unknown target slot ${slotId}`);
+    if (!slot) {
+      throw Error(`Unknown target slot ${slotId}`);
+    }
     const candidates = slot.group ? this.members(slot.group) : [...this.#characterStore.keys()];
     return candidates.filter(
       id => this.#characterStore.has(id) && (!slot.excludeSource || id !== source)
@@ -460,34 +546,47 @@ export class Encounter {
   /** Indexed group membership validation. Called again per step only when configured. */
   validateTargets(action: EncounterAction, source: string, targets: Record<string, string[]>) {
     this.actor(source);
-    if (!isRecord(targets)) throw Error('Target selections must be an object');
+    if (!isRecord(targets)) {
+      throw Error('Target selections must be an object');
+    }
     const declared = new Set(action.targets.map(s => s.id));
-    for (const key of Object.keys(targets))
-      if (!declared.has(key)) throw Error(`Unknown target selection: ${key}`);
+    for (const key of Object.keys(targets)) {
+      if (!declared.has(key)) {
+        throw Error(`Unknown target selection: ${key}`);
+      }
+    }
     const overall = new Set<string>();
     for (const slot of action.targets) {
       const entries = targets[slot.id] ?? [];
-      if (!Array.isArray(entries) || entries.length < slot.min || entries.length > slot.max)
+      if (!Array.isArray(entries) || entries.length < slot.min || entries.length > slot.max) {
         throw Error(`Invalid target count for ${slot.id}`);
+      }
       const within = new Set<string>();
       for (const id of entries) {
         name(id, 'target character ID');
         this.actor(id);
-        if (within.has(id)) throw Error(`Duplicate target in slot ${slot.id}: ${id}`);
+        if (within.has(id)) {
+          throw Error(`Duplicate target in slot ${slot.id}: ${id}`);
+        }
         within.add(id);
-        if (slot.excludeSource && id === source)
+        if (slot.excludeSource && id === source) {
           throw Error(`Source not eligible for slot ${slot.id}`);
-        if (slot.group && !this.#groupStore.get(slot.group)?.has(id))
+        }
+        if (slot.group && !this.#groupStore.get(slot.group)?.has(id)) {
           throw Error(`Target ${id} is not in group ${slot.group}`);
-        if (!action.allowSharedTargets && overall.has(id))
+        }
+        if (!action.allowSharedTargets && overall.has(id)) {
           throw Error(`Character ${id} is selected in multiple slots`);
+        }
         overall.add(id);
       }
     }
   }
   private action(id: string) {
     const action = this.#actionStore.get(id);
-    if (!action) throw Error(`Unknown encounter action: ${id}`);
+    if (!action) {
+      throw Error(`Unknown encounter action: ${id}`);
+    }
     return action;
   }
   begin(input: EncounterInput): EncounterOperation {
@@ -495,18 +594,23 @@ export class Encounter {
     this.actor(input.source);
     numeric(input.speed, 'Speed');
     validatePayload(input.payload);
-    if (this.liveCount >= this.maxPending) throw Error('Encounter pending operation limit reached');
+    if (this.liveCount >= this.maxPending) {
+      throw Error('Encounter pending operation limit reached');
+    }
     // A nested operation remembers its causal origin without depending on a retained parent object.
     const parent = this.executingCause,
       depth = (parent?.depth ?? -1) + 1;
-    if (depth > this.maxOperationDepth)
+    if (depth > this.maxOperationDepth) {
       throw Error(
         `Operation ancestry depth limit exceeded: ${parent?.id ?? 'root'} at depth ${depth}`
       );
+    }
     // Partial setup can fill required targets and payload before seal().
     const sequence = this.sequence + 1,
       id = input.id ?? `enc_op_${sequence}`;
-    if (this.#operationStore.has(id)) throw Error(`Duplicate encounter operation ${id}`);
+    if (this.#operationStore.has(id)) {
+      throw Error(`Duplicate encounter operation ${id}`);
+    }
     this.sequence = sequence;
     const op: EncounterOperation = {
       id,
@@ -530,7 +634,9 @@ export class Encounter {
   }
   seal(id: string) {
     const op = this.#operationStore.get(id);
-    if (!op || op.state !== 'setup') throw Error(`Operation not in setup: ${id}`);
+    if (!op || op.state !== 'setup') {
+      throw Error(`Operation not in setup: ${id}`);
+    }
     const def = this.action(op.definition);
     this.validateTargets(def, op.source, op.targets);
     validatePayload(op.payload, def.payloadSchema);
@@ -551,20 +657,30 @@ export class Encounter {
   }
   cancel(id: string) {
     const op = this.#operationStore.get(id);
-    if (!op || ['completed', 'cancelled'].includes(op.state)) return;
-    if (op.state === 'setup') this.setupCount--;
-    else this.queue.remove(op);
+    if (!op || ['completed', 'cancelled'].includes(op.state)) {
+      return;
+    }
+    if (op.state === 'setup') {
+      this.setupCount--;
+    } else {
+      this.queue.remove(op);
+    }
     op.state = 'cancelled';
     this.liveCount--;
     this.trace(`Cancelled ${id}`);
-    if (!this.keepCompleted) this.#operationStore.delete(id);
+    if (!this.keepCompleted) {
+      this.#operationStore.delete(id);
+    }
   }
   /** Rebuild the heap on mutation of any priority key, rather than corrupting its order. */
   revise(id: string, change: { speed?: number; payload?: Record<string, Json> }) {
-    if (this.running) throw Error('Cannot revise priority during scheduler execution');
+    if (this.running) {
+      throw Error('Cannot revise priority during scheduler execution');
+    }
     const op = this.#operationStore.get(id);
-    if (!op || !['ready', 'suspended', 'setup'].includes(op.state))
+    if (!op || !['ready', 'suspended', 'setup'].includes(op.state)) {
       throw Error('Only queued/setup operations can be revised');
+    }
     const speed = change.speed === undefined ? op.speed : numeric(change.speed, 'Speed');
     const payload = change.payload
       ? { ...op.payload, ...structuredClone(change.payload) }
@@ -581,10 +697,14 @@ export class Encounter {
           ? !Object.is(op.payload[rule.field!], payload[rule.field!])
           : false
     );
-    if (queued && priorityChanged) this.queue.remove(op);
+    if (queued && priorityChanged) {
+      this.queue.remove(op);
+    }
     op.speed = speed;
     op.payload = payload;
-    if (queued && priorityChanged) this.queue.push(op);
+    if (queued && priorityChanged) {
+      this.queue.push(op);
+    }
   }
   private evaluate(
     expr: Expr,
@@ -603,16 +723,21 @@ export class Encounter {
       } as Operation,
       self: owner,
       resolve: (kind: 'ref' | 'self' | 'source' | 'target', field: string): Json | undefined => {
-        if (kind === 'source') return source.read(field);
-        if (kind === 'self') return target.read(`${owner}.${field}`);
+        if (kind === 'source') {
+          return source.read(field);
+        }
+        if (kind === 'self') {
+          return target.read(`${owner}.${field}`);
+        }
         return target.read(field);
       }
     };
     return target.eval(expr, context);
   }
   private fieldPath(value: Json | undefined): string {
-    if (typeof value !== 'string' || !value.includes('.'))
+    if (typeof value !== 'string' || !value.includes('.')) {
       throw Error('Effect path must resolve to property.field');
+    }
     return value;
   }
   private actorFromEffect(
@@ -638,14 +763,18 @@ export class Encounter {
     const sequenceBefore = this.sequence;
     const read = (expr: Expr) => this.evaluate(expr, op, targetId, owner);
     const actors = [this.actor(targetId)];
-    if (op.source !== targetId) actors.push(this.actor(op.source));
+    if (op.source !== targetId) {
+      actors.push(this.actor(op.source));
+    }
     const apply = () => {
       for (let i = 0; i < effects.length; i++) {
         const effect = effects[i];
         switch (effect.kind) {
           case 'payloadSet': {
             const v = read(effect.value);
-            if (v === undefined) throw Error(`Missing payload value ${effect.key}`);
+            if (v === undefined) {
+              throw Error(`Missing payload value ${effect.key}`);
+            }
             op.payload[effect.key] = structuredClone(v);
             break;
           }
@@ -654,37 +783,46 @@ export class Encounter {
             const engine = this.actorFromEffect(effect.actor, op, targetId),
               key = this.fieldPath(read(effect.path));
             const value = read(effect.value);
-            if (value === undefined) throw Error('Missing field effect value');
-            if (effect.kind === 'fieldSet') engine.set(key, value, op.id);
-            else
+            if (value === undefined) {
+              throw Error('Missing field effect value');
+            }
+            if (effect.kind === 'fieldSet') {
+              engine.set(key, value, op.id);
+            } else {
               engine.set(
                 key,
                 numeric(engine.read(key), 'current field') + numeric(value, 'field delta'),
                 op.id
               );
+            }
             break;
           }
           case 'activate': {
             const engine = this.actorFromEffect(effect.actor, op, targetId),
               property = read(effect.property);
-            if (typeof property !== 'string')
+            if (typeof property !== 'string') {
               throw Error('Activation property must resolve to a string');
+            }
             engine.activate(property, effect.active, effect.reason);
             break;
           }
           case 'submit': {
             const child = this.action(effect.definition);
-            if (child.targets.length !== 1)
+            if (child.targets.length !== 1) {
               throw Error(`Legacy submit requires one target slot: ${effect.definition}`);
+            }
             const src = read(effect.source),
               dest = read(effect.target),
               speed = read(effect.speed);
-            if (typeof src !== 'string' || typeof dest !== 'string')
+            if (typeof src !== 'string' || typeof dest !== 'string') {
               throw Error('Submitted source and target must be character IDs');
+            }
             const payload: Record<string, Json> = {};
             for (const [key, expr] of Object.entries(effect.payload)) {
               const v = read(expr);
-              if (v === undefined) throw Error(`Missing submitted payload ${key}`);
+              if (v === undefined) {
+                throw Error(`Missing submitted payload ${key}`);
+              }
               payload[key] = v;
             }
             this.submit({
@@ -699,18 +837,23 @@ export class Encounter {
           case 'submitTargets': {
             const src = read(effect.source),
               speed = read(effect.speed);
-            if (typeof src !== 'string') throw Error('Submitted source must be a character ID');
+            if (typeof src !== 'string') {
+              throw Error('Submitted source must be a character ID');
+            }
             const selections: Record<string, string[]> = {};
             for (const [slot, exprs] of Object.entries(effect.targets)) {
               const values = exprs.map(x => read(x));
-              if (values.some(v => typeof v !== 'string'))
+              if (values.some(v => typeof v !== 'string')) {
                 throw Error('Submitted targets must resolve to character IDs');
+              }
               selections[slot] = values as string[];
             }
             const payload: Record<string, Json> = {};
             for (const [key, expr] of Object.entries(effect.payload)) {
               const v = read(expr);
-              if (v === undefined) throw Error(`Missing submitted payload ${key}`);
+              if (v === undefined) {
+                throw Error(`Missing submitted payload ${key}`);
+              }
               payload[key] = v;
             }
             this.submit({
@@ -739,14 +882,17 @@ export class Encounter {
             const target = this.actorFromEffect(effect.actor, op, targetId);
             const id = read(effect.id),
               source = effect.source ? read(effect.source) : op.id;
-            if (typeof id !== 'string' || typeof source !== 'string')
+            if (typeof id !== 'string' || typeof source !== 'string') {
               throw Error('Condition identifiers must be strings');
+            }
             target.applyCondition({ id, definition: effect.definition, source });
             break;
           }
           case 'tickConditions': {
             const event = read(effect.event);
-            if (typeof event !== 'string') throw Error('Condition event must be a string');
+            if (typeof event !== 'string') {
+              throw Error('Condition event must be a string');
+            }
             this.actorFromEffect(effect.actor, op, targetId).advanceConditions(event);
             break;
           }
@@ -761,8 +907,9 @@ export class Encounter {
     const preceding = this.executingCause;
     this.executingCause = op;
     try {
-      if (coordinated) Engine.coordinate(actors, apply);
-      else {
+      if (coordinated) {
+        Engine.coordinate(actors, apply);
+      } else {
         assertAtomicEffects(effects);
         apply();
       }
@@ -770,8 +917,11 @@ export class Encounter {
       op.payload = originalPayload;
       op.waiting = originalWaiting;
       op.state = originalState;
-      for (const child of [...this.#operationStore.values()])
-        if (child.sequence > sequenceBefore) this.cancel(child.id);
+      for (const child of [...this.#operationStore.values()]) {
+        if (child.sequence > sequenceBefore) {
+          this.cancel(child.id);
+        }
+      }
       throw error;
     } finally {
       this.executingCause = preceding;
@@ -787,13 +937,18 @@ export class Encounter {
     const originalWaiting = op.waiting,
       originalState = op.state;
     const actorIds = new Set<string>([op.source]);
-    for (const stage of action.stages)
-      for (const id of op.targets[stage.slot] ?? []) actorIds.add(id);
+    for (const stage of action.stages) {
+      for (const id of op.targets[stage.slot] ?? []) {
+        actorIds.add(id);
+      }
+    }
     const participants = [...actorIds].map(id => this.actor(id));
     let work = 0;
     const charge = (amount: number) => {
       work += amount;
-      if (work > this.maxAtomicWork) throw Error('Atomic action work limit exceeded');
+      if (work > this.maxAtomicWork) {
+        throw Error('Atomic action work limit exceeded');
+      }
     };
     for (const stage of action.stages) {
       assertAtomicEffects(stage.effects ?? []);
@@ -813,8 +968,9 @@ export class Encounter {
     try {
       Engine.coordinate(participants, () => {
         for (const stage of action.stages) {
-          if (action.targetValidation === 'per-step')
+          if (action.targetValidation === 'per-step') {
             this.validateTargets(action, op.source, op.targets);
+          }
           for (const targetId of op.targets[stage.slot] ?? []) {
             charge(1 + (stage.effects?.length ?? 0));
             const engine = this.actor(targetId);
@@ -828,8 +984,9 @@ export class Encounter {
                 handler &&
                 engine.active(handler.owner) &&
                 (!handler.when || Boolean(this.evaluate(handler.when, op, targetId, handler.owner)))
-              )
+              ) {
                 this.execute(op, targetId, handler.owner, handler.effects, false);
+              }
             }
             this.execute(op, targetId, '', stage.effects ?? [], false);
           }
@@ -839,8 +996,11 @@ export class Encounter {
       op.payload = originalPayload;
       op.waiting = originalWaiting;
       op.state = originalState;
-      for (const child of [...this.#operationStore.values()])
-        if (child.sequence > sequenceBefore) this.cancel(child.id);
+      for (const child of [...this.#operationStore.values()]) {
+        if (child.sequence > sequenceBefore) {
+          this.cancel(child.id);
+        }
+      }
       throw error;
     }
     op.stageIndex = action.stages.length;
@@ -852,7 +1012,9 @@ export class Encounter {
   /** An action-specific scheduler filter. A false filter keeps the operation queued. */
   private queueEligible(op: EncounterOperation): boolean {
     const def = this.action(op.definition);
-    if (!def.queueWhen && !this.queueFilters.size) return true;
+    if (!def.queueWhen && !this.queueFilters.size) {
+      return true;
+    }
     let primary = op.source;
     for (const slot of def.targets) {
       const found = op.targets[slot.id]?.[0];
@@ -861,9 +1023,14 @@ export class Encounter {
         break;
       }
     }
-    if (def.queueWhen && !this.evaluate(def.queueWhen, op, primary, '')) return false;
-    for (const predicate of this.queueFilters.values())
-      if (!this.evaluate(predicate, op, primary, '')) return false;
+    if (def.queueWhen && !this.evaluate(def.queueWhen, op, primary, '')) {
+      return false;
+    }
+    for (const predicate of this.queueFilters.values()) {
+      if (!this.evaluate(predicate, op, primary, '')) {
+        return false;
+      }
+    }
     return true;
   }
   private takeEligible(): {
@@ -878,7 +1045,9 @@ export class Encounter {
       error: string | undefined;
     while (this.queue.size) {
       const candidate = this.queue.pop()!;
-      if (candidate.state !== 'ready' && candidate.state !== 'suspended') continue;
+      if (candidate.state !== 'ready' && candidate.state !== 'suspended') {
+        continue;
+      }
       try {
         if (this.queueEligible(candidate)) {
           chosen = candidate;
@@ -893,42 +1062,62 @@ export class Encounter {
         break;
       }
     }
-    for (const pending of skipped) this.queue.push(pending);
+    for (const pending of skipped) {
+      this.queue.push(pending);
+    }
     return { op: chosen, blocked: skipped.length > 0, failed, error };
   }
   private higherEligible(op: EncounterOperation): { preempt: boolean; blocked: boolean } {
     // Heap peek is O(1). If the best queued priority cannot preempt the
     // running operation, no lower entry can, even when some are blocked.
     const highest = this.queue.peek();
-    if (!highest || !this.above(highest, op)) return { preempt: false, blocked: false };
+    if (!highest || !this.above(highest, op)) {
+      return { preempt: false, blocked: false };
+    }
     // Preserve knowledge of blocked higher-priority operations across handler
     // boundaries; later character changes can make them runnable.
     const next = this.takeEligible();
-    if (next.failed) throw Error('Eligibility failed for ' + next.failed.id + ': ' + next.error);
-    if (next.op) this.queue.push(next.op);
+    if (next.failed) {
+      throw Error('Eligibility failed for ' + next.failed.id + ': ' + next.error);
+    }
+    if (next.op) {
+      this.queue.push(next.op);
+    }
     return { preempt: Boolean(next.op && this.above(next.op, op)), blocked: next.blocked };
   }
   private plan(op: EncounterOperation, stage: EncounterStage, targetId: string): readonly string[] {
     const engine = this.actor(targetId);
-    if (stage.group) return engine.handlerPlan(stage.targetKey ?? actorKey, { group: stage.group });
-    if (stage.property)
+    if (stage.group) {
+      return engine.handlerPlan(stage.targetKey ?? actorKey, { group: stage.group });
+    }
+    if (stage.property) {
       return engine.handlerPlan(stage.targetKey ?? actorKey, { property: stage.property });
+    }
     return [];
   }
   run(maxSteps = 10000): EncounterResult {
-    if (this.running) throw Error('Encounter scheduler reentry');
-    if (!Number.isSafeInteger(maxSteps) || maxSteps < 1) throw Error('Invalid step budget');
-    if (this.setupCount) return { status: 'setup', steps: 0 };
+    if (this.running) {
+      throw Error('Encounter scheduler reentry');
+    }
+    if (!Number.isSafeInteger(maxSteps) || maxSteps < 1) {
+      throw Error('Invalid step budget');
+    }
+    if (this.setupCount) {
+      return { status: 'setup', steps: 0 };
+    }
     let steps = 0;
     let blockedObserved = false;
     this.running = true;
     try {
       while (steps < maxSteps) {
-        if (this.setupCount) return { status: 'setup', steps };
+        if (this.setupCount) {
+          return { status: 'setup', steps };
+        }
         const next = this.takeEligible();
         blockedObserved = blockedObserved || next.blocked;
-        if (next.failed)
+        if (next.failed) {
           return { status: 'error', operation: next.failed, error: next.error, steps };
+        }
         const op = next.op;
         if (!op) {
           const waiting = [...this.#operationStore.values()].find(x => x.state === 'waiting');
@@ -949,7 +1138,9 @@ export class Encounter {
             this.liveCount--;
             steps++;
             this.trace(`Completed atomic ${action.id} ${op.id}`);
-            if (!this.keepCompleted) this.#operationStore.delete(op.id);
+            if (!this.keepCompleted) {
+              this.#operationStore.delete(op.id);
+            }
           } catch (error) {
             op.state = 'failed';
             this.trace(`Failed atomic ${op.id}: ${String(error)}`);
@@ -972,7 +1163,9 @@ export class Encounter {
               op.state = 'completed';
               this.liveCount--;
               this.trace(`Completed ${action.id} ${op.id}`);
-              if (!this.keepCompleted) this.#operationStore.delete(op.id);
+              if (!this.keepCompleted) {
+                this.#operationStore.delete(op.id);
+              }
             } else {
               const stage = action.stages[op.stageIndex],
                 selected = op.targets[stage.slot] ?? [];
@@ -985,8 +1178,9 @@ export class Encounter {
               } else {
                 const targetId = selected[op.targetIndex],
                   engine = this.actor(targetId);
-                if (action.targetValidation === 'per-step')
+                if (action.targetValidation === 'per-step') {
                   this.validateTargets(action, op.source, op.targets);
+                }
                 if (!op.plan) {
                   op.plan = this.plan(op, stage, targetId);
                   op.handlerIndex = 0;
@@ -999,8 +1193,9 @@ export class Encounter {
                     engine.active(handler.owner) &&
                     (!handler.when ||
                       Boolean(this.evaluate(handler.when, op, targetId, handler.owner)))
-                  )
+                  ) {
                     this.execute(op, targetId, handler.owner, handler.effects);
+                  }
                 } else if (!op.applied) {
                   this.execute(op, targetId, '', stage.effects ?? []);
                   op.applied = true;
@@ -1027,10 +1222,13 @@ export class Encounter {
           if (
             (op.state as EncounterOperation['state']) === 'waiting' &&
             this.waitingPolicy === 'halt'
-          )
+          ) {
             return { status: 'waiting', operation: op, steps };
+          }
           if ((op.state as EncounterOperation['state']) === 'cancelled') {
-            if (!this.keepCompleted) this.#operationStore.delete(op.id);
+            if (!this.keepCompleted) {
+              this.#operationStore.delete(op.id);
+            }
             break;
           }
           const eligibilityChanged =
@@ -1039,7 +1237,9 @@ export class Encounter {
           if (this.sequence !== checkpoint.sequence || eligibilityChanged) {
             const priority = this.higherEligible(op);
             blockedObserved = blockedObserved || priority.blocked;
-            if (priority.preempt) preempt = true;
+            if (priority.preempt) {
+              preempt = true;
+            }
           }
         }
         if (op.state === 'executing') {
@@ -1054,10 +1254,13 @@ export class Encounter {
   }
   decide(operationId: string, choice: string) {
     const op = this.#operationStore.get(operationId);
-    if (!op || op.state !== 'waiting' || !op.waiting)
+    if (!op || op.state !== 'waiting' || !op.waiting) {
       throw Error(`Operation not waiting: ${operationId}`);
+    }
     const waiting = op.waiting;
-    if (!waiting.choices.includes(choice)) throw Error(`Invalid choice: ${choice}`);
+    if (!waiting.choices.includes(choice)) {
+      throw Error(`Invalid choice: ${choice}`);
+    }
     op.waiting = undefined;
     op.state = 'executing';
     try {
@@ -1066,8 +1269,9 @@ export class Encounter {
         op.waiting!.remaining.push(...waiting.remaining);
         return;
       }
-      if (op.state === 'executing')
+      if (op.state === 'executing') {
         this.execute(op, waiting.actorId, waiting.owner, waiting.remaining);
+      }
     } catch (e) {
       op.state = 'waiting';
       op.waiting = waiting;
@@ -1076,16 +1280,22 @@ export class Encounter {
     if (op.state === 'executing') {
       op.state = 'suspended';
       this.queue.push(op);
-    } else if (op.state === 'cancelled' && !this.keepCompleted) this.#operationStore.delete(op.id);
+    } else if (op.state === 'cancelled' && !this.keepCompleted) {
+      this.#operationStore.delete(op.id);
+    }
   }
   retry(id: string) {
     const op = this.#operationStore.get(id);
-    if (!op || op.state !== 'failed') throw Error(`Operation not failed: ${id}`);
+    if (!op || op.state !== 'failed') {
+      throw Error(`Operation not failed: ${id}`);
+    }
     op.state = 'suspended';
     this.queue.push(op);
   }
   exportSession(): EncounterSnapshot {
-    if (this.running) throw Error('Cannot save an executing encounter');
+    if (this.running) {
+      throw Error('Cannot save an executing encounter');
+    }
     return {
       version: 1,
       id: this.id,
@@ -1108,44 +1318,55 @@ export class Encounter {
   /** Restore only lightweight encounter execution state. Character engines must be loaded separately. */
   restoreSession(snapshot: EncounterSnapshot) {
     validateSnapshotInput(snapshot, 'Encounter session snapshot');
-    if (this.running || this.#operationStore.size)
+    if (this.running || this.#operationStore.size) {
       throw Error('Restore requires an empty idle encounter');
+    }
     if (
       snapshot?.version !== 1 ||
       snapshot.id !== this.id ||
       !Number.isSafeInteger(snapshot.opSequence) ||
       snapshot.opSequence < 0
-    )
+    ) {
       throw Error('Invalid encounter snapshot');
-    if (JSON.stringify(snapshot.roster) !== JSON.stringify([...this.#characterStore.keys()]))
+    }
+    if (JSON.stringify(snapshot.roster) !== JSON.stringify([...this.#characterStore.keys()])) {
       throw Error('Encounter roster changed');
+    }
     if (
       JSON.stringify(snapshot.groups) !==
       JSON.stringify(Object.fromEntries([...this.#groupStore].map(([id, m]) => [id, [...m]])))
-    )
+    ) {
       throw Error('Encounter groups changed');
-    if (JSON.stringify(snapshot.queueOrder) !== JSON.stringify(this.order))
+    }
+    if (JSON.stringify(snapshot.queueOrder) !== JSON.stringify(this.order)) {
       throw Error('Encounter scheduling policy changed');
-    if ((snapshot.waitingPolicy ?? 'halt') !== this.waitingPolicy)
+    }
+    if ((snapshot.waitingPolicy ?? 'halt') !== this.waitingPolicy) {
       throw Error('Encounter waiting policy changed');
+    }
     if (
       snapshot.maxOperationDepth !== undefined &&
       snapshot.maxOperationDepth !== this.maxOperationDepth
-    )
+    ) {
       throw Error('Encounter operation ancestry limit changed');
-    if ((snapshot.maxAtomicWork ?? 10000) !== this.maxAtomicWork)
+    }
+    if ((snapshot.maxAtomicWork ?? 10000) !== this.maxAtomicWork) {
       throw Error('Encounter atomic work limit changed');
-    if (JSON.stringify(snapshot.queueFilters ?? []) !== JSON.stringify(this.listQueueFilters()))
+    }
+    if (JSON.stringify(snapshot.queueFilters ?? []) !== JSON.stringify(this.listQueueFilters())) {
       throw Error('Encounter queue filters changed');
+    }
     if (
       JSON.stringify(snapshot.actionSignatures) !==
       JSON.stringify(
         Object.fromEntries([...this.#actionStore].map(([id, a]) => [id, ruleFingerprint(a)]))
       )
-    )
+    ) {
       throw Error('Encounter action definitions changed');
-    if (!Array.isArray(snapshot.operations) || snapshot.operations.length > this.maxPending)
+    }
+    if (!Array.isArray(snapshot.operations) || snapshot.operations.length > this.maxPending) {
       throw Error('Invalid encounter operations');
+    }
     const prepared: EncounterOperation[] = [],
       ids = new Set<string>(),
       sequences = new Set<number>();
@@ -1172,15 +1393,18 @@ export class Encounter {
         op.targetIndex < 0 ||
         !Number.isSafeInteger(op.handlerIndex) ||
         op.handlerIndex < 0
-      )
+      ) {
         throw Error('Invalid stored encounter operation');
+      }
       ids.add(op.id);
       sequences.add(op.sequence);
       maximum = Math.max(maximum, op.sequence);
       const action = this.action(op.definition);
       this.validateTargets(action, op.source, op.targets);
       validatePayload(op.payload, op.state === 'setup' ? undefined : action.payloadSchema);
-      if (op.stageIndex > action.stages.length) throw Error('Invalid stored stage cursor');
+      if (op.stageIndex > action.stages.length) {
+        throw Error('Invalid stored stage cursor');
+      }
       if (
         action.transaction === 'atomic' &&
         (op.stageIndex !== 0 ||
@@ -1191,15 +1415,18 @@ export class Encounter {
           op.waiting ||
           op.state === 'waiting' ||
           op.state === 'suspended')
-      )
+      ) {
         throw Error('Atomic action cannot restore a partial cursor');
+      }
       if (
         op.stageIndex < action.stages.length &&
         op.targetIndex > (op.targets[action.stages[op.stageIndex].slot]?.length ?? 0)
-      )
+      ) {
         throw Error('Invalid stored target cursor');
-      if (op.stageIndex === action.stages.length && (op.handlerIndex !== 0 || op.plan))
+      }
+      if (op.stageIndex === action.stages.length && (op.handlerIndex !== 0 || op.plan)) {
         throw Error('Invalid final stage cursor');
+      }
       if (op.plan) {
         const stage = action.stages[op.stageIndex],
           targetId = op.targets[stage.slot]?.[op.targetIndex];
@@ -1207,9 +1434,12 @@ export class Encounter {
           !targetId ||
           op.handlerIndex > op.plan.length ||
           JSON.stringify(op.plan) !== JSON.stringify(this.plan(op, stage, targetId))
-        )
+        ) {
           throw Error('Encounter handler plan changed; refusing unsafe resume');
-      } else if (op.handlerIndex !== 0) throw Error('Handler cursor missing plan');
+        }
+      } else if (op.handlerIndex !== 0) {
+        throw Error('Handler cursor missing plan');
+      }
       if (op.state === 'waiting') {
         const w = op.waiting;
         if (
@@ -1224,22 +1454,34 @@ export class Encounter {
           w.choices.some(x => !Array.isArray(w.effects[x])) ||
           !Array.isArray(w.remaining) ||
           !this.#characterStore.has(w.actorId)
-        )
+        ) {
           throw Error('Invalid pending encounter choice');
-        for (const e of Object.values(w.effects)) validateEffects(e);
+        }
+        for (const e of Object.values(w.effects)) {
+          validateEffects(e);
+        }
         validateEffects(w.remaining);
-      } else if (op.waiting) throw Error('Unexpected decision in encounter snapshot');
-      if (op.plan) op.plan = [...op.plan];
+      } else if (op.waiting) {
+        throw Error('Unexpected decision in encounter snapshot');
+      }
+      if (op.plan) {
+        op.plan = [...op.plan];
+      }
       prepared.push(op);
     }
-    if (maximum > snapshot.opSequence) throw Error('Operation counter behind stored operations');
+    if (maximum > snapshot.opSequence) {
+      throw Error('Operation counter behind stored operations');
+    }
     // All input is validated before mutating the live queue.
     this.sequence = snapshot.opSequence;
     this.liveCount = prepared.length;
     for (const op of prepared) {
       this.#operationStore.set(op.id, op);
-      if (op.state === 'setup') this.setupCount++;
-      else if (op.state === 'ready' || op.state === 'suspended') this.queue.push(op);
+      if (op.state === 'setup') {
+        this.setupCount++;
+      } else if (op.state === 'ready' || op.state === 'suspended') {
+        this.queue.push(op);
+      }
     }
   }
 }

@@ -86,7 +86,9 @@ test('extend adds new ticks to the current duration, preserves inactive effects,
   e.setConditionActive('x', true);
   assert.equal(e.read('ward.potency'), 2);
   assert.equal(e.read('character.speed'), 12);
-  for (let i = 0; i < 6; i++) e.advanceConditions('round');
+  for (let i = 0; i < 6; i++) {
+    e.advanceConditions('round');
+  }
   assert.equal(e.merging.getCondition('x'), undefined);
   assert.equal(e.read('ward.potency'), 0);
   assert.equal(e.read('character.speed'), 10);
@@ -101,7 +103,9 @@ test('replace changes source, resets lifetime and reinstalls effects exactly onc
   assert.equal(e.merging.getCondition('x')?.remaining, 5);
   assert.equal(e.merging.count('ward-group'), 1);
   assert.equal(e.read('character.speed'), 12);
-  for (let i = 0; i < 5; i++) e.advanceConditions('round');
+  for (let i = 0; i < 5; i++) {
+    e.advanceConditions('round');
+  }
   assert.equal(e.read('character.speed'), 10);
   assert.equal(e.read('ward.potency'), 0);
 });

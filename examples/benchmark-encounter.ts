@@ -31,7 +31,7 @@ encounter.registerAction({
   payloadSchema: { amount: 'number' }
 });
 const created = performance.now();
-for (let i = 0; i < operationCount; i++)
+for (let i = 0; i < operationCount; i++) {
   encounter.submit({
     definition: 'transfer',
     source: 'actor_0',
@@ -39,22 +39,28 @@ for (let i = 0; i < operationCount; i++)
     speed: (i % 7) + 1,
     payload: { amount: 1 }
   });
+}
 const submitted = performance.now();
 const snapshot = encounter.exportSession(),
   bytes = new TextEncoder().encode(JSON.stringify(snapshot)).byteLength;
 const result = encounter.run(100000);
 const done = performance.now();
-if (result.status !== 'idle')
+if (result.status !== 'idle') {
   throw Error(`Encounter benchmark failed: ${result.status} ${result.error ?? ''}`);
+}
 let allies = 0,
   enemies = 0;
 for (let i = 0; i < actorCount; i++) {
   const hp = Number(encounter.actor(`actor_${i}`).read('stats.hp'));
-  if (i < 100) allies += hp;
-  else enemies += hp;
+  if (i < 100) {
+    allies += hp;
+  } else {
+    enemies += hp;
+  }
 }
-if (allies !== 500000 + operationCount || enemies !== 500000 - operationCount)
+if (allies !== 500000 + operationCount || enemies !== 500000 - operationCount) {
   throw Error('Benchmark value mismatch');
+}
 console.log(
   JSON.stringify(
     {

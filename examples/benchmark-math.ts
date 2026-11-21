@@ -8,13 +8,14 @@ engine.add({
   id: 'rounded',
   fields: { value: { type: 'number', formula: E('floor', E('div', R('source.value'), C(100))) } }
 });
-for (let i = 0; i < nodes; i++)
+for (let i = 0; i < nodes; i++) {
   engine.add({
     id: `n${i}`,
     fields: {
       value: { type: 'number', formula: E('add', R(i ? `n${i - 1}.value` : 'rounded.value'), C(1)) }
     }
   });
+}
 engine.read(`n${nodes - 1}.value`);
 const original = engine.eval.bind(engine);
 let expressionCalls = 0;

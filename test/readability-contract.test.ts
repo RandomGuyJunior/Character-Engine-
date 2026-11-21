@@ -15,7 +15,9 @@ test('library indexed selection agrees with a straightforward metadata scan', ()
       children: [{ key: 'child', fields: { value: { type: 'number' as const, value: i + 1 } } }]
     }
   }));
-  for (const definition of definitions) library.add(definition);
+  for (const definition of definitions) {
+    library.add(definition);
+  }
 
   for (let category = 0; category < 3; category++) {
     for (let rank = 0; rank < 5; rank++) {

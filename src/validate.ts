@@ -51,12 +51,16 @@ export function validateJson(
 
   while (pending.length) {
     const item = pending.pop();
-    if (++nodes > maxNodes) throw Error(`${label} exceeds JSON size limit`);
+    if (++nodes > maxNodes) {
+      throw Error(`${label} exceeds JSON size limit`);
+    }
 
     if (item === null || typeof item === 'string' || typeof item === 'boolean') {
       continue;
     }
-    if (typeof item === 'number' && Number.isFinite(item)) continue;
+    if (typeof item === 'number' && Number.isFinite(item)) {
+      continue;
+    }
     if (!item || typeof item !== 'object') {
       throw Error(`${label} contains non-JSON data`);
     }
@@ -94,7 +98,9 @@ export function validateExpr(value: unknown): asserts value is Expr {
     if (++nodes > 4096 || depth > 128) {
       throw Error('Expression exceeds complexity limit');
     }
-    if (!object(node)) throw Error('Expression must be an object');
+    if (!object(node)) {
+      throw Error('Expression must be an object');
+    }
 
     const kinds = [
       'const',
@@ -167,63 +173,91 @@ export function validatePayload(
   payload: unknown,
   schema?: Record<string, FieldType>
 ): asserts payload is Record<string, Json> {
-  if (!object(payload)) throw Error('Operation payload must be an object');
+  if (!object(payload)) {
+    throw Error('Operation payload must be an object');
+  }
   validateJson(payload, 'Operation payload');
-  if (!schema) return;
+  if (!schema) {
+    return;
+  }
   for (const [field, type] of Object.entries(schema)) {
-    if (!has(payload, field)) throw Error(`Missing operation payload field: ${field}`);
+    if (!has(payload, field)) {
+      throw Error(`Missing operation payload field: ${field}`);
+    }
     const value = payload[field];
-    if (type !== 'json' && value !== null && typeof value !== type)
+    if (type !== 'json' && value !== null && typeof value !== type) {
       throw Error(`Invalid payload type for ${field}: expected ${type}`);
-    if (!['number', 'string', 'boolean', 'json'].includes(type))
+    }
+    if (!['number', 'string', 'boolean', 'json'].includes(type)) {
       throw Error(`Unknown payload type ${type}`);
+    }
   }
 }
 
 export function validateEffects(effects: unknown, depth = 0): asserts effects is Effect[] {
-  if (depth > 32 || !Array.isArray(effects) || effects.length > 4096)
+  if (depth > 32 || !Array.isArray(effects) || effects.length > 4096) {
     throw Error('Invalid effect list');
+  }
   for (const effect of effects) {
-    if (!object(effect)) throw Error('Effect must be an object');
+    if (!object(effect)) {
+      throw Error('Effect must be an object');
+    }
     switch (effect.kind) {
       case 'payloadSet':
-        if (!nonempty(effect.key)) throw Error('PayloadSet needs a key');
+        if (!nonempty(effect.key)) {
+          throw Error('PayloadSet needs a key');
+        }
         validateExpr(effect.value);
         break;
       case 'fieldSet':
       case 'fieldAdd':
         validateExpr(effect.path);
         validateExpr(effect.value);
-        if (effect.actor !== undefined && effect.actor !== 'source' && effect.actor !== 'target')
+        if (effect.actor !== undefined && effect.actor !== 'source' && effect.actor !== 'target') {
           throw Error('Invalid effect actor');
+        }
         break;
       case 'activate':
         validateExpr(effect.property);
         if (
           typeof effect.active !== 'boolean' ||
           (effect.actor !== undefined && effect.actor !== 'source' && effect.actor !== 'target')
-        )
+        ) {
           throw Error('Invalid activation effect');
+        }
         break;
       case 'submit': {
-        if (!nonempty(effect.definition)) throw Error('Submission needs a definition');
+        if (!nonempty(effect.definition)) {
+          throw Error('Submission needs a definition');
+        }
         validateExpr(effect.source);
         validateExpr(effect.target);
         validateExpr(effect.speed);
-        if (!object(effect.payload)) throw Error('Submission needs a payload');
-        for (const x of Object.values(effect.payload)) validateExpr(x);
+        if (!object(effect.payload)) {
+          throw Error('Submission needs a payload');
+        }
+        for (const x of Object.values(effect.payload)) {
+          validateExpr(x);
+        }
         break;
       }
       case 'submitTargets': {
-        if (!nonempty(effect.definition) || !object(effect.targets) || !object(effect.payload))
+        if (!nonempty(effect.definition) || !object(effect.targets) || !object(effect.payload)) {
           throw Error('Invalid multi-target submission');
+        }
         validateExpr(effect.source);
         validateExpr(effect.speed);
         for (const entries of Object.values(effect.targets)) {
-          if (!Array.isArray(entries)) throw Error('Submission targets must be arrays');
-          for (const value of entries) validateExpr(value);
+          if (!Array.isArray(entries)) {
+            throw Error('Submission targets must be arrays');
+          }
+          for (const value of entries) {
+            validateExpr(value);
+          }
         }
-        for (const value of Object.values(effect.payload)) validateExpr(value);
+        for (const value of Object.values(effect.payload)) {
+          validateExpr(value);
+        }
         break;
       }
       case 'decision': {
@@ -233,27 +267,38 @@ export function validateEffects(effects: unknown, depth = 0): asserts effects is
           !effect.choices.length ||
           !effect.choices.every(nonempty) ||
           new Set(effect.choices).size !== effect.choices.length
-        )
+        ) {
           throw Error('Invalid decision choices');
-        if (!object(effect.onChoice)) throw Error('Invalid decision effects');
+        }
+        if (!object(effect.onChoice)) {
+          throw Error('Invalid decision effects');
+        }
         for (const c of effect.choices) {
-          if (!has(effect.onChoice, c)) throw Error(`Missing decision branch: ${c}`);
+          if (!has(effect.onChoice, c)) {
+            throw Error(`Missing decision branch: ${c}`);
+          }
           validateEffects(effect.onChoice[c], depth + 1);
         }
         break;
       }
       case 'applyCondition': {
-        if (!nonempty(effect.definition)) throw Error('Condition effect needs a definition');
+        if (!nonempty(effect.definition)) {
+          throw Error('Condition effect needs a definition');
+        }
         validateExpr(effect.id);
-        if (effect.source !== undefined) validateExpr(effect.source);
-        if (effect.actor !== undefined && effect.actor !== 'source' && effect.actor !== 'target')
+        if (effect.source !== undefined) {
+          validateExpr(effect.source);
+        }
+        if (effect.actor !== undefined && effect.actor !== 'source' && effect.actor !== 'target') {
           throw Error('Invalid condition actor');
+        }
         break;
       }
       case 'tickConditions': {
         validateExpr(effect.event);
-        if (effect.actor !== undefined && effect.actor !== 'source' && effect.actor !== 'target')
+        if (effect.actor !== undefined && effect.actor !== 'source' && effect.actor !== 'target') {
           throw Error('Invalid condition clock actor');
+        }
         break;
       }
       case 'cancel':
@@ -268,34 +313,49 @@ export function validateEffects(effects: unknown, depth = 0): asserts effects is
  * or cloning on every event firing, keeping dispatch hot paths minimal.
  */
 export function validateSelector(selector: unknown): asserts selector is Selector {
-  if (!object(selector) || !object(selector.where)) throw Error('Invalid selector');
+  if (!object(selector) || !object(selector.where)) {
+    throw Error('Invalid selector');
+  }
   const fields = selector.fields;
-  if (fields !== undefined && !object(fields)) throw Error('Invalid selector fields');
-  if (selector.activeOnly !== undefined && typeof selector.activeOnly !== 'boolean')
+  if (fields !== undefined && !object(fields)) {
+    throw Error('Invalid selector fields');
+  }
+  if (selector.activeOnly !== undefined && typeof selector.activeOnly !== 'boolean') {
     throw Error('Invalid selector activeOnly policy');
+  }
   for (const entries of [selector.where, ...(fields ? [fields] : [])]) {
-    if (Object.keys(entries).length > 256) throw Error('Selector exceeds field limit');
+    if (Object.keys(entries).length > 256) {
+      throw Error('Selector exceeds field limit');
+    }
     for (const [key, value] of Object.entries(entries)) {
-      if (!nonempty(key) || key === '__proto__' || key === 'constructor' || key === 'prototype')
+      if (!nonempty(key) || key === '__proto__' || key === 'constructor' || key === 'prototype') {
         throw Error('Invalid selector field name');
+      }
       if (
         value !== null &&
         typeof value !== 'string' &&
         typeof value !== 'boolean' &&
         !(typeof value === 'number' && Number.isFinite(value))
-      )
+      ) {
         throw Error('Selector comparisons require scalar values');
+      }
     }
   }
 }
 export function validateCommands(value: unknown): asserts value is Command[] {
-  if (!Array.isArray(value) || value.length > 4096) throw Error('Invalid event command list');
+  if (!Array.isArray(value) || value.length > 4096) {
+    throw Error('Invalid event command list');
+  }
   for (const command of value) {
-    if (!object(command)) throw Error('Event command must be an object');
+    if (!object(command)) {
+      throw Error('Event command must be an object');
+    }
     switch (command.kind) {
       case 'set':
       case 'add':
-        if (!nonempty(command.path)) throw Error('Command needs a field path');
+        if (!nonempty(command.path)) {
+          throw Error('Command needs a field path');
+        }
         validateExpr(command.value);
         break;
       case 'activate':
@@ -303,19 +363,23 @@ export function validateCommands(value: unknown): asserts value is Command[] {
           !nonempty(command.property) ||
           typeof command.active !== 'boolean' ||
           (command.reason !== undefined && !nonempty(command.reason))
-        )
+        ) {
           throw Error('Invalid activation command');
+        }
         break;
       case 'event':
-        if (!nonempty(command.id)) throw Error('Event command needs an ID');
+        if (!nonempty(command.id)) {
+          throw Error('Event command needs an ID');
+        }
         break;
       case 'instantiate':
         if (
           !nonempty(command.definition) ||
           !nonempty(command.instance) ||
           (command.parent !== undefined && !nonempty(command.parent))
-        )
+        ) {
           throw Error('Invalid instantiate command');
+        }
         break;
       case 'operation': {
         const input = command.input;
@@ -327,15 +391,18 @@ export function validateCommands(value: unknown): asserts value is Command[] {
           typeof input.speed !== 'number' ||
           !Number.isFinite(input.speed) ||
           (input.id !== undefined && !nonempty(input.id))
-        )
+        ) {
           throw Error('Invalid operation command');
+        }
         validatePayload(input.payload);
         break;
       }
       case 'selectSet':
       case 'selectAdd':
         validateSelector(command.selector);
-        if (!nonempty(command.field)) throw Error('Selection command needs a field name');
+        if (!nonempty(command.field)) {
+          throw Error('Selection command needs a field name');
+        }
         validateExpr(command.value);
         break;
       default:
@@ -354,16 +421,24 @@ const triggerTests = new Set([
   'crossesBelow'
 ]);
 function validateEventTrigger(input: unknown, manual: boolean): void {
-  if (!object(input)) throw Error('Invalid event trigger');
-  if (input.kind === 'manual' && manual) return;
-  if (input.kind !== 'field' || !nonempty(input.path) || !triggerTests.has(String(input.test)))
+  if (!object(input)) {
+    throw Error('Invalid event trigger');
+  }
+  if (input.kind === 'manual' && manual) {
+    return;
+  }
+  if (input.kind !== 'field' || !nonempty(input.path) || !triggerTests.has(String(input.test))) {
     throw Error('Invalid field event trigger');
-  if (input.value !== undefined) validateJson(input.value, 'Event threshold');
+  }
+  if (input.value !== undefined) {
+    validateJson(input.value, 'Event threshold');
+  }
   if (
     ['becomes', 'crossesAbove', 'crossesBelow'].includes(String(input.test)) &&
     input.value === undefined
-  )
+  ) {
     throw Error('Event threshold is required');
+  }
 }
 export function validateEventSpec(spec: unknown): asserts spec is EventSpec {
   if (
@@ -371,19 +446,27 @@ export function validateEventSpec(spec: unknown): asserts spec is EventSpec {
     !nonempty(spec.id) ||
     !Array.isArray(spec.triggers) ||
     spec.triggers.length > 4096
-  )
+  ) {
     throw Error('Invalid event specification');
-  for (const trigger of spec.triggers) validateEventTrigger(trigger, true);
-  if (spec.actions !== undefined) validateCommands(spec.actions);
+  }
+  for (const trigger of spec.triggers) {
+    validateEventTrigger(trigger, true);
+  }
+  if (spec.actions !== undefined) {
+    validateCommands(spec.actions);
+  }
   const policy = spec.policy;
   if (policy !== undefined) {
-    if (!object(policy)) throw Error('Invalid event firing policy');
+    if (!object(policy)) {
+      throw Error('Invalid event firing policy');
+    }
     switch (policy.kind) {
       case 'every':
         break;
       case 'everyN':
-        if (!Number.isSafeInteger(policy.n) || (policy.n as number) < 1)
+        if (!Number.isSafeInteger(policy.n) || (policy.n as number) < 1) {
           throw Error('everyN must be a positive safe integer');
+        }
         break;
       case 'magnitude':
         if (
@@ -391,8 +474,9 @@ export function validateEventSpec(spec: unknown): asserts spec is EventSpec {
           !Number.isFinite(policy.n) ||
           policy.n <= 0 ||
           !nonempty(policy.path)
-        )
+        ) {
           throw Error('Invalid event magnitude policy');
+        }
         break;
       case 'rearm':
         validateEventTrigger(policy.rearm, false);
@@ -409,8 +493,9 @@ export function validateEventHandlerSpec(spec: unknown): asserts spec is EventHa
     !nonempty(spec.event) ||
     !nonempty(spec.owner) ||
     (spec.order !== undefined && (typeof spec.order !== 'number' || !Number.isFinite(spec.order)))
-  )
+  ) {
     throw Error('Invalid event handler registration');
+  }
   validateCommands(spec.actions);
 }
 
@@ -432,36 +517,59 @@ export function validateSnapshotInput(
   let nodes = 0;
   while (stack.length) {
     const current = stack.pop()!;
-    if (++nodes > maxNodes) throw Error(label + ' exceeds node limit');
-    if (current.depth > maxDepth) throw Error(label + ' exceeds nesting limit');
+    if (++nodes > maxNodes) {
+      throw Error(label + ' exceeds node limit');
+    }
+    if (current.depth > maxDepth) {
+      throw Error(label + ' exceeds nesting limit');
+    }
     const item = current.value;
-    if (item === undefined || item === null || typeof item === 'boolean') continue;
+    if (item === undefined || item === null || typeof item === 'boolean') {
+      continue;
+    }
     if (typeof item === 'string') {
-      if (item.length > 1_000_000) throw Error(label + ' contains oversized string');
+      if (item.length > 1_000_000) {
+        throw Error(label + ' contains oversized string');
+      }
       continue;
     }
     if (typeof item === 'number') {
-      if (!Number.isFinite(item)) throw Error(label + ' contains nonfinite number');
+      if (!Number.isFinite(item)) {
+        throw Error(label + ' contains nonfinite number');
+      }
       continue;
     }
-    if (!item || typeof item !== 'object') throw Error(label + ' contains unsupported data');
-    if (seen.has(item)) throw Error(label + ' contains a cycle or repeated object');
+    if (!item || typeof item !== 'object') {
+      throw Error(label + ' contains unsupported data');
+    }
+    if (seen.has(item)) {
+      throw Error(label + ' contains a cycle or repeated object');
+    }
     seen.add(item);
     if (Array.isArray(item)) {
-      if (item.length > maxNodes) throw Error(label + ' contains oversized array');
-      for (let i = 0; i < item.length; i++)
+      if (item.length > maxNodes) {
+        throw Error(label + ' contains oversized array');
+      }
+      for (let i = 0; i < item.length; i++) {
         stack.push({ value: item[i], depth: current.depth + 1 });
+      }
       continue;
     }
     const proto = Object.getPrototypeOf(item);
-    if (proto !== Object.prototype && proto !== null)
+    if (proto !== Object.prototype && proto !== null) {
       throw Error(label + ' contains unsupported prototype');
+    }
     const keys = Object.keys(item);
-    if (keys.length > maxNodes) throw Error(label + ' contains oversized object');
+    if (keys.length > maxNodes) {
+      throw Error(label + ' contains oversized object');
+    }
     for (const key of keys) {
-      if (key === '__proto__' || key === 'constructor' || key === 'prototype')
+      if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
         throw Error(label + ' contains unsafe object key');
-      if (key.length > 1000) throw Error(label + ' contains oversized key');
+      }
+      if (key.length > 1000) {
+        throw Error(label + ' contains oversized key');
+      }
       stack.push({ value: (item as Record<string, unknown>)[key], depth: current.depth + 1 });
     }
   }

@@ -41,7 +41,9 @@ test('snapshot preflight rejects cycles, custom prototypes, unsafe keys and func
 test('snapshot preflight rejects extreme depth and oversized primitive data without recursion', () => {
   const nested: any = {};
   let node = nested;
-  for (let i = 0; i < 140; i++) node = node.next = {};
+  for (let i = 0; i < 140; i++) {
+    node = node.next = {};
+  }
   assert.throws(() => validateSnapshotInput(nested), /nesting limit/);
   assert.throws(() => validateSnapshotInput({ x: 'x'.repeat(1_000_001) }), /oversized string/);
   assert.throws(() => validateSnapshotInput({ x: Infinity }), /nonfinite number/);
@@ -103,7 +105,9 @@ test('Encounter snapshot depth limit rejects malicious nested payload without mu
   copy.registerAction({ id: 'noop', targets: [{ id: 'one', min: 1, max: 1 }], stages: [] });
   let depth: any = {};
   const inner = depth;
-  for (let i = 0; i < 135; i++) depth = depth.value = {};
+  for (let i = 0; i < 135; i++) {
+    depth = depth.value = {};
+  }
   (snapshot as any).unsafe = inner;
   assert.throws(() => copy.restoreSession(snapshot), /nesting limit/);
   assert.equal(copy.operations.size, 0);

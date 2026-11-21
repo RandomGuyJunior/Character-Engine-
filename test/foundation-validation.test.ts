@@ -35,7 +35,9 @@ test('reject malformed event policies before binding any triggers', () => {
   ];
   const e = make();
   const previous = e.revision;
-  for (const bad of invalid) assert.throws(() => e.registerEvent(bad));
+  for (const bad of invalid) {
+    assert.throws(() => e.registerEvent(bad));
+  }
   assert.equal(e.events.size, 0);
   assert.equal(e.revision, previous);
   assert.equal(e.read('actor.hp'), 10);

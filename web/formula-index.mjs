@@ -18,8 +18,11 @@ function lowerBound(rows, prefix) {
     hi = rows.length;
   while (lo < hi) {
     const mid = (lo + hi) >>> 1;
-    if (rows[mid].key < prefix) lo = mid + 1;
-    else hi = mid;
+    if (rows[mid].key < prefix) {
+      lo = mid + 1;
+    } else {
+      hi = mid;
+    }
   }
   return lo;
 }
@@ -43,7 +46,9 @@ export class FormulaSuggestionIndex {
   load(engine, characterId) {
     this.properties.clear();
     this.characterId = characterId;
-    for (const id of engine.propertyIds()) this.capture(engine, id);
+    for (const id of engine.propertyIds()) {
+      this.capture(engine, id);
+    }
     this.reindex();
   }
   capture(engine, id) {
@@ -71,11 +76,18 @@ export class FormulaSuggestionIndex {
           'property.field.remove',
           'property.field.rename'
         ].includes(edit.kind)
-      )
+      ) {
         changed.add(edit.kind === 'property.add' ? edit.property?.id : edit.id);
+      }
     }
-    if (!changed.size) return false;
-    for (const id of changed) if (id) this.capture(engine, id);
+    if (!changed.size) {
+      return false;
+    }
+    for (const id of changed) {
+      if (id) {
+        this.capture(engine, id);
+      }
+    }
     this.reindex();
     return true;
   }
@@ -104,8 +116,9 @@ export class FormulaSuggestionIndex {
         };
         rows.push({ ...entry, key: normalize(displayed) });
         // ID-based references are always available, including duplicate names.
-        if (normalize(displayed) !== normalize(stable))
+        if (normalize(displayed) !== normalize(stable)) {
           rows.push({ ...entry, path: stable, key: normalize(stable) });
+        }
       }
     }
     rows.sort((a, b) =>
@@ -129,7 +142,9 @@ export class FormulaSuggestionIndex {
   /** Return the readable alias only when it roundtrips to this exact stable ID. */
   safeAlias(id) {
     const property = this.properties.get(id);
-    if (!property) return false;
+    if (!property) {
+      return false;
+    }
     const name = normalize(property.name);
     return (
       !reserved.has(name) &&
@@ -140,14 +155,18 @@ export class FormulaSuggestionIndex {
   }
   formatReference(id, field = 'value') {
     const property = this.properties.get(id);
-    if (!property) return formatName(id) + (field === 'value' ? '' : '.' + field);
+    if (!property) {
+      return formatName(id) + (field === 'value' ? '' : '.' + field);
+    }
     const prefix = this.safeAlias(id) ? formatName(property.name) : formatName(id);
     return prefix + (field === 'value' ? '' : '.' + field);
   }
   /** O(log N + requested matches), no Engine reads and no rebuilding. */
   search(prefix, limit = 10) {
     const key = normalize(prefix).trim();
-    if (!key) return [];
+    if (!key) {
+      return [];
+    }
     const out = [],
       seen = new Set();
     // Use lexical code-point ordering both here and in the binary search.
@@ -155,9 +174,13 @@ export class FormulaSuggestionIndex {
     let index = lowerBound(rows, key);
     while (index < rows.length && out.length < limit) {
       const item = rows[index++];
-      if (!item.key.startsWith(key)) break;
+      if (!item.key.startsWith(key)) {
+        break;
+      }
       const identity = item.id + '\u0000' + item.field;
-      if (seen.has(identity)) continue;
+      if (seen.has(identity)) {
+        continue;
+      }
       seen.add(identity);
       out.push({ path: item.path, label: item.label, id: item.id, field: item.field });
     }

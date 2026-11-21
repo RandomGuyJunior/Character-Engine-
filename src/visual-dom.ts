@@ -50,17 +50,25 @@ export class DOMComposition implements CompositionHost {
             ? document.createElementNS(svgNamespace, node.tag)
             : document.createElement(node.tag);
         el.setAttribute('data-visual-id', node.id);
-        if (node.text !== undefined) el.textContent = node.text;
+        if (node.text !== undefined) {
+          el.textContent = node.text;
+        }
         for (const className of node.classes ?? []) {
-          if (!/^[a-zA-Z_][a-zA-Z0-9_-]*$/.test(className)) throw Error('Unsafe visual class');
+          if (!/^[a-zA-Z_][a-zA-Z0-9_-]*$/.test(className)) {
+            throw Error('Unsafe visual class');
+          }
           el.classList.add(className);
         }
         for (const [key, value] of Object.entries(node.attributes ?? {})) {
-          if (!safeAttr(key, value)) throw Error('Unsafe visual attribute ' + key);
+          if (!safeAttr(key, value)) {
+            throw Error('Unsafe visual attribute ' + key);
+          }
           el.setAttribute(key, value);
         }
         for (const [key, value] of Object.entries(node.styles ?? {})) {
-          if (!safeName.test(key) || !safeCss(value)) throw Error('Unsafe visual style');
+          if (!safeName.test(key) || !safeCss(value)) {
+            throw Error('Unsafe visual style');
+          }
           (el as HTMLElement).style.setProperty(key, value);
         }
         this.elements.set(node.id, el);
@@ -70,7 +78,9 @@ export class DOMComposition implements CompositionHost {
         const container = node.parent ? this.elements.get(node.parent)! : root;
         container.appendChild(target);
       }
-      for (const patch of buffered) this.patch(patch);
+      for (const patch of buffered) {
+        this.patch(patch);
+      }
       for (const trigger of runtime.triggers.values()) {
         const element = this.elements.get(trigger.node)!;
         const listener = (event: Event) => {
@@ -78,8 +88,9 @@ export class DOMComposition implements CompositionHost {
             trigger.event === 'keydown' &&
             trigger.key &&
             (event as KeyboardEvent).key !== trigger.key
-          )
+          ) {
             return;
+          }
           this.runtime.dispatch(trigger.node, trigger.event, (event as KeyboardEvent).key);
         };
         element.addEventListener(trigger.event, listener);
@@ -93,16 +104,24 @@ export class DOMComposition implements CompositionHost {
       this.runtime = runtime;
     } catch (error) {
       runtime.dispose();
-      for (const undo of this.listeners) undo();
-      for (const el of this.elements.values()) el.remove();
+      for (const undo of this.listeners) {
+        undo();
+      }
+      for (const el of this.elements.values()) {
+        el.remove();
+      }
       this.elements.clear();
       throw error;
     }
   }
   patch(change: RenderPatch): void {
-    if (this.disposed) return;
+    if (this.disposed) {
+      return;
+    }
     const element = this.elements.get(change.target.node);
-    if (!element) return;
+    if (!element) {
+      return;
+    }
     const { kind, name } = change.target,
       value = change.value;
     switch (kind) {
@@ -110,35 +129,47 @@ export class DOMComposition implements CompositionHost {
         element.textContent = value;
         break;
       case 'attribute':
-        if (!name || !safeAttr(name, value)) throw Error('Unsafe bound visual attribute');
-        if (value === '') element.removeAttribute(name);
-        else element.setAttribute(name, value);
+        if (!name || !safeAttr(name, value)) {
+          throw Error('Unsafe bound visual attribute');
+        }
+        if (value === '') {
+          element.removeAttribute(name);
+        } else {
+          element.setAttribute(name, value);
+        }
         break;
       case 'style':
-        if (!name || !safeName.test(name) || !safeCss(value))
+        if (!name || !safeName.test(name) || !safeCss(value)) {
           throw Error('Unsafe bound visual style');
+        }
         (element as HTMLElement).style.setProperty(name, value);
         break;
       case 'class':
-        if (!name || !/^[a-zA-Z_][a-zA-Z0-9_-]*$/.test(name))
+        if (!name || !/^[a-zA-Z_][a-zA-Z0-9_-]*$/.test(name)) {
           throw Error('Unsafe bound visual class');
+        }
         element.classList.toggle(name, value !== '' && value !== 'false' && value !== '0');
         break;
     }
   }
   play(track: VisualTrack, delay: number): void {
-    if (this.disposed) return;
+    if (this.disposed) {
+      return;
+    }
     const node = this.elements.get(track.node);
-    if (!node) return;
+    if (!node) {
+      return;
+    }
     this.animations.get(track.id)?.cancel();
     if (this.spec.reducedMotion) {
       const final = track.keyframes.at(-1);
-      if (final)
+      if (final) {
         for (const [key, value] of Object.entries(final)) {
           if (key === 'opacity' || key === 'transform' || key === 'filter') {
             (node as HTMLElement).style.setProperty(key, String(value));
           }
         }
+      }
       return;
     }
     const animation = node.animate(track.keyframes as Keyframe[], {
@@ -154,22 +185,34 @@ export class DOMComposition implements CompositionHost {
   }
   control(track: string, operation: 'pause' | 'reverse' | 'cancel'): void {
     const animation = this.animations.get(track);
-    if (!animation) return;
-    if (operation === 'pause') animation.pause();
-    else if (operation === 'reverse') animation.reverse();
-    else {
+    if (!animation) {
+      return;
+    }
+    if (operation === 'pause') {
+      animation.pause();
+    } else if (operation === 'reverse') {
+      animation.reverse();
+    } else {
       animation.cancel();
       this.animations.delete(track);
     }
   }
   dispose(): void {
-    if (this.disposed) return;
+    if (this.disposed) {
+      return;
+    }
     this.disposed = true;
-    for (const remove of this.listeners) remove();
-    for (const animation of this.animations.values()) animation.cancel();
+    for (const remove of this.listeners) {
+      remove();
+    }
+    for (const animation of this.animations.values()) {
+      animation.cancel();
+    }
     this.animations.clear();
     this.runtime.dispose();
-    for (const node of this.elements.values()) node.remove();
+    for (const node of this.elements.values()) {
+      node.remove();
+    }
     this.elements.clear();
   }
 }

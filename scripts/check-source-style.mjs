@@ -21,28 +21,43 @@ async function visit(directory) {
       await visit(path);
       continue;
     }
-    if (!entry.isFile() || !extensions.has(entry.name.split('.').at(-1))) continue;
+    if (!entry.isFile() || !extensions.has(entry.name.split('.').at(-1))) {
+      continue;
+    }
 
     const label = relative('.', path).replaceAll('\\', '/');
     const source = await readFile(path, 'utf8');
     scanned++;
-    if (!source.endsWith('\n')) problems.push(label + ': missing final newline');
+    if (!source.endsWith('\n')) {
+      problems.push(label + ': missing final newline');
+    }
 
     const lines = source.split('\n');
     for (let index = 0; index < lines.length; index++) {
       const line = lines[index],
         where = label + ':' + (index + 1);
-      if (line.endsWith(' ') || line.endsWith('\t')) problems.push(where + ': trailing whitespace');
-      if (line.startsWith('\t')) problems.push(where + ': tab indentation');
-      if (line.includes('\r')) problems.push(where + ': CRLF line ending');
-      if (/^(<<<<<<< |=======\s*$|>>>>>>> )/.test(line))
+      if (line.endsWith(' ') || line.endsWith('\t')) {
+        problems.push(where + ': trailing whitespace');
+      }
+      if (line.startsWith('\t')) {
+        problems.push(where + ': tab indentation');
+      }
+      if (line.includes('\r')) {
+        problems.push(where + ': CRLF line ending');
+      }
+      if (/^(<<<<<<< |=======\s*$|>>>>>>> )/.test(line)) {
         problems.push(where + ': unresolved merge conflict marker');
-      if (line.length > 140) oversized.push({ file: label, line: index + 1, length: line.length });
+      }
+      if (line.length > 140) {
+        oversized.push({ file: label, line: index + 1, length: line.length });
+      }
     }
   }
 }
 
-for (const root of roots) await visit(root);
+for (const root of roots) {
+  await visit(root);
+}
 console.log('Source hygiene: ' + scanned + ' TypeScript/JavaScript files');
 console.log(
   'Long lines (>140 columns): ' +
@@ -54,7 +69,9 @@ if (oversized.length) {
   console.log('Files with long lines: ' + most.join(', '));
 }
 if (problems.length) {
-  for (const problem of problems) console.error(problem);
+  for (const problem of problems) {
+    console.error(problem);
+  }
   process.exitCode = 1;
 } else {
   console.log('No whitespace, line-ending or conflict-marker violations');

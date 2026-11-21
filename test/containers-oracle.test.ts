@@ -7,8 +7,11 @@ const value = (n: number) => ({ type: 'number' as const, value: n });
 function oracle(engine: Engine, id: string): number {
   const node = engine.require(id);
   let sum = Number(node.fields.mass?.value ?? 0);
-  if (node.fields.include?.value !== false)
-    for (const child of node.children) sum += oracle(engine, child);
+  if (node.fields.include?.value !== false) {
+    for (const child of node.children) {
+      sum += oracle(engine, child);
+    }
+  }
   return sum;
 }
 test('randomized container changes match a slow independent hierarchy oracle', () => {
@@ -64,14 +67,16 @@ test('randomized container changes match a slow independent hierarchy oracle', (
       const destination = random() < 0.5 ? 'left' : 'right';
       const current = engine.require(target).parent;
       const decision = store.canMove(target, destination);
-      if (decision.accepted) engine.move(target, destination);
-      else {
+      if (decision.accepted) {
+        engine.move(target, destination);
+      } else {
         assert.throws(() => engine.move(target, destination), /Container rejected/);
         assert.equal(engine.require(target).parent, current);
       }
     }
-    for (const id of ['root', 'left', 'right', target])
+    for (const id of ['root', 'left', 'right', target]) {
       assert.equal(store.total(id, 'mass'), oracle(engine, id), 'step ' + i + ' ' + id);
+    }
   }
   store.dispose();
 });

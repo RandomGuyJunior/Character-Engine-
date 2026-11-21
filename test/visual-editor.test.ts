@@ -107,7 +107,9 @@ test('bounded history, notifications, idempotent edits, retained redo semantics'
   const off = e.subscribe(() => changes++);
   assert.equal(e.update('nodes', 'svg', { text: 'Root' }), true);
   assert.equal(e.update('nodes', 'svg', { text: 'Root' }), false);
-  for (let i = 0; i < 5; i++) e.update('nodes', 'svg', { text: String(i) });
+  for (let i = 0; i < 5; i++) {
+    e.update('nodes', 'svg', { text: String(i) });
+  }
   assert.equal(e.historySize, 3);
   assert.equal(changes, 6);
   assert.ok(e.undo());
@@ -122,7 +124,9 @@ test('bounded history, notifications, idempotent edits, retained redo semantics'
 test('5000 consecutive edits use bounded structural history and never mutate character engine', () => {
   const e = new CompositionEditor(initial(), { maxHistory: 10 });
   const original = e.snapshot;
-  for (let i = 0; i < 5000; i++) e.update('nodes', 'path', { text: String(i) });
+  for (let i = 0; i < 5000; i++) {
+    e.update('nodes', 'path', { text: String(i) });
+  }
   assert.equal(e.historySize, 10);
   assert.equal(original.nodes[1].text, undefined);
   assert.equal(e.snapshot.nodes[1].text, '4999');

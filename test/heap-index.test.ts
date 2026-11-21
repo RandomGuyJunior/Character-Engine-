@@ -87,7 +87,9 @@ test('standalone Engine operation revisions and cancellations retain stable Spee
   for (let i = 0; i < 900; i++) {
     const id = 'op_test_' + (next() % 600);
     const row = expected.get(id);
-    if (!row) continue;
+    if (!row) {
+      continue;
+    }
     if (i % 9 === 0) {
       engine.cancelOperation(id);
       expected.delete(id);
@@ -137,7 +139,9 @@ test('Encounter revisions and cancellations retain stable Speed ordering', async
   for (let i = 0; i < 500; i++) {
     const id = 'enc_test_' + (next() % 300);
     const row = expected.get(id);
-    if (!row) continue;
+    if (!row) {
+      continue;
+    }
     if (i % 11 === 0) {
       encounter.cancel(id);
       expected.delete(id);

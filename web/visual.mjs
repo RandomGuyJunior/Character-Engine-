@@ -8,8 +8,12 @@ const stage = $('stage'),
   svg = $('ornament');
 const svgEl = (name, attributes = {}, parent) => {
   const node = document.createElementNS(ns, name);
-  for (const [k, v] of Object.entries(attributes)) node.setAttribute(k, String(v));
-  if (parent) parent.append(node);
+  for (const [k, v] of Object.entries(attributes)) {
+    node.setAttribute(k, String(v));
+  }
+  if (parent) {
+    parent.append(node);
+  }
   return node;
 };
 
@@ -218,7 +222,9 @@ function geometry() {
   renderAll();
 }
 function apply(id, time) {
-  if (!drawing[id]) return;
+  if (!drawing[id]) {
+    return;
+  }
   const v = visual.view(id, time),
     g = drawing[id];
   if (id.startsWith('path-')) {
@@ -236,16 +242,21 @@ function apply(id, time) {
       g.spark.setAttribute('cx', String(p.x));
       g.spark.setAttribute('cy', String(p.y));
       g.spark.setAttribute('opacity', '1');
-    } else g.spark.setAttribute('opacity', '0');
+    } else {
+      g.spark.setAttribute('opacity', '0');
+    }
   }
   if (id === 'core-circle') {
     const visible = v.visible && v.progress > 0;
-    for (let i = 0; i < g.arcs.length; i++)
+    for (let i = 0; i < g.arcs.length; i++) {
       g.arcs[i].style.strokeDashoffset = String(1 - Math.min(1, Math.max(0, v.progress * 4 - i)));
+    }
     g.ring.style.opacity = visible ? '1' : '0';
     g.ring.setAttribute('transform', `rotate(${v.phase * 360} ${g.center.x} ${g.center.y})`);
   }
-  if (id === 'binding-chains') g.chains.style.opacity = v.visible ? String(v.progress) : '0';
+  if (id === 'binding-chains') {
+    g.chains.style.opacity = v.visible ? String(v.progress) : '0';
+  }
   if (id === 'break-seal') {
     const el = $('seal-button');
     el.classList.toggle('finished', v.completed);
@@ -267,8 +278,9 @@ function renderAll() {
     'core-circle',
     'binding-chains',
     'break-seal'
-  ])
+  ]) {
     apply(id, currentTime);
+  }
   updateStatus();
 }
 function updateStatus() {
@@ -277,17 +289,25 @@ function updateStatus() {
     `Core progress: ${engine.read('core.progression')}\nBound: ${engine.read('core.bound')}\nAwakened: ${engine.read('core.awakened')}\nCharacter revision: ${engine.revision}`;
 }
 function schedule() {
-  if (raf || document.hidden) return;
+  if (raf || document.hidden) {
+    return;
+  }
   raf = requestAnimationFrame(frame);
 }
 function frame(time) {
   raf = 0;
   currentTime = Math.max(currentTime, time);
   visual.sync(currentTime);
-  for (const id of visual.takeDirty()) apply(id, currentTime);
+  for (const id of visual.takeDirty()) {
+    apply(id, currentTime);
+  }
   const animating = visual.animated(currentTime);
-  for (const id of animating) apply(id, currentTime);
-  if (animating.length) schedule();
+  for (const id of animating) {
+    apply(id, currentTime);
+  }
+  if (animating.length) {
+    schedule();
+  }
 }
 engine.subscribeChanges(() => {
   updateStatus();
@@ -323,18 +343,25 @@ for (const [name, id] of [
   ['details', 'tab-details']
 ]) {
   $(id).addEventListener('click', () => {
-    for (const tab of ['core', 'details']) $('tab-' + tab).classList.toggle('active', tab === name);
+    for (const tab of ['core', 'details']) {
+      $('tab-' + tab).classList.toggle('active', tab === name);
+    }
     $('details').classList.toggle('hidden', name !== 'details');
     $('heading').textContent = name === 'core' ? 'The Ember Path' : 'Visual and character state';
   });
 }
-if ('ResizeObserver' in window) new ResizeObserver(() => geometry()).observe(stage);
-else window.addEventListener('resize', geometry, { passive: true });
+if ('ResizeObserver' in window) {
+  new ResizeObserver(() => geometry()).observe(stage);
+} else {
+  window.addEventListener('resize', geometry, { passive: true });
+}
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && raf) {
     cancelAnimationFrame(raf);
     raf = 0;
-  } else schedule();
+  } else {
+    schedule();
+  }
 });
 $('reduced').setAttribute('aria-pressed', String(reducedMotion));
 $('reduced').textContent = reducedMotion ? 'Enable motion' : 'Reduce motion';

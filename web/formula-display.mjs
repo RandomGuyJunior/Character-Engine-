@@ -20,8 +20,12 @@ const binarySymbols = Object.freeze({
 });
 
 export function formatFormula(formula, engine, suggestionIndex) {
-  if (!formula) return '';
-  if ('const' in formula) return JSON.stringify(formula.const);
+  if (!formula) {
+    return '';
+  }
+  if ('const' in formula) {
+    return JSON.stringify(formula.const);
+  }
 
   if ('ref' in formula) {
     const separator = formula.ref.lastIndexOf('.');
@@ -45,8 +49,12 @@ export function formatFormula(formula, engine, suggestionIndex) {
       ')'
     );
   }
-  if (formula.op === 'neg') return '-(' + format(formula.args[0]) + ')';
-  if (formula.op === 'not') return '!(' + format(formula.args[0]) + ')';
+  if (formula.op === 'neg') {
+    return '-(' + format(formula.args[0]) + ')';
+  }
+  if (formula.op === 'not') {
+    return '!(' + format(formula.args[0]) + ')';
+  }
 
   return formula.op + '(' + (formula.args ?? []).map(format).join(', ') + ')';
 }

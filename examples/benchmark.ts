@@ -12,19 +12,24 @@ const time = (fn: () => void) => {
 const e = new Engine({ maxLog: 0 });
 const size = Math.min(12000, Math.max(1000, Number(process.argv[2] ?? 4000)));
 const specs: PropertySpec[] = [];
-for (let i = 0; i < size; i++)
+for (let i = 0; i < size; i++) {
   specs.push({
     id: `stat_${i}`,
     metadata: { category: i % 5 === 0 ? 'armor' : 'attribute', index: i },
     fields: { value: { type: 'number', value: i } }
   });
+}
 const loading = time(() => e.addMany(specs));
 const selectors = time(() => {
-  for (let i = 0; i < 1000; i++) e.select({ where: { category: 'armor' } });
+  for (let i = 0; i < 1000; i++) {
+    e.select({ where: { category: 'armor' } });
+  }
 });
 const target = e.read('stat_0.value');
 const mutations = time(() => {
-  for (let i = 0; i < 1000; i++) e.set('stat_0.value', i);
+  for (let i = 0; i < 1000; i++) {
+    e.set('stat_0.value', i);
+  }
 });
 let renders = 0;
 const sheet: SheetSpec = {
@@ -44,11 +49,14 @@ const theme: Theme = {
 };
 const uiInit = time(() => {
   const p = new Presentation(e, sheet, theme);
-  for (const el of sheet.elements)
+  for (const el of sheet.elements) {
     p.subscribe(el.id, () => {
       renders++;
     });
-  for (let i = 0; i < 500; i++) e.set('stat_0.value', i + 2000);
+  }
+  for (let i = 0; i < 500; i++) {
+    e.set('stat_0.value', i + 2000);
+  }
   p.dispose();
 });
 const bytes = process.memoryUsage().heapUsed;

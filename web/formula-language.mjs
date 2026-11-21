@@ -96,7 +96,9 @@ export function compileFormula(
     .replace(/^=/, '')
     .trim();
 
-  if (!source) throw Error('Formula cannot be empty');
+  if (!source) {
+    throw Error('Formula cannot be empty');
+  }
   if (source.length > 2048) {
     throw Error('Formula is too long (max 2048 characters)');
   }
@@ -123,22 +125,30 @@ export function compileFormula(
             : 'symbol',
       value: match[1] ?? match[2] ?? match[3] ?? match[4] ?? match[5]
     });
-    if (tokens.length > maxTokens) throw Error('Formula has too many tokens');
+    if (tokens.length > maxTokens) {
+      throw Error('Formula has too many tokens');
+    }
   }
 
   let position = 0;
   const peek = () => tokens[position]?.value;
   const take = () => tokens[position++];
   const expect = expected => {
-    if (peek() !== expected) throw Error('Expected "' + expected + '"');
+    if (peek() !== expected) {
+      throw Error('Expected "' + expected + '"');
+    }
     take();
   };
 
   const parseExpression = (precedence = 0, depth = 0) => {
-    if (depth > maxDepth) throw Error('Formula nesting limit exceeded');
+    if (depth > maxDepth) {
+      throw Error('Formula nesting limit exceeded');
+    }
 
     const token = take();
-    if (!token) throw Error('Unexpected end of formula');
+    if (!token) {
+      throw Error('Unexpected end of formula');
+    }
 
     let node;
 
@@ -175,7 +185,9 @@ export function compileFormula(
         if (peek() !== ')') {
           do {
             args.push(parseExpression(0, depth + 1));
-            if (peek() !== ',') break;
+            if (peek() !== ',') {
+              break;
+            }
             take();
           } while (true);
         }
@@ -214,7 +226,9 @@ export function compileFormula(
   };
 
   const expression = parseExpression();
-  if (position !== tokens.length) throw Error('Unexpected token: ' + peek());
+  if (position !== tokens.length) {
+    throw Error('Unexpected token: ' + peek());
+  }
   return expression;
 }
 

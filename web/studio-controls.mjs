@@ -7,8 +7,12 @@
 export function createStudioControls({ $, state, fieldSuggestions, hexColor }) {
   const el = (tag, text, cls) => {
     const node = document.createElement(tag);
-    if (text !== undefined && text !== null) node.textContent = String(text);
-    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) {
+      node.textContent = String(text);
+    }
+    if (cls) {
+      node.className = cls;
+    }
     return node;
   };
   let toastTimeout;
@@ -24,10 +28,14 @@ export function createStudioControls({ $, state, fieldSuggestions, hexColor }) {
   function dismissToast() {
     const toast = $('toast');
     clearTimeout(toastTimeout);
-    if (toast.hidden) return;
+    if (toast.hidden) {
+      return;
+    }
     toast.classList.add('is-leaving');
     setTimeout(() => {
-      if (toast.classList.contains('is-leaving')) toast.hidden = true;
+      if (toast.classList.contains('is-leaving')) {
+        toast.hidden = true;
+      }
     }, 260);
   }
   $('toast').addEventListener('click', dismissToast);
@@ -35,14 +43,24 @@ export function createStudioControls({ $, state, fieldSuggestions, hexColor }) {
     const wrap = el('label'),
       input = el(opts.multiline ? 'textarea' : 'input');
     wrap.append(helpLabel(label, opts.help));
-    if (!opts.multiline) input.type = opts.type ?? 'text';
+    if (!opts.multiline) {
+      input.type = opts.type ?? 'text';
+    }
     input.value = value === undefined ? '' : String(value);
     input.disabled = Boolean(opts.disabled);
-    if (opts.placeholder) input.placeholder = opts.placeholder;
-    if (opts.multiline) input.rows = opts.rows ?? 3;
-    if (opts.maxLength) input.maxLength = opts.maxLength;
+    if (opts.placeholder) {
+      input.placeholder = opts.placeholder;
+    }
+    if (opts.multiline) {
+      input.rows = opts.rows ?? 3;
+    }
+    if (opts.maxLength) {
+      input.maxLength = opts.maxLength;
+    }
     wrap.append(input);
-    if (opts.formulaAutocomplete) attachFormulaCompletion(wrap, input);
+    if (opts.formulaAutocomplete) {
+      attachFormulaCompletion(wrap, input);
+    }
     if (opts.colorPicker) {
       const picker = el('input');
       picker.type = 'color';
@@ -62,7 +80,9 @@ export function createStudioControls({ $, state, fieldSuggestions, hexColor }) {
       // separate Save buttons for every inspector field.
       const initial = input.value;
       input.addEventListener('change', async () => {
-        if (input.value === initial) return;
+        if (input.value === initial) {
+          return;
+        }
         try {
           await handler(input.value);
         } catch (e) {
@@ -86,7 +106,9 @@ export function createStudioControls({ $, state, fieldSuggestions, hexColor }) {
       event.stopPropagation();
       try {
         const result = handler(event);
-        if (result?.catch) result.catch(e => notify(e.message, true));
+        if (result?.catch) {
+          result.catch(e => notify(e.message, true));
+        }
       } catch (e) {
         notify(e.message, true);
       }
@@ -105,7 +127,9 @@ export function createStudioControls({ $, state, fieldSuggestions, hexColor }) {
     }
     select.addEventListener('change', () => {
       const x = onChange(select.value);
-      if (x?.catch) x.catch(e => notify(e.message, true));
+      if (x?.catch) {
+        x.catch(e => notify(e.message, true));
+      }
     });
     wrap.append(select);
     return wrap;
@@ -165,7 +189,9 @@ export function createStudioControls({ $, state, fieldSuggestions, hexColor }) {
     for (const spec of fields) {
       const wrap = el('label');
       wrap.className = 'config-field';
-      if (spec.type === 'textarea' || spec.wide) wrap.classList.add('wide');
+      if (spec.type === 'textarea' || spec.wide) {
+        wrap.classList.add('wide');
+      }
       wrap.append(helpLabel(spec.label, spec.help));
       let control;
       if (spec.type === 'select') {
@@ -178,14 +204,22 @@ export function createStudioControls({ $, state, fieldSuggestions, hexColor }) {
         control.value = String(spec.value ?? '');
       } else {
         control = el(spec.type === 'textarea' ? 'textarea' : 'input');
-        if (spec.type !== 'textarea') control.type = spec.type ?? 'text';
+        if (spec.type !== 'textarea') {
+          control.type = spec.type ?? 'text';
+        }
         control.value = String(spec.value ?? '');
-        if (spec.type === 'textarea') control.rows = spec.rows ?? 4;
+        if (spec.type === 'textarea') {
+          control.rows = spec.rows ?? 4;
+        }
       }
       control.name = spec.key;
       control.required = !!spec.required;
-      if (spec.placeholder) control.placeholder = spec.placeholder;
-      if (spec.maxLength) control.maxLength = spec.maxLength;
+      if (spec.placeholder) {
+        control.placeholder = spec.placeholder;
+      }
+      if (spec.maxLength) {
+        control.maxLength = spec.maxLength;
+      }
       wrap.append(control);
       host.append(wrap);
       controls.set(spec.key, control);
@@ -200,8 +234,12 @@ export function createStudioControls({ $, state, fieldSuggestions, hexColor }) {
         });
         wrap.append(picker);
       }
-      if (spec.variables) attachVariableCompletion(wrap, control, spec.variables);
-      if (spec.formulaAutocomplete) attachFormulaCompletion(wrap, control);
+      if (spec.variables) {
+        attachVariableCompletion(wrap, control, spec.variables);
+      }
+      if (spec.formulaAutocomplete) {
+        attachFormulaCompletion(wrap, control);
+      }
     }
     const oldSubmit = form.onsubmit,
       oldCancel = $('editor-cancel').onclick;
@@ -239,7 +277,9 @@ export function createStudioControls({ $, state, fieldSuggestions, hexColor }) {
   }
   /** VS Code-like variable completion after '{{' with only linked subvalues. */
   function attachVariableCompletion(wrap, input, properties) {
-    if (!properties?.length) return;
+    if (!properties?.length) {
+      return;
+    }
     const surface = el('div', null, 'template-suggestions');
     surface.hidden = true;
     wrap.classList.add('template-field');
@@ -299,7 +339,9 @@ export function createStudioControls({ $, state, fieldSuggestions, hexColor }) {
     input.addEventListener('input', update);
     input.addEventListener('click', update);
     input.addEventListener('keydown', e => {
-      if (surface.hidden) return;
+      if (surface.hidden) {
+        return;
+      }
       if (e.key === 'Escape') {
         dismiss();
         e.preventDefault();
@@ -315,7 +357,9 @@ export function createStudioControls({ $, state, fieldSuggestions, hexColor }) {
       }
     });
     input.addEventListener('blur', () => {
-      if (!surface.contains(document.activeElement)) dismiss();
+      if (!surface.contains(document.activeElement)) {
+        dismiss();
+      }
     });
   }
   /** Reference completion for the value/formula editor (never runs user code). */
@@ -369,7 +413,9 @@ export function createStudioControls({ $, state, fieldSuggestions, hexColor }) {
     };
     input.addEventListener('input', update);
     input.addEventListener('keydown', event => {
-      if (popup.hidden) return;
+      if (popup.hidden) {
+        return;
+      }
       if (event.key === 'Escape') {
         dismiss();
         event.preventDefault();
@@ -385,7 +431,9 @@ export function createStudioControls({ $, state, fieldSuggestions, hexColor }) {
       }
     });
     input.addEventListener('blur', () => {
-      if (!popup.contains(document.activeElement)) dismiss();
+      if (!popup.contains(document.activeElement)) {
+        dismiss();
+      }
     });
   }
   const pretty = v =>
@@ -398,8 +446,9 @@ export function createStudioControls({ $, state, fieldSuggestions, hexColor }) {
       body: body === undefined ? undefined : JSON.stringify(body)
     });
     const data = await result.json();
-    if (!result.ok)
+    if (!result.ok) {
       throw Object.assign(Error(data.error ?? 'Request failed'), { status: result.status });
+    }
     return data;
   }
 

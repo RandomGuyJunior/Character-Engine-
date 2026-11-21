@@ -47,12 +47,15 @@ const cookie = req =>
 const allowed = req => {
   const origin = req.headers.origin;
   const host = req.headers.host;
-  if (origin && origin !== 'http://' + host) return false;
+  if (origin && origin !== 'http://' + host) {
+    return false;
+  }
   if (
     req.headers['sec-fetch-site'] &&
     !['same-origin', 'none'].includes(req.headers['sec-fetch-site'])
-  )
+  ) {
     return false;
+  }
   return true;
 };
 const json = (res, status, value, headers = {}) => {
@@ -66,13 +69,16 @@ const json = (res, status, value, headers = {}) => {
 };
 const error = (res, status, message) => json(res, status, { error: message });
 const fromBody = async req => {
-  if (!String(req.headers['content-type'] ?? '').startsWith('application/json'))
+  if (!String(req.headers['content-type'] ?? '').startsWith('application/json')) {
     throw Object.assign(Error('Expected application/json'), { httpStatus: 415 });
+  }
   let size = 0,
     parts = [];
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > 1024 * 1024) throw Object.assign(Error('Request too large'), { httpStatus: 413 });
+    if (size > 1024 * 1024) {
+      throw Object.assign(Error('Request too large'), { httpStatus: 413 });
+    }
     parts.push(chunk);
   }
   let value;
@@ -85,12 +91,15 @@ const fromBody = async req => {
   return value;
 };
 const identity = username => {
-  if (!isText(username, 3, 64) || !/^[a-zA-Z0-9_.-]+$/.test(username))
+  if (!isText(username, 3, 64) || !/^[a-zA-Z0-9_.-]+$/.test(username)) {
     throw Error('Username must be 3–64 letters, numbers, dots, hyphens or underscores');
+  }
   return username.toLowerCase();
 };
 const checkName = name => {
-  if (!isText(name, 1, 100)) throw Error('Name must be 1–100 characters');
+  if (!isText(name, 1, 100)) {
+    throw Error('Name must be 1–100 characters');
+  }
   return name.trim();
 };
 const sheet = id => ({
@@ -104,19 +113,25 @@ const safeId = v => {
     !isText(v, 1, 128) ||
     !/^[a-zA-Z0-9_./:-]+$/.test(v) ||
     ['__proto__', 'constructor', 'prototype'].includes(v)
-  )
+  ) {
     throw Error('Invalid identifier');
+  }
   return v;
 };
 const applyMutation = (engine, presentation, mutation) => {
-  if (!mutation || typeof mutation !== 'object') throw Error('Invalid edit command');
+  if (!mutation || typeof mutation !== 'object') {
+    throw Error('Invalid edit command');
+  }
   switch (mutation.kind) {
     case 'property.add': {
       const x = mutation.property;
       safeId(x?.id);
-      if (x.parent) safeId(x.parent);
-      if (!x.fields || typeof x.fields !== 'object' || Array.isArray(x.fields))
+      if (x.parent) {
+        safeId(x.parent);
+      }
+      if (!x.fields || typeof x.fields !== 'object' || Array.isArray(x.fields)) {
         throw Error('Expected property fields');
+      }
       engine.add(x);
       break;
     }
@@ -202,11 +217,14 @@ export function createAccountApi({ dataDir }) {
     try {
       const data = JSON.parse(await readFile(filename, 'utf8'));
       validateSnapshotInput(data, 'Local account store');
-      if (data.version !== 1 || !Array.isArray(data.users))
+      if (data.version !== 1 || !Array.isArray(data.users)) {
         throw Error('Invalid local account store');
+      }
       return data;
     } catch (e) {
-      if (e.code === 'ENOENT') return { version: 1, users: [] };
+      if (e.code === 'ENOENT') {
+        return { version: 1, users: [] };
+      }
       throw e;
     }
   }
@@ -232,10 +250,14 @@ export function createAccountApi({ dataDir }) {
   }
   function current(req, db) {
     const token = cookie(req);
-    if (!token || !/^[a-f0-9]{64}$/.test(token)) return null;
+    if (!token || !/^[a-f0-9]{64}$/.test(token)) {
+      return null;
+    }
     const key = secretHash(token),
       session = sessions.get(key);
-    if (!session) return null;
+    if (!session) {
+      return null;
+    }
     if (session.expires < Date.now()) {
       sessions.delete(key);
       return null;
@@ -252,14 +274,22 @@ export function createAccountApi({ dataDir }) {
       a = { count: 0, reset: now + 10 * 60 * 1000 };
       attempts.set(key, a);
     }
-    if (a.count >= 10)
+    if (a.count >= 10) {
       throw Object.assign(Error('Too many attempts. Try again later.'), { httpStatus: 429 });
+    }
     a.count++;
-    if (attempts.size > 10000)
-      for (const [id, v] of attempts) if (v.reset < now) attempts.delete(id);
+    if (attempts.size > 10000) {
+      for (const [id, v] of attempts) {
+        if (v.reset < now) {
+          attempts.delete(id);
+        }
+      }
+    }
   }
   async function handle(req, res, pathname) {
-    if (!pathname.startsWith('/api/')) return false;
+    if (!pathname.startsWith('/api/')) {
+      return false;
+    }
     if (!allowed(req)) {
       error(res, 403, 'Cross-origin requests denied');
       return true;
@@ -268,7 +298,9 @@ export function createAccountApi({ dataDir }) {
       if (req.method === 'POST' && pathname === '/api/register') {
         const body = await fromBody(req);
         const username = identity(body.username);
-        if (!isText(body.password, 12, 256)) throw Error('Password must be 12–256 characters');
+        if (!isText(body.password, 12, 256)) {
+          throw Error('Password must be 12–256 characters');
+        }
         return await queue(async () => {
           const db = await load();
           throttle(req, username);
@@ -288,22 +320,27 @@ export function createAccountApi({ dataDir }) {
       if (req.method === 'POST' && pathname === '/api/login') {
         const body = await fromBody(req);
         const username = identity(body.username);
-        if (!isText(body.password, 1, 256)) throw invalid;
+        if (!isText(body.password, 1, 256)) {
+          throw invalid;
+        }
         throttle(req, username);
         const db = await load(),
           user = db.users.find(u => u.username === username);
         const dummy = '0'.repeat(48),
           expected = user?.passwordHash ?? '0'.repeat(128);
         const actual = await hashPassword(body.password, user?.salt ?? dummy);
-        if (!timingSafeEqual(Buffer.from(actual, 'hex'), Buffer.from(expected, 'hex')) || !user)
+        if (!timingSafeEqual(Buffer.from(actual, 'hex'), Buffer.from(expected, 'hex')) || !user) {
           throw invalid;
+        }
         attempts.delete((req.socket.remoteAddress ?? '?') + ':' + username);
         json(res, 200, { user: summary(user) }, setSession(res, user.id));
         return true;
       }
       if (req.method === 'POST' && pathname === '/api/logout') {
         const token = cookie(req);
-        if (token) sessions.delete(secretHash(token));
+        if (token) {
+          sessions.delete(secretHash(token));
+        }
         json(
           res,
           200,
@@ -357,8 +394,9 @@ export function createAccountApi({ dataDir }) {
       }
       if (characterId && req.method === 'DELETE') {
         const body = await fromBody(req);
-        if (!Number.isSafeInteger(body.revision) || body.confirm !== true)
+        if (!Number.isSafeInteger(body.revision) || body.confirm !== true) {
           throw Error('Deletion requires confirmation and current revision');
+        }
         return await queue(async () => {
           const fresh = await load(),
             owner = fresh.users.find(u => u.id === user.id);
@@ -383,9 +421,12 @@ export function createAccountApi({ dataDir }) {
           !Number.isSafeInteger(body.revision) ||
           !Array.isArray(body.mutations) ||
           body.mutations.length > 30
-        )
+        ) {
           throw Error('Invalid revision or edits');
-        if (body.name !== undefined) checkName(body.name);
+        }
+        if (body.name !== undefined) {
+          checkName(body.name);
+        }
         return await queue(async () => {
           const fresh = await load(),
             owner = fresh.users.find(u => u.id === user.id);
@@ -410,9 +451,13 @@ export function createAccountApi({ dataDir }) {
                 : body.containerConfig;
           let containers;
           try {
-            if (containerConfig) containers = new ContainerRuntime(engine, containerConfig);
+            if (containerConfig) {
+              containers = new ContainerRuntime(engine, containerConfig);
+            }
             engine.transaction(() => {
-              for (const command of body.mutations) applyMutation(engine, presentation, command);
+              for (const command of body.mutations) {
+                applyMutation(engine, presentation, command);
+              }
             });
             const next = {
               ...original,
@@ -421,8 +466,11 @@ export function createAccountApi({ dataDir }) {
               game: engine.exportGame(),
               sheet: presentation.exportLayout()
             };
-            if (containerConfig) next.containerConfig = containerConfig;
-            else delete next.containerConfig;
+            if (containerConfig) {
+              next.containerConfig = containerConfig;
+            } else {
+              delete next.containerConfig;
+            }
             owner.characters.splice(
               owner.characters.findIndex(c => c.id === characterId),
               1,

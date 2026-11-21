@@ -41,8 +41,9 @@ test('save and resume a waiting Fire Strike with identical results and intact ha
   b.decide(first.id, 'yes');
   assert.equal(a.run().status, 'idle');
   assert.equal(b.run().status, 'idle');
-  for (const field of ['attacker.hp', 'defender.hp', 'afterCounter.times'])
+  for (const field of ['attacker.hp', 'defender.hp', 'afterCounter.times']) {
     assert.equal(b.read(field), a.read(field));
+  }
   assert.equal(b.read('attacker.hp'), 27);
   assert.equal(b.read('defender.hp'), 25);
   assert.deepEqual(b.exportSession().operations, []);
@@ -116,7 +117,9 @@ test('snapshot rejects changed handler plans without corrupting fresh engine', (
   a.run();
   const game = clone(a.exportGame());
   const fresh = Engine.fromCharacter(game.character, { queueOrder: game.session.queueOrder });
-  for (const def of game.definitions.operations) fresh.registerOperationDefinition(def);
+  for (const def of game.definitions.operations) {
+    fresh.registerOperationDefinition(def);
+  }
   const original = clone(game.session);
   original.operations[0].plan = ['not-a-handler'];
   assert.throws(() => fresh.restoreSession(original), /handler plan changed/);

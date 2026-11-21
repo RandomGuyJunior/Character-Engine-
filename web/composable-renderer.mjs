@@ -3,15 +3,24 @@ import { interpolate, valueForLinkedPath, linkedProperties } from './sheet-featu
 import { visibleParts, effectiveDetailMode, hexColor } from './composable-parts.mjs';
 const node = (name, text, klass) => {
   const x = document.createElement(name);
-  if (text !== undefined) x.textContent = String(text);
-  if (klass) x.className = klass;
+  if (text !== undefined) {
+    x.textContent = String(text);
+  }
+  if (klass) {
+    x.className = klass;
+  }
   return x;
 };
 const colors = (element, props) => {
-  if (hexColor(props?.foreground)) element.style.color = props.foreground;
-  if (hexColor(props?.background)) element.style.backgroundColor = props.background;
-  if (props?.border)
+  if (hexColor(props?.foreground)) {
+    element.style.color = props.foreground;
+  }
+  if (hexColor(props?.background)) {
+    element.style.backgroundColor = props.background;
+  }
+  if (props?.border) {
     element.style.border = '1px solid ' + hexColor(props.borderColor, 'var(--border)');
+  }
 };
 const markdown = (host, raw) => {
   const lines = String(raw ?? '').split('\n');
@@ -19,17 +28,26 @@ const markdown = (host, raw) => {
     const bullet = /^\s*[-*] (.*)/.exec(line);
     const row = node('div', undefined, bullet ? 'rich-bullet' : 'rich-line');
     const value = bullet ? bullet[1] : line;
-    if (bullet) row.append(node('span', '• ', 'rich-bullet-mark'));
+    if (bullet) {
+      row.append(node('span', '• ', 'rich-bullet-mark'));
+    }
     const regex = /(\*\*[^*\n]+\*\*|\*[^*\n]+\*)/g;
     let last = 0,
       match;
     while ((match = regex.exec(value)) !== null) {
-      if (match.index > last) row.append(document.createTextNode(value.slice(last, match.index)));
-      if (match[0].startsWith('**')) row.append(node('strong', match[0].slice(2, -2)));
-      else row.append(node('em', match[0].slice(1, -1)));
+      if (match.index > last) {
+        row.append(document.createTextNode(value.slice(last, match.index)));
+      }
+      if (match[0].startsWith('**')) {
+        row.append(node('strong', match[0].slice(2, -2)));
+      } else {
+        row.append(node('em', match[0].slice(1, -1)));
+      }
       last = match.index + match[0].length;
     }
-    if (last < value.length) row.append(document.createTextNode(value.slice(last)));
+    if (last < value.length) {
+      row.append(document.createTextNode(value.slice(last)));
+    }
     host.append(row);
   }
 };
@@ -42,11 +60,19 @@ export function renderPart(part, engine, linked, { onCommand, onOpenDetails } = 
       ? col + ' / span ' + width
       : 'span ' + width;
   colors(element, part);
-  if (part.italic) element.style.fontStyle = 'italic';
-  if (part.bold) element.style.fontWeight = '700';
-  if (['left', 'center', 'right'].includes(part.align)) element.style.textAlign = part.align;
+  if (part.italic) {
+    element.style.fontStyle = 'italic';
+  }
+  if (part.bold) {
+    element.style.fontWeight = '700';
+  }
+  if (['left', 'center', 'right'].includes(part.align)) {
+    element.style.textAlign = part.align;
+  }
   const render = t => interpolate(t, engine, linked);
-  if (part.title) element.append(node('small', render(part.title), 'part-title'));
+  if (part.title) {
+    element.append(node('small', render(part.title), 'part-title'));
+  }
   switch (part.kind) {
     case 'text': {
       const host = node('div', undefined, 'rich-content');
@@ -67,21 +93,28 @@ export function renderPart(part, engine, linked, { onCommand, onOpenDetails } = 
           ? Math.max(0, Math.min(100, (100 * current) / maximum))
           : 0;
       fill.style.width = percent + '%';
-      if (hexColor(part.barColor)) fill.style.background = part.barColor;
-      if (hexColor(part.trackColor)) outer.style.backgroundColor = part.trackColor;
+      if (hexColor(part.barColor)) {
+        fill.style.background = part.barColor;
+      }
+      if (hexColor(part.trackColor)) {
+        outer.style.backgroundColor = part.trackColor;
+      }
       if (
         Number.isFinite(Number(part.barHeight)) &&
         Number(part.barHeight) >= 8 &&
         Number(part.barHeight) <= 96
-      )
+      ) {
         outer.style.height = Number(part.barHeight) + 'px';
+      }
       const caption =
         render(part.label || '') || String(current ?? '—') + ' / ' + String(maximum ?? '—');
       outer.append(fill);
       if (part.barTextInside) {
         outer.classList.add('has-overlay');
         const label = node('span', caption, 'meter-label');
-        if (hexColor(part.textColor)) label.style.color = part.textColor;
+        if (hexColor(part.textColor)) {
+          label.style.color = part.textColor;
+        }
         outer.append(label);
       }
       outer.setAttribute('role', 'progressbar');
@@ -90,7 +123,9 @@ export function renderPart(part, engine, linked, { onCommand, onOpenDetails } = 
       outer.setAttribute('aria-valuenow', String(Math.round(percent)));
       outer.setAttribute('aria-valuetext', caption);
       element.append(outer);
-      if (!part.barTextInside) element.append(node('small', caption));
+      if (!part.barTextInside) {
+        element.append(node('small', caption));
+      }
       break;
     }
     case 'button': {
@@ -99,8 +134,11 @@ export function renderPart(part, engine, linked, { onCommand, onOpenDetails } = 
       button.addEventListener('click', event => {
         event.preventDefault();
         event.stopPropagation();
-        if (part.action === 'details') onOpenDetails?.();
-        else if (part.action === 'command') onCommand?.();
+        if (part.action === 'details') {
+          onOpenDetails?.();
+        } else if (part.action === 'command') {
+          onCommand?.();
+        }
       });
       element.append(button);
       break;
@@ -109,7 +147,9 @@ export function renderPart(part, engine, linked, { onCommand, onOpenDetails } = 
   return element;
 }
 function group(parts, host, engine, linked, handlers) {
-  for (const part of parts) host.append(renderPart(part, engine, linked, handlers));
+  for (const part of parts) {
+    host.append(renderPart(part, engine, linked, handlers));
+  }
 }
 export function renderComposedCard(
   spec,
@@ -128,25 +168,34 @@ export function renderComposedCard(
     col = Number(spec.grid?.column);
   card.dataset.span = String(width);
   card.tabIndex = 0;
-  if (Number.isInteger(col) && col >= 1 && col + width <= 4)
+  if (Number.isInteger(col) && col >= 1 && col + width <= 4) {
     card.style.gridColumn = col + ' / span ' + width;
+  }
   colors(card, props.appearance ?? {});
-  if (props.tooltip) card.title = interpolate(props.tooltip, engine, linked);
+  if (props.tooltip) {
+    card.title = interpolate(props.tooltip, engine, linked);
+  }
   const mode = effectiveDetailMode(spec, engine, linked),
     appearance = props.appearance ?? {};
   if (appearance.header !== false) {
     const header = node('div', undefined, 'composed-header');
-    if (hexColor(appearance.headerBackground))
+    if (hexColor(appearance.headerBackground)) {
       header.style.backgroundColor = appearance.headerBackground;
-    if (hexColor(appearance.headerForeground)) header.style.color = appearance.headerForeground;
+    }
+    if (hexColor(appearance.headerForeground)) {
+      header.style.color = appearance.headerForeground;
+    }
     const name = node('span', undefined, 'composed-header-title');
-    if (spec.icon) name.append(node('span', spec.icon, 'composed-header-icon'));
+    if (spec.icon) {
+      name.append(node('span', spec.icon, 'composed-header-icon'));
+    }
     name.append(node('span', interpolate(spec.text ?? '', engine, linked)));
     header.append(name);
-    if (!editing && mode !== 'none')
+    if (!editing && mode !== 'none') {
       header.append(
         node('span', mode === 'expand' ? (expanded ? '⌃' : '⌄') : '⤢', 'composed-detail-flag')
       );
+    }
     card.append(header);
   }
   if (appearance.header === false && !editing && mode !== 'none') {
@@ -169,9 +218,12 @@ export function renderComposedCard(
   group(visibleDisplay, body, engine, linked, handlers);
   // Empty display content has no placeholder: expandable-only cards show just the header.
   // A false condition occupies absolutely no row, padding or placeholder.
-  if (body.children.length) card.append(body);
-  if (!editing && appearance.header === false && mode === 'none' && !body.children.length)
+  if (body.children.length) {
+    card.append(body);
+  }
+  if (!editing && appearance.header === false && mode === 'none' && !body.children.length) {
     card.hidden = true;
+  }
   if (mode === 'expand' && expanded) {
     const panel = node('div', undefined, 'composed-expanded');
     group(visibleParts(spec, engine, linked, 'expanded'), panel, engine, linked, handlers);
@@ -181,12 +233,18 @@ export function renderComposedCard(
     card.classList.add('clickable');
     card.setAttribute('role', 'button');
     const action = () => {
-      if (editing) onEdit?.();
-      else if (mode === 'expand') onExpand?.();
-      else if (mode === 'focus') onFocus?.();
+      if (editing) {
+        onEdit?.();
+      } else if (mode === 'expand') {
+        onExpand?.();
+      } else if (mode === 'focus') {
+        onFocus?.();
+      }
     };
     card.addEventListener('click', event => {
-      if (event.target.closest('button')) return;
+      if (event.target.closest('button')) {
+        return;
+      }
       action();
     });
     card.addEventListener('keydown', event => {

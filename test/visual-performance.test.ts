@@ -40,7 +40,9 @@ test('hundreds of visual animations do not read character fields on animation fr
     revision = engine.revision;
   visual.sync(0);
   for (let t = 0; t <= 1500; t += 16) {
-    for (const id of visual.animated(t)) visual.view(id, t);
+    for (const id of visual.animated(t)) {
+      visual.view(id, t);
+    }
   }
   assert.equal(engine.revision, revision);
   assert.equal(reads, before, 'drawing cannot trigger engine calculation or property reads');

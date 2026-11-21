@@ -21,7 +21,9 @@ export class BinaryHeap<T> {
       let i = index;
       while (i > 0) {
         const parent = (i - 1) >> 1;
-        if (!this.above(value, a[parent])) break;
+        if (!this.above(value, a[parent])) {
+          break;
+        }
         this.place(i, a[parent]);
         i = parent;
       }
@@ -31,10 +33,16 @@ export class BinaryHeap<T> {
       while (true) {
         const left = i * 2 + 1,
           right = left + 1;
-        if (left >= a.length) break;
+        if (left >= a.length) {
+          break;
+        }
         let best = left;
-        if (right < a.length && this.above(a[right], a[left])) best = right;
-        if (!this.above(a[best], value)) break;
+        if (right < a.length && this.above(a[right], a[left])) {
+          best = right;
+        }
+        if (!this.above(a[best], value)) {
+          break;
+        }
         this.place(i, a[best]);
         i = best;
       }
@@ -42,26 +50,36 @@ export class BinaryHeap<T> {
     }
   }
   push(value: T): void {
-    if (this.positions.has(value)) throw Error('Duplicate operation heap entry');
+    if (this.positions.has(value)) {
+      throw Error('Duplicate operation heap entry');
+    }
     const index = this.a.length;
     this.a.push(value);
     this.repair(index, value);
   }
   pop(): T | undefined {
     const a = this.a;
-    if (!a.length) return undefined;
+    if (!a.length) {
+      return undefined;
+    }
     const first = a[0],
       last = a.pop()!;
     this.positions.delete(first);
-    if (a.length) this.repair(0, last);
+    if (a.length) {
+      this.repair(0, last);
+    }
     return first;
   }
   remove(value: T): boolean {
     const index = this.positions.get(value);
-    if (index === undefined) return false;
+    if (index === undefined) {
+      return false;
+    }
     const last = this.a.pop()!;
     this.positions.delete(value);
-    if (index < this.a.length) this.repair(index, last);
+    if (index < this.a.length) {
+      this.repair(index, last);
+    }
     return true;
   }
   clear(): void {

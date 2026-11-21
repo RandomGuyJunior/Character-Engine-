@@ -12,27 +12,33 @@ engine.registerCondition({
   reapply: 'refresh'
 });
 const start = performance.now();
-for (let i = 0; i < instances; i++)
+for (let i = 0; i < instances; i++) {
   engine.applyCondition({
     id: 'aura-' + i,
     definition: 'aura',
     source: 'caster'
   });
+}
 const populated = performance.now();
 const revision = engine.revision;
-for (let i = 0; i < renewals; i++)
+for (let i = 0; i < renewals; i++) {
   engine.applyCondition({
     id: 'aura-' + (i % instances),
     definition: 'aura',
     source: 'caster'
   });
+}
 const renewed = performance.now();
-if (engine.revision !== revision) throw Error('Renewal caused unintended character value changes');
-if (engine.merging.getCondition('aura-0')?.remaining !== 3)
+if (engine.revision !== revision) {
+  throw Error('Renewal caused unintended character value changes');
+}
+if (engine.merging.getCondition('aura-0')?.remaining !== 3) {
   throw Error('Wrong timer after renewal');
+}
 const snapshot = engine.merging.snapshot();
-if (snapshot.conditions.length !== instances || snapshot.contributions.length !== 0)
+if (snapshot.conditions.length !== instances || snapshot.contributions.length !== 0) {
   throw Error('Renewal duplicated condition instances or contributions');
+}
 console.log(
   JSON.stringify(
     {

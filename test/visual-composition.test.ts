@@ -187,7 +187,9 @@ test('snapshot validation and committed marker prevent replay after restoring an
   const rev = t.engine.revision;
   runtime.restore(prior);
   assert.equal(runtime.snapshot().counters['reveal-counter'].committed, true);
-  for (let i = 0; i < 3; i++) runtime.dispatch('button', 'click');
+  for (let i = 0; i < 3; i++) {
+    runtime.dispatch('button', 'click');
+  }
   assert.equal(t.engine.revision, rev);
   assert.throws(
     () => runtime.restore({ version: 1, specSignature: 'bad', counters: {} }),
@@ -231,7 +233,9 @@ test('500 configuration mappings create no engine reads on visual interaction or
   }) as Engine['read'];
   t.engine.set('core.progress', 0.5);
   const count = reads;
-  for (let i = 0; i < 500; i++) runtime.snapshot();
+  for (let i = 0; i < 500; i++) {
+    runtime.snapshot();
+  }
   assert.equal(reads, count, 'snapshot/render state cannot recalculate rules');
   runtime.dispose();
   t.presentation.dispose();

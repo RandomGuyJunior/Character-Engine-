@@ -228,10 +228,17 @@ test('private state is not reachable as an ordinary JavaScript property', () => 
   const engine = new Engine(),
     encounter = new Encounter('privacy');
   const library = new Library();
-  for (const internal of ['propertiesStore', 'modifiersStore', 'handlersStore', 'operationsStore'])
+  for (const internal of [
+    'propertiesStore',
+    'modifiersStore',
+    'handlersStore',
+    'operationsStore'
+  ]) {
     assert.equal(Object.hasOwn(engine, internal), false, internal);
-  for (const internal of ['characterStore', 'groupStore', 'actionStore', 'operationStore'])
+  }
+  for (const internal of ['characterStore', 'groupStore', 'actionStore', 'operationStore']) {
     assert.equal(Object.hasOwn(encounter, internal), false, internal);
+  }
   assert.equal(Object.hasOwn(library, 'definitionStore'), false);
 });
 test('wide container transfers never materialize public whole-character snapshots', () => {
@@ -257,7 +264,9 @@ test('wide container transfers never materialize public whole-character snapshot
     aggregates: [{ id: 'load', sourceField: 'mass' }],
     constraints: []
   });
-  for (let i = 0; i < 100; i++) engine.move('item_' + i, 'right');
+  for (let i = 0; i < 100; i++) {
+    engine.move('item_' + i, 'right');
+  }
   assert.equal(containers.total('root', 'load'), 400);
   assert.equal(containers.total('left', 'load'), 300);
   assert.equal(containers.total('right', 'load'), 100);
@@ -291,7 +300,9 @@ test('JSON reads, formula evaluations, and subscriber notifications are detached
   });
   engine.subscribeChanges(changes => {
     const c = changes.find(x => x.path === 'data.payload');
-    if (c) observed.push((c.value as { counter: number }).counter);
+    if (c) {
+      observed.push((c.value as { counter: number }).counter);
+    }
   });
   engine.set('data.payload', { counter: 2, items: [3] });
   assert.deepEqual(observed, [2]);

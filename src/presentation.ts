@@ -77,11 +77,16 @@ export type UIChange = {
 };
 /** Compare rendered values, including JSON records, without comparing object identities. */
 const sameDisplayValue = (left: unknown, right: unknown): boolean => {
-  if (Object.is(left, right)) return true;
-  if (left === null || right === null || typeof left !== 'object' || typeof right !== 'object')
+  if (Object.is(left, right)) {
+    return true;
+  }
+  if (left === null || right === null || typeof left !== 'object' || typeof right !== 'object') {
     return false;
+  }
 
-  if (Array.isArray(left) !== Array.isArray(right)) return false;
+  if (Array.isArray(left) !== Array.isArray(right)) {
+    return false;
+  }
   if (Array.isArray(left)) {
     const rightArray = right as unknown[];
     return (
@@ -154,53 +159,84 @@ export class Presentation {
   ) {
     this.theme = theme;
     for (const tab of sheet.tabs) {
-      if (this.tabs.has(tab.id)) throw Error(`Duplicate tab ${tab.id}`);
+      if (this.tabs.has(tab.id)) {
+        throw Error(`Duplicate tab ${tab.id}`);
+      }
       this.tabs.set(tab.id, structuredClone(tab));
     }
     for (const e of sheet.elements) {
-      if (this.elements.has(e.id)) throw Error(`Duplicate element ${e.id}`);
+      if (this.elements.has(e.id)) {
+        throw Error(`Duplicate element ${e.id}`);
+      }
       this.elements.set(e.id, structuredClone(e));
       this.expand.set(e.id, e.expanded ?? true);
     }
     this.validate();
-    for (const element of this.elements.values()) this.indexElement(element.id);
+    for (const element of this.elements.values()) {
+      this.indexElement(element.id);
+    }
     this.off = engine.subscribeChanges(changes => this.engineChanged(changes));
   }
   private validate() {
-    for (const tab of this.tabs.values())
-      for (const id of tab.elements)
-        if (!this.elements.has(id)) throw Error(`Unknown element ${id} in tab ${tab.id}`);
+    for (const tab of this.tabs.values()) {
+      for (const id of tab.elements) {
+        if (!this.elements.has(id)) {
+          throw Error(`Unknown element ${id} in tab ${tab.id}`);
+        }
+      }
+    }
     this.parentsByChild.clear();
-    for (const element of this.elements.values())
+    for (const element of this.elements.values()) {
       for (const child of element.children ?? []) {
-        if (!this.elements.has(child)) throw Error(`Unknown UI child ${child}`);
+        if (!this.elements.has(child)) {
+          throw Error(`Unknown UI child ${child}`);
+        }
         let parents = this.parentsByChild.get(child);
-        if (!parents) this.parentsByChild.set(child, (parents = new Set()));
+        if (!parents) {
+          this.parentsByChild.set(child, (parents = new Set()));
+        }
         parents.add(element.id);
       }
+    }
     const visiting = new Set<string>(),
       done = new Set<string>();
     const visit = (id: string) => {
-      if (done.has(id)) return;
-      if (visiting.has(id)) throw Error(`UI element nesting cycle at ${id}`);
+      if (done.has(id)) {
+        return;
+      }
+      if (visiting.has(id)) {
+        throw Error(`UI element nesting cycle at ${id}`);
+      }
       visiting.add(id);
-      for (const child of this.elements.get(id)?.children ?? []) visit(child);
+      for (const child of this.elements.get(id)?.children ?? []) {
+        visit(child);
+      }
       visiting.delete(id);
       done.add(id);
     };
-    for (const id of this.elements.keys()) visit(id);
+    for (const id of this.elements.keys()) {
+      visit(id);
+    }
   }
   private resolve(binding: Binding): string | undefined {
-    if ('property' in binding) return key(binding.property, binding.field);
+    if ('property' in binding) {
+      return key(binding.property, binding.field);
+    }
     const source = this.engine.read(key(binding.via.property, binding.via.field));
     return typeof source === 'string' && source ? key(source, binding.field) : undefined;
   }
   private read(binding: Binding, inspection = true): Json | undefined {
     const resolved = this.resolve(binding);
-    if (!resolved) return undefined;
+    if (!resolved) {
+      return undefined;
+    }
     const active = Boolean(this.engine.read(resolved) !== undefined);
-    if (active) return this.engine.read(resolved);
-    if (inspection && binding.inspectInactive !== false) return this.engine.inspect(resolved).value;
+    if (active) {
+      return this.engine.read(resolved);
+    }
+    if (inspection && binding.inspectInactive !== false) {
+      return this.engine.inspect(resolved).value;
+    }
     return undefined;
   }
   private conditionRefs(
@@ -208,7 +244,9 @@ export class Presentation {
     deps: Set<string>,
     indirect: Set<string>
   ) {
-    if (!condition) return;
+    if (!condition) {
+      return;
+    }
     switch (condition.kind) {
       case 'field':
         this.bindingRefs(condition.bind, deps, indirect);
@@ -224,7 +262,9 @@ export class Presentation {
         break;
       case 'all':
       case 'any':
-        for (const c of condition.rules) this.conditionRefs(c, deps, indirect);
+        for (const c of condition.rules) {
+          this.conditionRefs(c, deps, indirect);
+        }
         break;
     }
   }
@@ -244,49 +284,71 @@ export class Presentation {
     }
   }
   private deindexElement(id: string) {
-    for (const dependency of this.elementDependencies.get(id) ?? [])
+    for (const dependency of this.elementDependencies.get(id) ?? []) {
       this.reverseBindings.get(dependency)?.delete(id);
+    }
     this.elementDependencies.delete(id);
     this.indirectSourceDependencies.delete(id);
     this.collectionAll.delete(id);
-    for (const set of this.collectionByMetadata.values()) set.delete(id);
-    for (const set of this.collectionByField.values()) set.delete(id);
+    for (const set of this.collectionByMetadata.values()) {
+      set.delete(id);
+    }
+    for (const set of this.collectionByField.values()) {
+      set.delete(id);
+    }
   }
   private indexElement(id: string) {
     this.deindexElement(id);
     const element = this.elements.get(id)!;
     const deps = new Set<string>(),
       indirect = new Set<string>();
-    if (element.bind) this.bindingRefs(element.bind, deps, indirect);
-    for (const binding of Object.values(element.bindings ?? {}))
+    if (element.bind) {
+      this.bindingRefs(element.bind, deps, indirect);
+    }
+    for (const binding of Object.values(element.bindings ?? {})) {
       this.bindingRefs(binding, deps, indirect);
-    if (element.bind && 'property' in element.bind) deps.add(`@name:${element.bind.property}`);
+    }
+    if (element.bind && 'property' in element.bind) {
+      deps.add(`@name:${element.bind.property}`);
+    }
     this.conditionRefs(element.visibleWhen, deps, indirect);
     // A child changes visibility when its UI parent expands/collapses.
-    for (const parent of this.parentsByChild.get(id) ?? []) deps.add(`@expanded:${parent}`);
+    for (const parent of this.parentsByChild.get(id) ?? []) {
+      deps.add(`@expanded:${parent}`);
+    }
     for (const dep of deps) {
       let members = this.reverseBindings.get(dep);
-      if (!members) this.reverseBindings.set(dep, (members = new Set()));
+      if (!members) {
+        this.reverseBindings.set(dep, (members = new Set()));
+      }
       members.add(id);
     }
     this.elementDependencies.set(id, deps);
-    if (indirect.size) this.indirectSourceDependencies.set(id, indirect);
+    if (indirect.size) {
+      this.indirectSourceDependencies.set(id, indirect);
+    }
     if (element.selector) {
       this.collectionAll.add(id);
       for (const field of Object.keys(element.selector.where)) {
         let ids = this.collectionByMetadata.get(field);
-        if (!ids) this.collectionByMetadata.set(field, (ids = new Set()));
+        if (!ids) {
+          this.collectionByMetadata.set(field, (ids = new Set()));
+        }
         ids.add(id);
       }
       for (const field of Object.keys(element.selector.fields ?? {})) {
         let ids = this.collectionByField.get(field);
-        if (!ids) this.collectionByField.set(field, (ids = new Set()));
+        if (!ids) {
+          this.collectionByField.set(field, (ids = new Set()));
+        }
         ids.add(id);
       }
     }
   }
   private check(condition: Condition | undefined): boolean {
-    if (!condition) return true;
+    if (!condition) {
+      return true;
+    }
     switch (condition.kind) {
       case 'all':
         return condition.rules.every(c => this.check(c));
@@ -303,12 +365,19 @@ export class Presentation {
     }
   }
   private visibleWithParents(id: string, seen = new Set<string>()): boolean {
-    if (seen.has(id)) return true;
+    if (seen.has(id)) {
+      return true;
+    }
     seen.add(id);
     const e = this.elements.get(id)!;
-    if (!this.check(e.visibleWhen)) return false;
-    for (const parent of this.parentsByChild.get(id) ?? [])
-      if (!this.expanded(parent) || !this.visibleWithParents(parent, seen)) return false;
+    if (!this.check(e.visibleWhen)) {
+      return false;
+    }
+    for (const parent of this.parentsByChild.get(id) ?? []) {
+      if (!this.expanded(parent) || !this.visibleWithParents(parent, seen)) {
+        return false;
+      }
+    }
     return true;
   }
   expanded(id: string) {
@@ -316,20 +385,25 @@ export class Presentation {
   }
   view(id: string): ElementView {
     const e = this.elements.get(id);
-    if (!e) throw Error(`Unknown UI element ${id}`);
+    if (!e) {
+      throw Error(`Unknown UI element ${id}`);
+    }
     const values: Record<string, Json | undefined> = {};
-    for (const [name, binding] of Object.entries(e.bindings ?? {}))
+    for (const [name, binding] of Object.entries(e.bindings ?? {})) {
       values[name] = this.read(binding);
+    }
     const base = this.theme.components?.[e.type] ?? {};
     const named = e.style ? (this.theme.styles?.[e.style] ?? {}) : {};
     const style = { ...base, ...named, ...e.overrides };
     let text = e.text;
-    if (text === undefined && e.bind && 'property' in e.bind)
+    if (text === undefined && e.bind && 'property' in e.bind) {
       text = this.engine.getPropertyName(e.bind.property);
-    if (e.textTemplate)
+    }
+    if (e.textTemplate) {
       text = e.textTemplate.replace(/\{([a-zA-Z0-9_]+)\}/g, (_, name: string) =>
         String(values[name] ?? '')
       );
+    }
     const own = e.bind ? ('property' in e.bind ? e.bind.property : undefined) : undefined;
     return {
       id,
@@ -350,15 +424,21 @@ export class Presentation {
   }
   /** Emitted only for elements whose dependencies were affected. */
   subscribe(id: string, callback: (change: UIChange) => void): () => void {
-    if (!this.elements.has(id)) throw Error(`Unknown UI element ${id}`);
+    if (!this.elements.has(id)) {
+      throw Error(`Unknown UI element ${id}`);
+    }
     // Materialize current dependency cache so derived fields can be precisely invalidated.
     this.view(id);
     let listeners = this.listeners.get(id);
-    if (!listeners) this.listeners.set(id, (listeners = new Set()));
+    if (!listeners) {
+      this.listeners.set(id, (listeners = new Set()));
+    }
     listeners.add(callback);
     return () => {
       listeners!.delete(callback);
-      if (!listeners!.size) this.listeners.delete(id);
+      if (!listeners!.size) {
+        this.listeners.delete(id);
+      }
     };
   }
   subscribeLayout(fn: () => void): () => void {
@@ -366,38 +446,65 @@ export class Presentation {
     return () => this.layoutListeners.delete(fn);
   }
   private layoutChanged() {
-    for (const fn of [...this.layoutListeners]) fn();
+    for (const fn of [...this.layoutListeners]) {
+      fn();
+    }
   }
   private notify(id: string, reason: UIChange['reason']) {
-    if (!this.elements.has(id)) return;
+    if (!this.elements.has(id)) {
+      return;
+    }
     this.dirty.add(id);
     const subscribers = this.listeners.get(id);
     if (subscribers?.size) {
       const change = { id, reason, view: this.view(id) };
-      for (const callback of [...subscribers]) callback(change);
+      for (const callback of [...subscribers]) {
+        callback(change);
+      }
     }
   }
   private engineChanged(changes: readonly Change[]) {
-    if (!this.alive) return;
+    if (!this.alive) {
+      return;
+    }
     const affected = new Set<string>();
     for (const change of changes) {
       // Display subscriptions are not a second calculation dependency graph:
       // a property read or invalidation is not an observable value transition.
-      if (change.kind === 'value' && sameDisplayValue(change.old, change.value)) continue;
-      for (const id of this.reverseBindings.get(change.path) ?? []) affected.add(id);
-      if (change.property && (change.kind === 'activation' || change.kind === 'structure')) {
-        for (const id of this.reverseBindings.get(`@active:${change.property}`) ?? [])
-          affected.add(id);
-        for (const id of this.collectionAll) affected.add(id);
+      if (change.kind === 'value' && sameDisplayValue(change.old, change.value)) {
+        continue;
       }
-      if (change.kind === 'metadata')
-        for (const id of this.collectionByMetadata.get(change.field ?? '') ?? []) affected.add(id);
-      if (change.kind === 'value')
-        for (const id of this.collectionByField.get(change.field ?? '') ?? []) affected.add(id);
+      for (const id of this.reverseBindings.get(change.path) ?? []) {
+        affected.add(id);
+      }
+      if (change.property && (change.kind === 'activation' || change.kind === 'structure')) {
+        for (const id of this.reverseBindings.get(`@active:${change.property}`) ?? []) {
+          affected.add(id);
+        }
+        for (const id of this.collectionAll) {
+          affected.add(id);
+        }
+      }
+      if (change.kind === 'metadata') {
+        for (const id of this.collectionByMetadata.get(change.field ?? '') ?? []) {
+          affected.add(id);
+        }
+      }
+      if (change.kind === 'value') {
+        for (const id of this.collectionByField.get(change.field ?? '') ?? []) {
+          affected.add(id);
+        }
+      }
       // A fixed binding to a property will start/stop working as properties are created/removed.
-      if (change.kind === 'structure')
-        for (const [dep, ids] of this.reverseBindings)
-          if (dep.startsWith(`${change.property}.`)) for (const id of ids) affected.add(id);
+      if (change.kind === 'structure') {
+        for (const [dep, ids] of this.reverseBindings) {
+          if (dep.startsWith(`${change.property}.`)) {
+            for (const id of ids) {
+              affected.add(id);
+            }
+          }
+        }
+      }
     }
     // Re-index only the elements whose dynamic property-ID sources actually changed.
     // Fixed bindings and selector collections already have stable reverse indexes.
@@ -406,10 +513,14 @@ export class Presentation {
         .filter(change => change.kind !== 'value' || !sameDisplayValue(change.old, change.value))
         .map(change => change.path)
     );
-    for (const id of affected)
-      if ([...(this.indirectSourceDependencies.get(id) ?? [])].some(dep => paths.has(dep)))
+    for (const id of affected) {
+      if ([...(this.indirectSourceDependencies.get(id) ?? [])].some(dep => paths.has(dep))) {
         this.indexElement(id);
-    for (const id of affected) this.notify(id, 'data');
+      }
+    }
+    for (const id of affected) {
+      this.notify(id, 'data');
+    }
   }
   takeDirty() {
     const result = [...this.dirty];
@@ -418,21 +529,31 @@ export class Presentation {
   }
   setTheme(theme: Theme) {
     this.theme = theme;
-    for (const id of this.listeners.keys()) this.notify(id, 'theme');
+    for (const id of this.listeners.keys()) {
+      this.notify(id, 'theme');
+    }
   }
   setExpanded(id: string, value: boolean) {
-    if (!this.elements.has(id)) throw Error(`Unknown UI element ${id}`);
-    if (this.expanded(id) === value) return;
+    if (!this.elements.has(id)) {
+      throw Error(`Unknown UI element ${id}`);
+    }
+    if (this.expanded(id) === value) {
+      return;
+    }
     this.expand.set(id, value);
     this.notify(id, 'interaction');
-    for (const child of this.descendants(id)) this.notify(child, 'interaction');
+    for (const child of this.descendants(id)) {
+      this.notify(child, 'interaction');
+    }
   }
   private descendants(id: string): Set<string> {
     const all = new Set<string>(),
       stack = [...(this.elements.get(id)?.children ?? [])];
     while (stack.length) {
       const next = stack.pop()!;
-      if (all.has(next)) continue;
+      if (all.has(next)) {
+        continue;
+      }
       all.add(next);
       stack.push(...(this.elements.get(next)?.children ?? []));
     }
@@ -446,41 +567,63 @@ export class Presentation {
       !input.id.trim() ||
       typeof input.title !== 'string' ||
       !input.title.trim()
-    )
+    ) {
       throw Error('Invalid tab');
-    if (this.tabs.has(input.id)) throw Error('Duplicate UI tab ' + input.id);
-    if (this.tabs.size >= 64) throw Error('UI tab limit reached');
-    if (input.elements?.length) throw Error('Create an empty tab, then add its elements');
+    }
+    if (this.tabs.has(input.id)) {
+      throw Error('Duplicate UI tab ' + input.id);
+    }
+    if (this.tabs.size >= 64) {
+      throw Error('UI tab limit reached');
+    }
+    if (input.elements?.length) {
+      throw Error('Create an empty tab, then add its elements');
+    }
     this.tabs.set(input.id, structuredClone({ ...input, elements: [] }));
     this.layoutChanged();
   }
   /** Browser sheet grid setting, not a game Engine property. */
   setTabColumns(id: string, columns: 1 | 2 | 3): void {
-    if (![1, 2, 3].includes(columns)) throw Error('Tab columns must be 1, 2 or 3');
+    if (![1, 2, 3].includes(columns)) {
+      throw Error('Tab columns must be 1, 2 or 3');
+    }
     const tab = this.tabs.get(id);
-    if (!tab) throw Error('Unknown UI tab ' + id);
+    if (!tab) {
+      throw Error('Unknown UI tab ' + id);
+    }
     tab.columns = columns;
     this.layoutChanged();
   }
   renameTab(id: string, title: string): void {
-    if (typeof title !== 'string' || !title.trim() || title.length > 128)
+    if (typeof title !== 'string' || !title.trim() || title.length > 128) {
       throw Error('Invalid tab title');
+    }
     const tab = this.tabs.get(id);
-    if (!tab) throw Error('Unknown UI tab ' + id);
+    if (!tab) {
+      throw Error('Unknown UI tab ' + id);
+    }
     tab.title = title.trim();
     this.layoutChanged();
   }
   removeTab(id: string): void {
     const tab = this.tabs.get(id);
-    if (!tab) throw Error('Unknown UI tab ' + id);
-    if (this.tabs.size <= 1) throw Error('At least one UI tab is required');
-    if (tab.elements.length) throw Error('Move or remove elements before deleting this tab');
+    if (!tab) {
+      throw Error('Unknown UI tab ' + id);
+    }
+    if (this.tabs.size <= 1) {
+      throw Error('At least one UI tab is required');
+    }
+    if (tab.elements.length) {
+      throw Error('Move or remove elements before deleting this tab');
+    }
     this.tabs.delete(id);
     this.layoutChanged();
   }
   /** Editable sheet structure without changing engine properties or calculation dependencies. */
   updateElement(element: ElementSpec) {
-    if (!this.elements.has(element.id)) throw Error(`Unknown UI element ${element.id}`);
+    if (!this.elements.has(element.id)) {
+      throw Error(`Unknown UI element ${element.id}`);
+    }
     const before = this.elements.get(element.id)!;
     const childrenChanged =
       JSON.stringify(before.children ?? []) !== JSON.stringify(element.children ?? []);
@@ -494,26 +637,36 @@ export class Presentation {
         throw e;
       }
       // The edited edge changes only the immediate children's reverse binding dependencies.
-      for (const child of new Set([...(before.children ?? []), ...(element.children ?? [])]))
+      for (const child of new Set([...(before.children ?? []), ...(element.children ?? [])])) {
         this.indexElement(child);
+      }
     }
     this.indexElement(element.id);
     this.notify(element.id, 'layout');
     // A changed parent visibility condition affects descendants without editing their bindings.
     const affected = this.descendants(element.id);
-    if (childrenChanged)
+    if (childrenChanged) {
       for (const former of before.children ?? []) {
         affected.add(former);
-        for (const descendant of this.descendants(former)) affected.add(descendant);
+        for (const descendant of this.descendants(former)) {
+          affected.add(descendant);
+        }
       }
-    for (const child of affected) this.notify(child, 'layout');
+    }
+    for (const child of affected) {
+      this.notify(child, 'layout');
+    }
     this.layoutChanged();
   }
   /** Sheet-editing commands modify presentation only; no property calculation or character revision. */
   addElement(element: ElementSpec, tabId: string, index?: number): void {
     const tab = this.tabs.get(tabId);
-    if (!tab) throw Error(`Unknown UI tab ${tabId}`);
-    if (this.elements.has(element.id)) throw Error(`Duplicate UI element ${element.id}`);
+    if (!tab) {
+      throw Error(`Unknown UI tab ${tabId}`);
+    }
+    if (this.elements.has(element.id)) {
+      throw Error(`Duplicate UI element ${element.id}`);
+    }
     const cloned = structuredClone(element);
     this.elements.set(element.id, cloned);
     const at = Math.max(0, Math.min(index ?? tab.elements.length, tab.elements.length));
@@ -537,15 +690,24 @@ export class Presentation {
   }
   /** Move a displayed element between tabs or reorder inside a tab. Its binding stays unchanged. */
   moveElement(id: string, tabId: string, index: number): void {
-    if (!this.elements.has(id)) throw Error(`Unknown UI element ${id}`);
+    if (!this.elements.has(id)) {
+      throw Error(`Unknown UI element ${id}`);
+    }
     const target = this.tabs.get(tabId);
-    if (!target) throw Error(`Unknown UI tab ${tabId}`);
-    if (!Number.isSafeInteger(index)) throw Error('Invalid UI position');
-    for (const tab of this.tabs.values())
+    if (!target) {
+      throw Error(`Unknown UI tab ${tabId}`);
+    }
+    if (!Number.isSafeInteger(index)) {
+      throw Error('Invalid UI position');
+    }
+    for (const tab of this.tabs.values()) {
       tab.elements = tab.elements.filter(element => element !== id);
-    for (const element of this.elements.values())
-      if (element.children?.includes(id))
+    }
+    for (const element of this.elements.values()) {
+      if (element.children?.includes(id)) {
         element.children = element.children.filter(child => child !== id);
+      }
+    }
     this.validate();
     target.elements.splice(Math.max(0, Math.min(index, target.elements.length)), 0, id);
     this.validate();
@@ -560,13 +722,20 @@ export class Presentation {
   canNestElement(id: string, parentId: string): boolean {
     const dragged = this.elements.get(id),
       target = this.elements.get(parentId);
-    if (!dragged || !target || id === parentId || this.descendants(id).has(parentId)) return false;
-    if (target.props?.dropTargetEnabled !== true) return false;
-    const accepted = target.props?.acceptedElementTypes;
-    if (Array.isArray(accepted) && accepted.length && !accepted.includes(dragged.type))
+    if (!dragged || !target || id === parentId || this.descendants(id).has(parentId)) {
       return false;
+    }
+    if (target.props?.dropTargetEnabled !== true) {
+      return false;
+    }
+    const accepted = target.props?.acceptedElementTypes;
+    if (Array.isArray(accepted) && accepted.length && !accepted.includes(dragged.type)) {
+      return false;
+    }
     const rule = target.props?.dropWhen;
-    if (rule === undefined) return true;
+    if (rule === undefined) {
+      return true;
+    }
     validateExpr(rule);
     const currentCount = target.children?.length ?? 0;
     const nextCount = currentCount + (target.children?.includes(id) ? 0 : 1);
@@ -579,7 +748,9 @@ export class Presentation {
       'container.nextCount': nextCount
     };
     const resolve = (reference: string): Json | undefined => {
-      if (Object.prototype.hasOwnProperty.call(values, reference)) return values[reference];
+      if (Object.prototype.hasOwnProperty.call(values, reference)) {
+        return values[reference];
+      }
       const dot = reference.startsWith('drag.props.')
         ? 'drag.props.'
         : reference.startsWith('container.props.')
@@ -587,8 +758,9 @@ export class Presentation {
           : null;
       if (dot) {
         const key = reference.slice(dot.length);
-        if (!/^[A-Za-z_][A-Za-z_0-9]*$/.test(key))
+        if (!/^[A-Za-z_][A-Za-z_0-9]*$/.test(key)) {
           throw Error('Invalid UI drop property reference: ' + reference);
+        }
         const props = dot === 'drag.props.' ? dragged.props : target.props;
         const value = props?.[key];
         return value === undefined ? null : value;
@@ -602,34 +774,50 @@ export class Presentation {
   /** Nest a UI element inside a configured drop target. Sheet hierarchy remains
    * presentation-only: no character property is moved or recalculated. */
   nestElement(id: string, parentId: string, index?: number): void {
-    if (!this.elements.has(id) || !this.elements.has(parentId)) throw Error('Unknown UI element');
-    if (id === parentId || this.descendants(id).has(parentId)) throw Error('UI nesting cycle');
+    if (!this.elements.has(id) || !this.elements.has(parentId)) {
+      throw Error('Unknown UI element');
+    }
+    if (id === parentId || this.descendants(id).has(parentId)) {
+      throw Error('UI nesting cycle');
+    }
     const target = this.elements.get(parentId)!;
-    if (target.props?.dropTargetEnabled !== true)
+    if (target.props?.dropTargetEnabled !== true) {
       throw Error('This UI element is not a drop container');
+    }
     const accepted = target.props?.acceptedElementTypes;
     if (
       Array.isArray(accepted) &&
       accepted.length &&
       !accepted.includes(this.elements.get(id)!.type)
-    )
+    ) {
       throw Error('This UI container rejects that element type');
-    if (!this.canNestElement(id, parentId))
+    }
+    if (!this.canNestElement(id, parentId)) {
       throw Error('UI drop admission condition rejected this element');
+    }
     const previousTabs = new Map([...this.tabs].map(([key, tab]) => [key, [...tab.elements]]));
     const previousChildren = new Map(
       [...this.elements].map(([key, element]) => [key, [...(element.children ?? [])]])
     );
     try {
-      for (const tab of this.tabs.values()) tab.elements = tab.elements.filter(x => x !== id);
-      for (const element of this.elements.values())
-        if (element.children) element.children = element.children.filter(x => x !== id);
+      for (const tab of this.tabs.values()) {
+        tab.elements = tab.elements.filter(x => x !== id);
+      }
+      for (const element of this.elements.values()) {
+        if (element.children) {
+          element.children = element.children.filter(x => x !== id);
+        }
+      }
       const children = target.children ?? (target.children = []);
       children.splice(Math.max(0, Math.min(index ?? children.length, children.length)), 0, id);
       this.validate();
     } catch (error) {
-      for (const [key, ids] of previousTabs) this.tabs.get(key)!.elements = ids;
-      for (const [key, ids] of previousChildren) this.elements.get(key)!.children = ids;
+      for (const [key, ids] of previousTabs) {
+        this.tabs.get(key)!.elements = ids;
+      }
+      for (const [key, ids] of previousChildren) {
+        this.elements.get(key)!.children = ids;
+      }
       this.validate();
       throw error;
     }
@@ -641,10 +829,13 @@ export class Presentation {
   /** Remove a visual element without deleting the underlying character property. */
   removeElement(id: string): void {
     const element = this.elements.get(id);
-    if (!element) throw Error(`Unknown UI element ${id}`);
+    if (!element) {
+      throw Error(`Unknown UI element ${id}`);
+    }
     const priorParents = [...(this.parentsByChild.get(id) ?? [])];
-    for (const tab of this.tabs.values())
+    for (const tab of this.tabs.values()) {
       tab.elements = tab.elements.filter(element => element !== id);
+    }
     for (const parent of priorParents) {
       const node = this.elements.get(parent)!;
       node.children = node.children?.filter(child => child !== id);
@@ -665,19 +856,29 @@ export class Presentation {
   /** UI click and commands are explicitly wired; an inactive property's actions do not execute. */
   dispatch(id: string, action: string): boolean {
     const element = this.elements.get(id);
-    if (!element) throw Error(`Unknown UI element ${id}`);
-    if (!this.visibleWithParents(id)) return false;
+    if (!element) {
+      throw Error(`Unknown UI element ${id}`);
+    }
+    if (!this.visibleWithParents(id)) {
+      return false;
+    }
     if (element.bind) {
       const resolved = this.resolve(element.bind);
       if (resolved) {
         const prop = resolved.slice(0, resolved.lastIndexOf('.'));
-        if (!this.engine.active(prop)) return false;
+        if (!this.engine.active(prop)) {
+          return false;
+        }
       }
     }
     const commands = element.commands?.[action];
-    if (!commands?.length) return false;
+    if (!commands?.length) {
+      return false;
+    }
     this.engine.transaction(() => {
-      for (const command of commands) this.engine.command(command);
+      for (const command of commands) {
+        this.engine.command(command);
+      }
     });
     return true;
   }

@@ -136,7 +136,9 @@ const status = (message, error = false) => {
   $('status').classList.toggle('error', error);
 };
 function schedulePreview() {
-  if (queued) return;
+  if (queued) {
+    return;
+  }
   queued = true;
   requestAnimationFrame(() => {
     queued = false;
@@ -164,7 +166,9 @@ function renderTree() {
   const host = $('tree');
   host.replaceChildren();
   const items = currentItems();
-  if (selected && !items.some(item => item.id === selected)) selected = items[0]?.id ?? null;
+  if (selected && !items.some(item => item.id === selected)) {
+    selected = items[0]?.id ?? null;
+  }
   for (const item of items) {
     const button = document.createElement('button');
     button.type = 'button';
@@ -200,7 +204,9 @@ function renderInspector() {
   $('inspector-empty').hidden = !!item;
   $('inspector-fields').hidden = !item;
   $('delete').disabled = !item;
-  if (!item) return;
+  if (!item) {
+    return;
+  }
   $('item-id').value = item.id;
   $('item-json').value = JSON.stringify(item, null, 2);
 }
@@ -227,11 +233,15 @@ function createItem() {
           tag: 'circle',
           attributes: { cx: '400', cy: '250', r: '60', fill: 'none', stroke: '#f4b36b' }
         };
-      } else item = { id, namespace: 'html', tag: 'div', text: 'New visual element' };
+      } else {
+        item = { id, namespace: 'html', tag: 'div', text: 'New visual element' };
+      }
       break;
     }
     case 'mappings':
-      if (!document.nodes.length) throw Error('Create a node first');
+      if (!document.nodes.length) {
+        throw Error('Create a node first');
+      }
       item = {
         id: freshId('mapping'),
         source: { element: 'progress' },
@@ -240,7 +250,9 @@ function createItem() {
       };
       break;
     case 'tracks':
-      if (!document.nodes.length) throw Error('Create a node first');
+      if (!document.nodes.length) {
+        throw Error('Create a node first');
+      }
       item = {
         id: freshId('animation'),
         node: document.nodes[0].id,
@@ -252,7 +264,9 @@ function createItem() {
       item = { id: freshId('timeline'), steps: [] };
       break;
     case 'triggers':
-      if (!document.nodes.length) throw Error('Create a node first');
+      if (!document.nodes.length) {
+        throw Error('Create a node first');
+      }
       item = {
         id: freshId('interaction'),
         node: document.nodes.at(-1).id,
@@ -266,12 +280,15 @@ function createItem() {
   renderTree();
 }
 function applyInspector() {
-  if (!selected) return;
+  if (!selected) {
+    return;
+  }
   try {
     const before = selected;
     const item = JSON.parse($('item-json').value);
-    if (!item || typeof item !== 'object' || Array.isArray(item) || typeof item.id !== 'string')
+    if (!item || typeof item !== 'object' || Array.isArray(item) || typeof item.id !== 'string') {
       throw Error('Expected an object with a valid id');
+    }
     if (item.id !== before) {
       editor.rename(collection, before, item.id);
       selected = item.id;
@@ -291,7 +308,9 @@ $('add').addEventListener('click', () => {
 });
 $('apply').addEventListener('click', applyInspector);
 $('item-id').addEventListener('change', () => {
-  if (!selected) return;
+  if (!selected) {
+    return;
+  }
   const value = $('item-id').value.trim();
   try {
     editor.rename(collection, selected, value);
@@ -302,7 +321,9 @@ $('item-id').addEventListener('change', () => {
   }
 });
 $('delete').addEventListener('click', () => {
-  if (!selected) return;
+  if (!selected) {
+    return;
+  }
   try {
     editor.remove(collection, selected, false);
   } catch (error) {
@@ -321,19 +342,26 @@ $('delete').addEventListener('click', () => {
 $('undo').addEventListener('click', () => editor.undo());
 $('redo').addEventListener('click', () => editor.redo());
 document.addEventListener('keydown', event => {
-  if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'z') return;
-  if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement)
+  if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'z') {
     return;
+  }
+  if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) {
+    return;
+  }
   event.preventDefault();
-  if (event.shiftKey) editor.redo();
-  else editor.undo();
+  if (event.shiftKey) {
+    editor.redo();
+  } else {
+    editor.undo();
+  }
 });
 for (const button of $('collections').querySelectorAll('button')) {
   button.addEventListener('click', () => {
     collection = button.dataset.collection;
     selected = null;
-    for (const other of $('collections').querySelectorAll('button'))
+    for (const other of $('collections').querySelectorAll('button')) {
       other.classList.toggle('selected', other === button);
+    }
     renderTree();
   });
 }
@@ -349,18 +377,25 @@ const findNode = event => {
 previewRoot.addEventListener(
   'pointerdown',
   event => {
-    if (testing) return;
+    if (testing) {
+      return;
+    }
     const target = findNode(event);
-    if (!target) return;
+    if (!target) {
+      return;
+    }
     event.preventDefault();
     event.stopPropagation();
     collection = 'nodes';
     selected = target.getAttribute('data-visual-id');
-    for (const button of $('collections').querySelectorAll('button'))
+    for (const button of $('collections').querySelectorAll('button')) {
       button.classList.toggle('selected', button.dataset.collection === 'nodes');
+    }
     renderTree();
     const node = editor.get('nodes', selected);
-    if (node?.namespace !== 'html') return;
+    if (node?.namespace !== 'html') {
+      return;
+    }
     drag = {
       id: selected,
       element: target,
@@ -373,30 +408,42 @@ previewRoot.addEventListener(
   true
 );
 stage.addEventListener('pointermove', event => {
-  if (!drag || event.pointerId !== drag.pointer) return;
+  if (!drag || event.pointerId !== drag.pointer) {
+    return;
+  }
   const state = drag,
     rect = state.rect;
   const x = Math.min(100, Math.max(0, (100 * (event.clientX - rect.left)) / rect.width));
   const y = Math.min(100, Math.max(0, (100 * (event.clientY - rect.top)) / rect.height));
   state.x = x;
   state.y = y;
-  if (state.scheduled) return;
+  if (state.scheduled) {
+    return;
+  }
   state.scheduled = true;
   requestAnimationFrame(() => {
     state.scheduled = false;
-    if (drag !== state) return;
+    if (drag !== state) {
+      return;
+    }
     state.element.style.left = state.x + '%';
     state.element.style.top = state.y + '%';
   });
 });
 stage.addEventListener('pointerup', event => {
-  if (!drag || event.pointerId !== drag.pointer) return;
+  if (!drag || event.pointerId !== drag.pointer) {
+    return;
+  }
   const move = drag;
   drag = null;
   stage.releasePointerCapture?.(event.pointerId);
-  if (move.x === undefined) return;
+  if (move.x === undefined) {
+    return;
+  }
   const node = editor.get('nodes', move.id);
-  if (!node) return;
+  if (!node) {
+    return;
+  }
   try {
     editor.update('nodes', move.id, {
       styles: {
@@ -418,11 +465,15 @@ stage.addEventListener('pointercancel', () => {
 previewRoot.addEventListener(
   'click',
   event => {
-    if (testing) return;
+    if (testing) {
+      return;
+    }
     event.preventDefault();
     event.stopImmediatePropagation();
     const target = findNode(event);
-    if (!target) return;
+    if (!target) {
+      return;
+    }
     collection = 'nodes';
     selected = target.getAttribute('data-visual-id');
     renderTree();

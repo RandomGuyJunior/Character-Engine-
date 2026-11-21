@@ -49,10 +49,15 @@ for (let i = 0; i < moves; i++) {
   engine.move('item' + i, 'right');
 }
 const transferred = performance.now();
-if (containers.total('root', 'load') !== count + 2)
+if (containers.total('root', 'load') !== count + 2) {
   throw Error('Root aggregate changed during internal transfers');
-if (containers.total('left', 'load') !== count - moves + 1) throw Error('Left aggregate mismatch');
-if (containers.total('right', 'load') !== moves + 1) throw Error('Right aggregate mismatch');
+}
+if (containers.total('left', 'load') !== count - moves + 1) {
+  throw Error('Left aggregate mismatch');
+}
+if (containers.total('right', 'load') !== moves + 1) {
+  throw Error('Right aggregate mismatch');
+}
 console.log(
   JSON.stringify(
     {

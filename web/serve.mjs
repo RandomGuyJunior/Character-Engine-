@@ -24,7 +24,9 @@ export function createAppServer(options = {}) {
         return;
       }
       const pathname = new URL(req.url ?? '/', 'http://localhost').pathname;
-      if (await api.handle(req, res, pathname)) return;
+      if (await api.handle(req, res, pathname)) {
+        return;
+      }
       if (req.method !== 'GET' && req.method !== 'HEAD') {
         res.writeHead(405);
         res.end('Method not allowed');
@@ -33,12 +35,18 @@ export function createAppServer(options = {}) {
       // Serve only browser resources and built modules, not credentials, git metadata,
       // server code, tests, config files or arbitrary project files.
       const routed = pathname === '/' ? '/web/workspace.html' : pathname;
-      if (!routed.startsWith('/web/') && !routed.startsWith('/dist/'))
+      if (!routed.startsWith('/web/') && !routed.startsWith('/dist/')) {
         throw Error('Invalid asset route');
-      if (['/web/serve.mjs', '/web/account-api.mjs', '/web/account-api.test.mjs'].includes(routed))
+      }
+      if (
+        ['/web/serve.mjs', '/web/account-api.mjs', '/web/account-api.test.mjs'].includes(routed)
+      ) {
         throw Error('Server source is private');
+      }
       const file = resolve(root, '.' + routed);
-      if (file !== root && !file.startsWith(root + sep)) throw Error('Invalid path');
+      if (file !== root && !file.startsWith(root + sep)) {
+        throw Error('Invalid path');
+      }
       const bytes = await readFile(file);
       res.writeHead(200, {
         'content-type': types[extname(file)] ?? 'application/octet-stream',

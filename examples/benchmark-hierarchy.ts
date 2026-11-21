@@ -12,5 +12,7 @@ const engine = new Engine({ maxLog: 0 });
 const t = performance.now();
 engine.addMany(specs);
 const elapsedMs = performance.now() - t;
-if (engine.read(`node${n - 1}.value`) !== n - 1) throw Error('Incorrect hierarchy');
+if (engine.read(`node${n - 1}.value`) !== n - 1) {
+  throw Error('Incorrect hierarchy');
+}
 console.log(JSON.stringify({ n, elapsedMs, properties: engine.properties.size }, null, 2));

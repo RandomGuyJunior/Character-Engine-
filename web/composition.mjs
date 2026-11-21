@@ -210,7 +210,8 @@ $('stop').addEventListener('click', () => {
   renderer.control('spin-inner', 'pause');
 });
 engine.subscribeChanges(() => {
-  if (engine.read('core.awakened'))
+  if (engine.read('core.awakened')) {
     renderer.elements.get('seal-label').textContent = 'Core awakened';
+  }
 });
 renderProgress();

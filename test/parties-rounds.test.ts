@@ -33,7 +33,9 @@ const makeResolver = () => {
   ]);
   return (id: string) => {
     const e = characters.get(id);
-    if (!e) throw Error('Unknown ' + id);
+    if (!e) {
+      throw Error('Unknown ' + id);
+    }
     return e;
   };
 };
@@ -364,7 +366,9 @@ test('a failing round clock rolls back every actor and leaves initiative cursor 
   const old = second.advanceConditions.bind(second);
   second.advanceConditions = ((event: string) => {
     const expired = old(event);
-    if (event === 'round') throw Error('injected clock failure');
+    if (event === 'round') {
+      throw Error('injected clock failure');
+    }
     return expired;
   }) as Engine['advanceConditions'];
   assert.throws(() => rounds.nextRound(), /injected clock failure/);

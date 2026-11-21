@@ -20,7 +20,9 @@ class ScanHeap {
     a.push(value);
     while (i > 0) {
       const p = (i - 1) >> 1;
-      if (!above(value, a[p])) break;
+      if (!above(value, a[p])) {
+        break;
+      }
       a[i] = a[p];
       i = p;
     }
@@ -28,7 +30,9 @@ class ScanHeap {
   }
   pop(): Entry | undefined {
     const a = this.a;
-    if (!a.length) return undefined;
+    if (!a.length) {
+      return undefined;
+    }
     const first = a[0],
       last = a.pop()!;
     if (a.length) {
@@ -36,10 +40,16 @@ class ScanHeap {
       while (true) {
         const l = i * 2 + 1,
           r = l + 1;
-        if (l >= a.length) break;
+        if (l >= a.length) {
+          break;
+        }
         let best = l;
-        if (r < a.length && above(a[r], a[l])) best = r;
-        if (!above(a[best], last)) break;
+        if (r < a.length && above(a[r], a[l])) {
+          best = r;
+        }
+        if (!above(a[best], last)) {
+          break;
+        }
         a[i] = a[best];
         i = best;
       }
@@ -50,14 +60,20 @@ class ScanHeap {
   remove(value: Entry) {
     const a = this.a,
       index = a.indexOf(value);
-    if (index < 0) return false;
+    if (index < 0) {
+      return false;
+    }
     const last = a.pop()!;
-    if (index === a.length) return true;
+    if (index === a.length) {
+      return true;
+    }
     let i = index;
     if (i > 0 && above(last, a[(i - 1) >> 1])) {
       while (i > 0) {
         const p = (i - 1) >> 1;
-        if (!above(last, a[p])) break;
+        if (!above(last, a[p])) {
+          break;
+        }
         a[i] = a[p];
         i = p;
       }
@@ -66,10 +82,16 @@ class ScanHeap {
       while (true) {
         const l = i * 2 + 1,
           r = l + 1;
-        if (l >= a.length) break;
+        if (l >= a.length) {
+          break;
+        }
         let best = l;
-        if (r < a.length && above(a[r], a[l])) best = r;
-        if (!above(a[best], last)) break;
+        if (r < a.length && above(a[r], a[l])) {
+          best = r;
+        }
+        if (!above(a[best], last)) {
+          break;
+        }
         a[i] = a[best];
         i = best;
       }
@@ -89,11 +111,15 @@ const measure = (kind: 'scan' | 'indexed') => {
   const entries = Array.from({ length: n }, (_, id) => ({ id, sequence: id, speed: speeds[id] }));
   const heap = kind === 'scan' ? new ScanHeap() : new BinaryHeap<Entry>(above);
   const started = performance.now();
-  for (const e of entries) heap.push(e);
+  for (const e of entries) {
+    heap.push(e);
+  }
   const submitted = performance.now();
   for (let i = 0; i < revisions; i++) {
     const e = entries[targets[i]];
-    if (!heap.remove(e)) throw Error('Missing queued entry ' + i);
+    if (!heap.remove(e)) {
+      throw Error('Missing queued entry ' + i);
+    }
     e.speed = changes[i];
     heap.push(e);
   }
@@ -102,12 +128,18 @@ const measure = (kind: 'scan' | 'indexed') => {
     previous: Entry | undefined;
   for (let i = 0; i < n; i++) {
     const entry = heap.pop();
-    if (!entry) throw Error('Missing drained entry');
-    if (previous && above(entry, previous)) throw Error('Queue order regression');
+    if (!entry) {
+      throw Error('Missing drained entry');
+    }
+    if (previous && above(entry, previous)) {
+      throw Error('Queue order regression');
+    }
     checksum = (checksum * 31 + entry.id) | 0;
     previous = entry;
   }
-  if (heap.size) throw Error('Queue leak');
+  if (heap.size) {
+    throw Error('Queue leak');
+  }
   return {
     insertMs: submitted - started,
     revisionMs: revised - submitted,
@@ -120,7 +152,9 @@ const runs = 5,
 for (let i = 0; i < runs; i++) {
   const scan = measure('scan'),
     indexed = measure('indexed');
-  if (scan.checksum !== indexed.checksum) throw Error('Index changes scheduling order');
+  if (scan.checksum !== indexed.checksum) {
+    throw Error('Index changes scheduling order');
+  }
   results.scan.push(scan.revisionMs);
   results.indexed.push(indexed.revisionMs);
 }

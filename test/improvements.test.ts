@@ -17,7 +17,7 @@ test('red-green: unchanged intermediate result stops downstream math', () => {
     id: 'b',
     fields: { value: { type: 'number', formula: E('floor', E('div', R('a.value'), C(100))) } }
   });
-  for (let i = 0; i < 100; i++)
+  for (let i = 0; i < 100; i++) {
     e.add({
       id: `c${i}`,
       fields: {
@@ -27,6 +27,7 @@ test('red-green: unchanged intermediate result stops downstream math', () => {
         }
       }
     });
+  }
   assert.equal(e.read('c99.value'), 100);
   const original = e.eval.bind(e);
   let expressions = 0;

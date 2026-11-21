@@ -12,7 +12,7 @@ export function buildRpgScenario(items = 900, abilities = 200) {
   const e = new Engine({ maxLog: 12 });
   const specs: PropertySpec[] = [];
   const statNames = ['might', 'deftness', 'endurance', 'intellect', 'will', 'spirit'];
-  for (let i = 0; i < 6; i++)
+  for (let i = 0; i < 6; i++) {
     specs.push({
       id: statNames[i],
       fields: {
@@ -23,13 +23,14 @@ export function buildRpgScenario(items = 900, abilities = 200) {
         }
       }
     });
+  }
   specs.push({
     id: 'defender',
     fields: { hp: { type: 'number', value: 1000 }, maxHp: { type: 'number', value: 1000 } }
   });
   specs.push({ id: 'aura', fields: { bonus: { type: 'number', value: 2 } } });
   specs.push({ id: 'stats', fields: { hits: { type: 'number', value: 0 } } });
-  for (let i = 0; i < items; i++)
+  for (let i = 0; i < items; i++) {
     specs.push({
       id: `item_${i}`,
       name: `Sword ${i}`,
@@ -41,7 +42,8 @@ export function buildRpgScenario(items = 900, abilities = 200) {
         weight: { type: 'number', value: 1 + (i % 3) }
       }
     });
-  for (let i = 0; i < abilities; i++)
+  }
+  for (let i = 0; i < abilities; i++) {
     specs.push({
       id: `ability_${i}`,
       name: `Technique ${i}`,
@@ -54,6 +56,7 @@ export function buildRpgScenario(items = 900, abilities = 200) {
         }
       }
     });
+  }
   const begin = performance.now();
   e.addMany(specs);
   e.addModifier({
@@ -126,7 +129,7 @@ export function runScenario(items = 900, abilities = 200, operations = 400) {
   }
   const indexingMs = performance.now() - indexed;
   const queued = performance.now();
-  for (let i = 0; i < operations; i++)
+  for (let i = 0; i < operations; i++) {
     e.submit({
       definition: 'ember_bolt',
       source: 'attacker',
@@ -134,19 +137,26 @@ export function runScenario(items = 900, abilities = 200, operations = 400) {
       speed: i % 11,
       payload: { amount: 1, path: 'defender.hp' }
     });
+  }
   const queuedMs = performance.now() - queued;
   const resolution = performance.now();
   const first = e.run(Math.floor(operations / 2));
-  if (first.status !== 'limit') throw Error(`Expected partial execution; got ${first.status}`);
+  if (first.status !== 'limit') {
+    throw Error(`Expected partial execution; got ${first.status}`);
+  }
   const saved = e.exportGame();
   p.dispose();
   const restored = Engine.fromGame(JSON.parse(JSON.stringify(saved)));
   const status = restored.run(operations * 5 + 20);
-  if (status.status !== 'idle')
+  if (status.status !== 'idle') {
     throw Error(`Expected completed operation queue; got ${status.status}`);
-  if (restored.read('defender.hp') !== 1000 - operations) throw Error('Damage resolution mismatch');
-  if (restored.read('stats.hits') !== Math.floor(operations / 10))
+  }
+  if (restored.read('defender.hp') !== 1000 - operations) {
+    throw Error('Damage resolution mismatch');
+  }
+  if (restored.read('stats.hits') !== Math.floor(operations / 10)) {
     throw Error('Event-count recovery mismatch');
+  }
   const resolutionMs = performance.now() - resolution;
   return {
     properties: e.properties.size,
@@ -163,4 +173,6 @@ export function runScenario(items = 900, abilities = 200, operations = 400) {
   };
 }
 
-if (process.argv[1]?.endsWith('stress-rpg.js')) console.log(JSON.stringify(runScenario(), null, 2));
+if (process.argv[1]?.endsWith('stress-rpg.js')) {
+  console.log(JSON.stringify(runScenario(), null, 2));
+}

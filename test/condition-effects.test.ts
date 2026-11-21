@@ -4,8 +4,9 @@ import { Engine, C } from '../src/engine.js';
 
 function setup() {
   const e = new Engine();
-  for (const id of ['caster', 'defender', 'dodge'])
+  for (const id of ['caster', 'defender', 'dodge']) {
     e.add({ id, fields: { value: { type: 'number', value: 1 } } });
+  }
   e.add({
     id: 'stats',
     fields: { movement: { type: 'number', value: 8 }, defense: { type: 'number', value: 4 } }
@@ -135,7 +136,9 @@ test('randomized source contributions match independent binary oracle over 5000 
     const expected = weights === 0 ? 0 : Math.floor(Math.log2(weights)) + 1;
     assert.equal(e.read('heat.potency'), expected, 'seed=0x7a19b2c3 iteration ' + n);
   }
-  for (const id of records.keys()) e.removeMergeContribution(id);
+  for (const id of records.keys()) {
+    e.removeMergeContribution(id);
+  }
   assert.equal(e.read('heat.potency'), 0);
 });
 

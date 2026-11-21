@@ -34,7 +34,9 @@ for (const [id, label, hp, maxHp, initiative, deftness] of characterData) {
 }
 const resolve = id => {
   const engine = engines.get(id);
-  if (!engine) throw Error('Character not found ' + id);
+  if (!engine) {
+    throw Error('Character not found ' + id);
+  }
   return engine;
 };
 const parties = new PartyRegistry();
@@ -59,10 +61,13 @@ let selected = 'heroes',
   nextParty = 1,
   nextField = 1;
 // Only re-render the selected party's overview when one of its members changes.
-for (const [id, engine] of engines)
+for (const [id, engine] of engines) {
   engine.subscribeChanges(() => {
-    if (selected && parties.get(selected)?.members.includes(id)) renderOverview();
+    if (selected && parties.get(selected)?.members.includes(id)) {
+      renderOverview();
+    }
   });
+}
 const included = new Set(['heroes', 'monsters']),
   rollScores = new Map(characterData.map(([id, , , , initiative]) => [id, Number(initiative)]));
 const status = (message, error = false) => {
@@ -96,7 +101,9 @@ function renderParties() {
   }
   const available = $('available');
   available.replaceChildren();
-  if (!selected) return;
+  if (!selected) {
+    return;
+  }
   const current = parties.require(selected);
   for (const [id, label] of names) {
     const row = document.createElement('div');
@@ -110,8 +117,11 @@ function renderParties() {
       button(
         current.members.includes(id) ? 'Remove' : 'Add',
         () => {
-          if (current.members.includes(id)) parties.removeMember(selected, id);
-          else parties.addMember(selected, id);
+          if (current.members.includes(id)) {
+            parties.removeMember(selected, id);
+          } else {
+            parties.addMember(selected, id);
+          }
           render();
         },
         !!rounds
@@ -129,8 +139,11 @@ function renderParties() {
     check.checked = included.has(party.id);
     check.disabled = !!rounds;
     check.addEventListener('change', () => {
-      if (check.checked) included.add(party.id);
-      else included.delete(party.id);
+      if (check.checked) {
+        included.add(party.id);
+      } else {
+        included.delete(party.id);
+      }
       renderRolls();
     });
     label.append(
@@ -149,7 +162,9 @@ function renderOverview() {
   $('initiative-mode').value = party?.initiative ?? 'party';
   const fields = $('overview-fields');
   fields.replaceChildren();
-  if (!party) return;
+  if (!party) {
+    return;
+  }
   for (const field of party.overview) {
     const row = document.createElement('div');
     row.className = 'field-row';
@@ -217,7 +232,11 @@ function renderRolls() {
   }
   host.hidden = false;
   const actors = new Set();
-  for (const id of included) for (const actor of parties.get(id)?.members ?? []) actors.add(actor);
+  for (const id of included) {
+    for (const actor of parties.get(id)?.members ?? []) {
+      actors.add(actor);
+    }
+  }
   for (const id of actors) {
     const label = document.createElement('label');
     label.textContent = 'Initiative roll · ' + names.get(id);
@@ -247,7 +266,7 @@ function renderConditions() {
   const active = [];
   for (const id of actorIds) {
     const remaining = resolve(id).merging.getCondition('slow-demo-' + id)?.remaining;
-    if (remaining !== undefined)
+    if (remaining !== undefined) {
       active.push(
         (names.get(id) ?? id) +
           ': Slow (' +
@@ -256,6 +275,7 @@ function renderConditions() {
           (remaining === 1 ? '' : 's') +
           ')'
       );
+    }
   }
   $('condition-status').textContent = active.length
     ? active.join(' · ')
@@ -268,7 +288,9 @@ function renderTurns() {
   $('next-round').disabled = !rounds || !!rounds.currentTurn();
   $('complete-turn').disabled = !rounds || !rounds.currentTurn();
   renderConditions();
-  if (!rounds) return;
+  if (!rounds) {
+    return;
+  }
   const current = rounds.currentTurn();
   for (const slot of rounds.turns()) {
     const box = document.createElement('div');
@@ -306,7 +328,9 @@ function renderTurns() {
           .filter(Boolean)
       );
       for (const id of parties.require(slot.owner.id).members) {
-        if (already.has(id)) continue;
+        if (already.has(id)) {
+          continue;
+        }
         const option = document.createElement('option');
         option.value = id;
         option.textContent = names.get(id) ?? id;
@@ -314,7 +338,9 @@ function renderTurns() {
         select.append(option);
       }
       select.addEventListener('change', () => {
-        if (!select.value) return;
+        if (!select.value) {
+          return;
+        }
         try {
           rounds.assign(select.value);
           renderTurns();
@@ -343,13 +369,16 @@ function render() {
     'order',
     'tiebreak',
     'encounter-name'
-  ])
+  ]) {
     $(id).disabled = locked;
+  }
 }
 $('create-party').addEventListener('click', () => {
   try {
     const title = $('party-name').value.trim();
-    if (!title) throw Error('Enter a party name');
+    if (!title) {
+      throw Error('Enter a party name');
+    }
     let id;
     do {
       id = 'party_' + nextParty++;
@@ -364,7 +393,9 @@ $('create-party').addEventListener('click', () => {
   }
 });
 $('initiative-mode').addEventListener('change', () => {
-  if (!selected || rounds) return;
+  if (!selected || rounds) {
+    return;
+  }
   try {
     parties.setInitiative(selected, $('initiative-mode').value);
     render();
@@ -373,7 +404,9 @@ $('initiative-mode').addEventListener('change', () => {
   }
 });
 $('add-overview').addEventListener('click', () => {
-  if (!selected) return;
+  if (!selected) {
+    return;
+  }
   try {
     const label = $('overview-label').value.trim(),
       path = $('overview-path').value.trim(),
@@ -397,12 +430,18 @@ $('score-source').addEventListener('change', renderRolls);
 $('start').addEventListener('click', () => {
   try {
     const name = $('encounter-name').value.trim();
-    if (!name) throw Error('Encounter name is required');
+    if (!name) {
+      throw Error('Encounter name is required');
+    }
     const active = parties.list().filter(p => included.has(p.id));
-    if (!active.length) throw Error('Select a party to attach');
+    if (!active.length) {
+      throw Error('Select a party to attach');
+    }
     const target = new Encounter(name),
       session = new EncounterRounds(target);
-    for (const party of active) session.attachParty(party, resolve);
+    for (const party of active) {
+      session.attachParty(party, resolve);
+    }
     const field = $('initiative-field').value.trim();
     const source =
       $('score-source').value === 'provided'
@@ -434,9 +473,13 @@ $('complete-turn').addEventListener('click', () => {
 });
 $('apply-slow').addEventListener('click', () => {
   try {
-    if (!rounds) throw Error('Start an encounter first');
+    if (!rounds) {
+      throw Error('Start an encounter first');
+    }
     const actor = $('condition-target').value;
-    if (!actor) throw Error('Choose a character');
+    if (!actor) {
+      throw Error('Choose a character');
+    }
     resolve(actor).applyCondition({
       id: 'slow-demo-' + actor,
       definition: 'slow',

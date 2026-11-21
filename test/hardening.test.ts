@@ -110,14 +110,16 @@ test('external nested formula AST mutation cannot silently corrupt installed gra
   const formula: Expr = { op: 'add', args: [R('a.value'), C(1)] };
   e.add({ id: 'b', fields: { value: { type: 'number', formula } } });
   assert.equal(e.read('b.value'), 3);
-  if ('op' in formula) formula.args[1] = { const: 100 };
+  if ('op' in formula) {
+    formula.args[1] = { const: 100 };
+  }
   e.set('a.value', 3);
   assert.equal(e.read('b.value'), 4);
 });
 
 test('field indexes track independent dirty buckets across activation and rollback', () => {
   const e = new Engine();
-  for (let i = 0; i < 120; i++)
+  for (let i = 0; i < 120; i++) {
     e.add({
       id: `item${i}`,
       metadata: { category: 'item' },
@@ -127,6 +129,7 @@ test('field indexes track independent dirty buckets across activation and rollba
         weight: { type: 'number', value: i }
       }
     });
+  }
   const equipped = { where: { category: 'item' }, fields: { equipped: true } };
   const inHand = { where: { category: 'item' }, fields: { container: 'hand' } };
   assert.equal(e.select(equipped).length, 60);
@@ -209,7 +212,7 @@ test('incremental math agrees with independently evaluated DAG through many chan
     if (base) {
       source.set(i, i % 13);
       e.add({ id: `v${i}`, fields: { value: { type: 'number', value: i % 13 } } });
-    } else
+    } else {
       e.add({
         id: `v${i}`,
         fields: {
@@ -227,6 +230,7 @@ test('incremental math agrees with independently evaluated DAG through many chan
           }
         }
       });
+    }
   }
   let x = 1234567;
   for (let step = 0; step < 250; step++) {
@@ -236,12 +240,14 @@ test('incremental math agrees with independently evaluated DAG through many chan
     source.set(root, value);
     e.set(`v${root}.value`, value);
     const expected: number[] = [];
-    for (let i = 0; i < n; i++)
+    for (let i = 0; i < n; i++) {
       expected[i] = defs[i].base
         ? source.get(i)!
         : Math.floor((expected[defs[i].left] + expected[defs[i].right]) / 2);
-    for (let i = 0; i < n; i++)
+    }
+    for (let i = 0; i < n; i++) {
       assert.equal(e.read(`v${i}.value`), expected[i], `step=${step} field=${i}`);
+    }
   }
 });
 
@@ -249,7 +255,7 @@ test('cancelled operations are removed from the runnable heap without affecting 
   const e = new Engine({ retainCompletedOperations: true });
   e.registerOperationDefinition({ id: 'noop', triggers: [], apply: [] });
   const scheduled = [];
-  for (let i = 0; i < 400; i++)
+  for (let i = 0; i < 400; i++) {
     scheduled.push(
       e.submit({
         id: `op${i}`,
@@ -260,7 +266,10 @@ test('cancelled operations are removed from the runnable heap without affecting 
         payload: {}
       })
     );
-  for (let i = 0; i < 400; i += 2) e.cancelOperation(`op${i}`);
+  }
+  for (let i = 0; i < 400; i += 2) {
+    e.cancelOperation(`op${i}`);
+  }
   assert.equal(e.run().status, 'idle');
   assert.equal(scheduled.filter(op => op.state === 'completed').length, 200);
   assert.equal(scheduled.filter(op => op.state === 'cancelled').length, 200);

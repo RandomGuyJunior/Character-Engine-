@@ -8,7 +8,7 @@ import type { CompositionSpec } from '../src/visual-composition.js';
 const nodeCount = 3000,
   edits = 4000;
 const nodes: CompositionSpec['nodes'] = [{ id: 'art', namespace: 'svg', tag: 'svg' }];
-for (let i = 0; i < nodeCount; i++)
+for (let i = 0; i < nodeCount; i++) {
   nodes.push({
     id: 'shape-' + i,
     parent: 'art',
@@ -17,6 +17,7 @@ for (let i = 0; i < nodeCount; i++)
     attributes: { d: 'M 0 0 L 100 100' },
     styles: { opacity: '1' }
   });
+}
 const start = performance.now();
 const editor = new CompositionEditor({ version: 1, nodes }, { maxHistory: 50 });
 const loaded = performance.now();
@@ -25,13 +26,20 @@ for (let i = 0; i < edits; i++) {
   editor.update('nodes', target, { text: 'Label ' + i });
 }
 const modified = performance.now();
-for (let i = 0; i < 50; i++) editor.undo();
-for (let i = 0; i < 50; i++) editor.redo();
+for (let i = 0; i < 50; i++) {
+  editor.undo();
+}
+for (let i = 0; i < 50; i++) {
+  editor.redo();
+}
 const restored = performance.now();
 const output = editor.snapshot;
-if (editor.count('nodes') !== nodeCount + 1 || output.nodes.some(x => !x.id))
+if (editor.count('nodes') !== nodeCount + 1 || output.nodes.some(x => !x.id)) {
   throw Error('Editor benchmark invariant failed');
-if (editor.historySize !== 50) throw Error('Editor history unbounded');
+}
+if (editor.historySize !== 50) {
+  throw Error('Editor history unbounded');
+}
 console.log(
   JSON.stringify(
     {

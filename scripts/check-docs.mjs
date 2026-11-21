@@ -19,16 +19,22 @@ for (const file of docs) {
   const source = read(file);
   // A previous generator mistakenly emitted literal escaped Markdown ticks,
   // breaking inline code and fenced code rendering.
-  if (source.includes(String.fromCharCode(92, 96)))
+  if (source.includes(String.fromCharCode(92, 96))) {
     errors.push(file + ': escaped Markdown backtick');
+  }
   const fence = String.fromCharCode(96, 96, 96);
   const fenceCount = source.split('\n').filter(line => line.trimStart().startsWith(fence)).length;
-  if (fenceCount % 2 !== 0) errors.push(file + ': unbalanced fenced code blocks');
+  if (fenceCount % 2 !== 0) {
+    errors.push(file + ': unbalanced fenced code blocks');
+  }
   for (const m of source.matchAll(/\[[^\]]+\]\(([^)]+)\)/g)) {
     const link = m[1].trim().split('#')[0].split('?')[0];
-    if (!link || /^(https?:|mailto:|\/\/)/.test(link)) continue;
-    if (!existsSync(resolve(root, dirname(file), decodeURIComponent(link))))
+    if (!link || /^(https?:|mailto:|\/\/)/.test(link)) {
+      continue;
+    }
+    if (!existsSync(resolve(root, dirname(file), decodeURIComponent(link)))) {
       errors.push(file + ': broken link ' + link);
+    }
   }
 }
 const methods = {
@@ -140,9 +146,12 @@ for (const [file, names] of Object.entries(methods)) {
   }
   const source = read(file);
   for (const name of names) {
-    if (!new RegExp('\\b' + name + '(?:<[^>]+>)?\\s*\\(').test(source))
+    if (!new RegExp('\\b' + name + '(?:<[^>]+>)?\\s*\\(').test(source)) {
       errors.push(file + ': missing method ' + name);
-    if (!api.includes(name)) errors.push('docs/API.md: undocumented method ' + name);
+    }
+    if (!api.includes(name)) {
+      errors.push('docs/API.md: undocumented method ' + name);
+    }
   }
 }
 // Current-state entry points must agree with the package version. Historical
@@ -151,23 +160,28 @@ const packageVersion = JSON.parse(read('package.json')).version;
 const releaseLabel = 'v' + packageVersion.split('.').slice(0, 2).join('.');
 for (const filename of ['README.md', 'docs/API.md', 'ROADMAP.md', 'docs/REQUIREMENTS.md']) {
   const document = read(filename);
-  if (!document.slice(0, 150).includes(releaseLabel))
+  if (!document.slice(0, 150).includes(releaseLabel)) {
     errors.push(filename + ': current version ' + releaseLabel + ' missing from title');
+  }
 }
 for (const filename of ['README.md', 'ROADMAP.md', 'DESIGN.md']) {
   if (
     /(?:compile and run 89 automated tests|Status after v0\.6 \(current\)|transactions? presently batch notifications but do not)/i.test(
       read(filename)
     )
-  )
+  ) {
     errors.push(filename + ': stale implementation claim');
+  }
 }
 if (errors.length) {
-  for (const error of errors) console.error('DOCS ERROR:', error);
+  for (const error of errors) {
+    console.error('DOCS ERROR:', error);
+  }
   process.exitCode = 1;
-} else
+} else {
   console.log(
     'All maintained Markdown links, formatting, version labels and selected API methods verified (' +
       docs.length +
       ' docs).'
   );
+}

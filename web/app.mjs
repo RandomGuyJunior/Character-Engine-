@@ -9,8 +9,9 @@ let theme = light,
 const slotIds = new Map();
 const icons = { heart: '♥', shield: '⬡', sword: '⚔' };
 function updateTheme() {
-  for (const [name, value] of Object.entries(theme.tokens))
+  for (const [name, value] of Object.entries(theme.tokens)) {
     document.documentElement.style.setProperty(`--${name}`, String(value));
+  }
   document.documentElement.style.colorScheme = theme.id === 'dark' ? 'dark' : 'light';
   $('theme-toggle').textContent = theme.id === 'dark' ? '☀ Light mode' : '☾ Dark mode';
   $('alternate-theme').textContent = theme.id === 'dark' ? 'Light' : 'Dark';
@@ -20,28 +21,40 @@ function updateTheme() {
     document.documentElement.style.setProperty('--border', '#3b414c');
     document.documentElement.style.setProperty('--soft', '#2d323a');
   } else {
-    for (const name of ['--panel', '--page', '--border', '--soft'])
+    for (const name of ['--panel', '--page', '--border', '--soft']) {
       document.documentElement.style.removeProperty(name);
+    }
   }
 }
 function displayValue(value) {
-  if (value === undefined || value === null) return '—';
-  if (typeof value === 'object') return JSON.stringify(value);
+  if (value === undefined || value === null) {
+    return '—';
+  }
+  if (typeof value === 'object') {
+    return JSON.stringify(value);
+  }
   return String(value);
 }
 function moveInventoryItem(itemId, containerId) {
   const item = engine.properties.get(itemId);
-  if (!item || item.metadata?.category !== 'item' || !item.fields.container) return;
+  if (!item || item.metadata?.category !== 'item' || !item.fields.container) {
+    return;
+  }
   engine.transaction(() => {
-    if (containerId === 'hand')
+    if (containerId === 'hand') {
       for (const other of engine.select({
         where: { category: 'item' },
         fields: { equipped: true }
-      }))
-        if (other !== itemId && engine.require(other).fields.equipped)
+      })) {
+        if (other !== itemId && engine.require(other).fields.equipped) {
           engine.set(`${other}.equipped`, false);
+        }
+      }
+    }
     engine.set(`${itemId}.container`, containerId);
-    if (item.fields.equipped) engine.set(`${itemId}.equipped`, containerId === 'hand');
+    if (item.fields.equipped) {
+      engine.set(`${itemId}.equipped`, containerId === 'hand');
+    }
     const hand =
       engine.select({ where: { category: 'item' }, fields: { equipped: true } })[0] ?? '';
     engine.set('equipment.weapon', hand);
@@ -53,7 +66,9 @@ function renderView(id, host, flash = false) {
   const view = presentation.view(id);
   host.hidden = !view.visible;
   host.replaceChildren();
-  if (!view.visible) return;
+  if (!view.visible) {
+    return;
+  }
   const el = document.createElement('article');
   el.className = `property-card ${view.type}${view.active === false ? ' inactive' : ''}`;
   const label = document.createElement('div');
@@ -108,7 +123,9 @@ function renderView(id, host, flash = false) {
       card.append(i, name, details);
       card.addEventListener('dragstart', event => {
         event.dataTransfer?.setData('text/plain', itemId);
-        if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+        if (event.dataTransfer) {
+          event.dataTransfer.effectAllowed = 'move';
+        }
       });
       grid.append(card);
     }
@@ -122,16 +139,22 @@ function renderView(id, host, flash = false) {
     el.addEventListener('dragover', event => {
       event.preventDefault();
       el.classList.add('drop-active');
-      if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+      if (event.dataTransfer) {
+        event.dataTransfer.dropEffect = 'move';
+      }
     });
     el.addEventListener('dragleave', event => {
-      if (!el.contains(event.relatedTarget)) el.classList.remove('drop-active');
+      if (!el.contains(event.relatedTarget)) {
+        el.classList.remove('drop-active');
+      }
     });
     el.addEventListener('drop', event => {
       event.preventDefault();
       el.classList.remove('drop-active');
       const itemId = event.dataTransfer?.getData('text/plain');
-      if (itemId) moveInventoryItem(itemId, containerId);
+      if (itemId) {
+        moveInventoryItem(itemId, containerId);
+      }
     });
   } else if (view.type === 'section') {
     el.classList.add('section');
@@ -143,7 +166,9 @@ function renderView(id, host, flash = false) {
     el.addEventListener('click', () => presentation.setExpanded(id, !presentation.expanded(id)));
   } else if (view.type === 'text') {
     el.classList.add('text');
-    if (id === 'warning') el.classList.add('warning');
+    if (id === 'warning') {
+      el.classList.add('warning');
+    }
     el.append(label);
   } else {
     el.append(label);
@@ -167,8 +192,12 @@ function renderView(id, host, flash = false) {
       el.append(caption);
     }
   }
-  if (view.animation && flash && theme.id === 'light') el.classList.add('flash');
-  if (view.grid?.span) host.style.gridColumn = `span ${Math.max(1, Math.min(2, view.grid.span))}`;
+  if (view.animation && flash && theme.id === 'light') {
+    el.classList.add('flash');
+  }
+  if (view.grid?.span) {
+    host.style.gridColumn = `span ${Math.max(1, Math.min(2, view.grid.span))}`;
+  }
   host.append(el);
   if (layoutEditing) {
     const controls = document.createElement('div');
@@ -185,7 +214,9 @@ function renderView(id, host, flash = false) {
       button.onclick = () => {
         const list = presentation.tabs.get(tab)?.elements ?? [];
         const index = list.indexOf(id);
-        if (index >= 0) presentation.moveElement(id, tab, index + offset);
+        if (index >= 0) {
+          presentation.moveElement(id, tab, index + offset);
+        }
       };
       controls.append(button);
     }
@@ -194,7 +225,9 @@ function renderView(id, host, flash = false) {
 }
 function openTab(id) {
   tab = id;
-  for (const off of unsubscribe) off();
+  for (const off of unsubscribe) {
+    off();
+  }
   unsubscribe = [];
   $('tabs').replaceChildren();
   for (const t of presentation.tabs.values()) {
@@ -213,7 +246,9 @@ function openTab(id) {
     const host = document.createElement('div');
     host.className = 'ui-host';
     host.dataset.elementId = id;
-    if (id === 'extraInfo') host.classList.add('nested-card');
+    if (id === 'extraInfo') {
+      host.classList.add('nested-card');
+    }
     $('sheet').append(host);
     slotIds.set(id, host);
     renderView(id, host);
@@ -254,7 +289,9 @@ function runEngine() {
     $('decision').classList.remove('hidden');
     $('accept').onclick = () => resolveDecision(result.operation.id, 'yes');
     $('decline').onclick = () => resolveDecision(result.operation.id, 'no');
-  } else $('decision').classList.add('hidden');
+  } else {
+    $('decision').classList.add('hidden');
+  }
   updateStatus();
 }
 function resolveDecision(id, choice) {

@@ -1,5 +1,7 @@
 /** Pure JSON sheet specification; NOT coupled to character ownership, computational hierarchy, or a UI framework. */
 import type {Engine} from './engine.js';
+import {validateExpr} from './validate.js';
+import type {Expr} from './types.js';
 import type {Json,Scalar,Selector,Command,Change} from './types.js';
 
 export type Binding = {property:string;field:string;inspectInactive?:boolean} | {via:{property:string;field:string};field:string;inspectInactive?:boolean};
@@ -248,6 +250,41 @@ export class Presentation {
     this.validate();this.indexElement(id);
     this.notify(id,'layout');this.layoutChanged();
   }
+  /** A separate presentation-only admission predicate, never an inventory rule.
+   * These references describe the dragged UI element and its destination:
+   * drag.id/type, container.id/type/childCount/nextCount, and scalar props.
+   * No user-defined JavaScript or direct Engine field evaluation is permitted. */
+  canNestElement(id:string,parentId:string):boolean{
+    const dragged=this.elements.get(id),target=this.elements.get(parentId);
+    if(!dragged||!target||id===parentId||this.descendants(id).has(parentId))return false;
+    if(target.props?.dropTargetEnabled!==true)return false;
+    const accepted=target.props?.acceptedElementTypes;
+    if(Array.isArray(accepted)&&accepted.length&&!accepted.includes(dragged.type))return false;
+    const rule=target.props?.dropWhen;
+    if(rule===undefined)return true;
+    validateExpr(rule);
+    const currentCount=target.children?.length??0;
+    const nextCount=currentCount+(target.children?.includes(id)?0:1);
+    const values:Record<string,Json>={
+      'drag.id':id,'drag.type':dragged.type,
+      'container.id':parentId,'container.type':target.type,
+      'container.childCount':currentCount,'container.nextCount':nextCount
+    };
+    const resolve=(reference:string):Json|undefined=>{
+      if(Object.prototype.hasOwnProperty.call(values,reference))return values[reference];
+      const dot=reference.startsWith('drag.props.')?'drag.props.':
+        reference.startsWith('container.props.')?'container.props.':null;
+      if(dot){
+        const key=reference.slice(dot.length);
+        if(!/^[A-Za-z_][A-Za-z_0-9]*$/.test(key))throw Error('Invalid UI drop property reference: '+reference);
+        const props=dot==='drag.props.'?dragged.props:target.props;
+        const value=props?.[key];
+        return value===undefined?null:value;
+      }
+      throw Error('Unsupported UI drop reference: '+reference);
+    };
+    return this.engine.eval(rule as Expr,{resolve:(_kind,reference)=>resolve(reference)})===true;
+  }
   /** Nest a UI element inside a configured drop target. Sheet hierarchy remains
    * presentation-only: no character property is moved or recalculated. */
   nestElement(id:string,parentId:string,index?:number):void{
@@ -258,6 +295,7 @@ export class Presentation {
     const accepted=target.props?.acceptedElementTypes;
     if(Array.isArray(accepted)&&accepted.length&&
        !accepted.includes(this.elements.get(id)!.type))throw Error('This UI container rejects that element type');
+    if(!this.canNestElement(id,parentId))throw Error('UI drop admission condition rejected this element');
     const previousTabs=new Map([...this.tabs].map(([key,tab])=>[key,[...tab.elements]]));
     const previousChildren=new Map([...this.elements].map(([key,element])=>[key,[...element.children??[]]]));
     try{

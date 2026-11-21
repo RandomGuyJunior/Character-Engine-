@@ -1020,6 +1020,20 @@ function renderDragControls(host,spec){
    text=>updateProps(spec,{acceptedElementTypes:text.split(',').map(x=>x.trim()).filter(Boolean)}),
    {help:'Comma-separated UI element types allowed into this card. Leave empty to accept any type.'});
  }
+ const containers=[...state.presentation.elements.values()].filter(target=>
+  target.id!==spec.id&&target.props?.dropTargetEnabled===true&&
+  !(target.props?.acceptedElementTypes?.length)&&!((spec.children??[]).includes(target.id))||
+  target.id!==spec.id&&target.props?.dropTargetEnabled===true&&
+  target.props?.acceptedElementTypes?.includes(spec.type)&&!((spec.children??[]).includes(target.id)));
+ content.append(selectField('Move into another UI container',
+  [['','Choose destination...'],...containers.map(target=>[target.id,target.text??target.id])],'',
+  targetId=>targetId?mutate({kind:'element.nest',id:spec.id,parent:targetId}):undefined,
+  'Accessible alternative to dragging: nest this UI element into the selected container. The server validates the destination.'));
+ content.append(selectField('Move to another tab',
+  [['','Choose tab...'],...[...state.presentation.tabs.values()].map(tab=>[tab.id,tab.title])],'',
+  tabId=>tabId?mutate({kind:'element.move',id:spec.id,tab:tabId,
+   index:state.presentation.tabs.get(tabId)?.elements.length??0}):undefined,
+  'Moves this visual element to the selected sheet tab. Does not move character properties.'));
  section.append(content);host.append(section);
 }
 function renderComposedInspector(host,spec){

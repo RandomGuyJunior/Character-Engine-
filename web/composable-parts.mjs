@@ -10,6 +10,26 @@
  *
  * Other parts (bar, icon, button) may also have optional conditions.
  */
+import {validateExpr} from '../dist/src/validate.js';
+
+/** The UI drop expression language can access presentation metadata only. */
+export function validDropReference(reference){
+ return typeof reference==='string'&&(
+  ['drag.id','drag.type','container.id','container.type','container.childCount','container.nextCount'].includes(reference)||
+  /^(drag|container)\.props\.[A-Za-z_][A-Za-z_0-9]*$/.test(reference)
+ );
+}
+export function validateDropExpression(value){
+ validateExpr(value);
+ const stack=[value];
+ while(stack.length){
+  const node=stack.pop();
+  if('ref' in node){if(!validDropReference(node.ref))throw Error('Unsupported UI drop reference: '+node.ref);}
+  else if('op' in node)stack.push(...node.args);
+  else if(!('const' in node))throw Error('UI drop rules may only use references, constants and operators');
+ }
+}
+
 export const PART_KINDS=Object.freeze({
  text:'Text box',bar:'Progress bar',icon:'Icon',button:'Button'
 });
@@ -97,6 +117,7 @@ export function movePart(parts,id,direction){
 export function validateParts(spec){
  if(spec?.props?.dropTargetEnabled!==undefined&&typeof spec?.props?.dropTargetEnabled!=='boolean')
   throw Error('Invalid UI drop-target setting');
+ if(spec?.props?.dropWhen!==undefined)validateDropExpression(spec.props.dropWhen);
  if(spec?.props?.draggable!==undefined&&typeof spec?.props?.draggable!=='boolean')
   throw Error('Invalid draggable setting');
  if(spec?.props?.acceptedElementTypes!==undefined&&(!Array.isArray(spec?.props?.acceptedElementTypes)||

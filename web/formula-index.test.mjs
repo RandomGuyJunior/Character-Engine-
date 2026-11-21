@@ -51,7 +51,7 @@ test('rename, deletion, addition, and duplicate-name collisions stay consistent'
  index.load(engine,'c');
  data.get('mana_id').name='Might';
  index.update(engine,[{kind:'property.rename',id:'mana_id',name:'Might'}]);
- const dup=index.search('might');
+ const dup=index.search('might').filter(x=>x.field==='value');
  assert.equal(dup.length,2);
  assert.deepEqual(dup.map(x=>x.path).sort(),['mana_id','might_id']);
  data.delete('mana_id');

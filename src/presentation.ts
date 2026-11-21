@@ -18,7 +18,7 @@ export type ElementSpec = {
   props?:Record<string,Json>;overrides?:Record<string,Json>;
   commands?:Record<string,Command[]>;
 };
-export type TabSpec = {id:string;title:string;elements:string[];icon?:string};
+export type TabSpec = {id:string;title:string;elements:string[];icon?:string;columns?:1|2|3};
 export type SheetSpec = {id:string;tabs:TabSpec[];elements:ElementSpec[];version?:number};
 export type Theme = {id:string;tokens:Record<string,string|number>;components?:Record<string,Record<string,Json>>;styles?:Record<string,Record<string,Json>>;animations?:Record<string,Record<string,Json>>};
 export type ElementView = {
@@ -185,6 +185,12 @@ export class Presentation {
     if(input.elements?.length)throw Error('Create an empty tab, then add its elements');
     this.tabs.set(input.id,structuredClone({...input,elements:[]}));
     this.layoutChanged();
+  }
+  /** Browser sheet grid setting, not a game Engine property. */
+  setTabColumns(id:string,columns:1|2|3):void{
+    if(![1,2,3].includes(columns))throw Error('Tab columns must be 1, 2 or 3');
+    const tab=this.tabs.get(id);if(!tab)throw Error('Unknown UI tab '+id);
+    tab.columns=columns;this.layoutChanged();
   }
   renameTab(id:string,title:string):void{
     if(typeof title!=='string'||!title.trim()||title.length>128)throw Error('Invalid tab title');

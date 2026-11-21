@@ -885,7 +885,7 @@ $('add-element').addEventListener('click',()=>{
   ],
   onSave:async({id,name,property})=>{
    const element={id,type:'text',text:name,grid:{span:1},
-    props:{linkedProperties:property?[property]:[],features:[]}};
+    props:{linkedProperties:property?[property]:[],parts:[],detailMode:'none',appearance:{header:true,border:true,headerBackground:'#659638',headerForeground:'#ffffff'}}};
    await mutate({kind:'element.add',tab:state.tab,element});
    state.selected={kind:'element',id};render();
   }

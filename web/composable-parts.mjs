@@ -95,6 +95,14 @@ export function movePart(parts,id,direction){
  return copy;
 }
 export function validateParts(spec){
+ if(spec?.props?.dropTargetEnabled!==undefined&&typeof spec?.props?.dropTargetEnabled!=='boolean')
+  throw Error('Invalid UI drop-target setting');
+ if(spec?.props?.draggable!==undefined&&typeof spec?.props?.draggable!=='boolean')
+  throw Error('Invalid draggable setting');
+ if(spec?.props?.acceptedElementTypes!==undefined&&(!Array.isArray(spec?.props?.acceptedElementTypes)||
+  spec?.props?.acceptedElementTypes.length>32||
+  spec?.props?.acceptedElementTypes.some(type=>typeof type!=='string'||type.length>80)))
+  throw Error('Invalid accepted UI element types');
  const parts=spec?.props?.parts;
  if(parts===undefined)return;
  if(!Array.isArray(parts)||parts.length>100)throw Error('Invalid character sheet parts');
@@ -132,14 +140,6 @@ export function validateParts(spec){
     throw Error('Invalid UI condition value');
   }
  }
- if(spec.props.dropTargetEnabled!==undefined&&typeof spec.props.dropTargetEnabled!=='boolean')
-  throw Error('Invalid UI drop-target setting');
- if(spec.props.draggable!==undefined&&typeof spec.props.draggable!=='boolean')
-  throw Error('Invalid draggable setting');
- if(spec.props.acceptedElementTypes!==undefined&&(!Array.isArray(spec.props.acceptedElementTypes)||
-  spec.props.acceptedElementTypes.length>32||
-  spec.props.acceptedElementTypes.some(type=>typeof type!=='string'||type.length>80)))
-  throw Error('Invalid accepted UI element types');
  const style=spec.props.appearance??{};
  for(const k of ['background','foreground','borderColor','headerBackground','headerForeground']){
   if(style[k]&&!hexColor(style[k]))throw Error('Invalid UI appearance color');

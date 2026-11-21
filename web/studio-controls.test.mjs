@@ -16,14 +16,26 @@ class FakeElement {
       add() {},
       remove() {},
       toggle() {},
-      contains() { return false; }
+      contains() {
+        return false;
+      }
     };
   }
-  append(...nodes) { this.children.push(...nodes); }
-  addEventListener(event, listener) { this.listeners.set(event, listener); }
-  setAttribute(key, value) { (this.attributes ??= {})[key] = value; }
-  querySelector() { return null; }
-  replaceChildren(...nodes) { this.children = [...nodes]; }
+  append(...nodes) {
+    this.children.push(...nodes);
+  }
+  addEventListener(event, listener) {
+    this.listeners.set(event, listener);
+  }
+  setAttribute(key, value) {
+    (this.attributes ??= {})[key] = value;
+  }
+  querySelector() {
+    return null;
+  }
+  replaceChildren(...nodes) {
+    this.children = [...nodes];
+  }
 }
 
 test('Studio control construction retains native event semantics without Engine ownership', () => {
@@ -34,7 +46,14 @@ test('Studio control construction retains native event semantics without Engine 
   try {
     const controls = createStudioControls({
       $: () => toast,
-      state: { engine: null, formulaIndex: { search() { return []; } } },
+      state: {
+        engine: null,
+        formulaIndex: {
+          search() {
+            return [];
+          }
+        }
+      },
       fieldSuggestions: () => [],
       hexColor: () => ''
     });

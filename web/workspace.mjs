@@ -62,7 +62,11 @@ const field=(label,value,handler,opts={})=>{
  return wrap;
 };
 function button(label,handler,cls=''){
- const b=el('button',label,cls);b.type='button';b.addEventListener('click',event=>{
+ const b=el('button',label,cls);b.type='button';
+ b.title=/delete|remove/i.test(label)?'Remove the selected item; confirmation may be required.':
+  /move|↑|↓/i.test(label)?'Change the order or position of this item.':
+  /add|create/i.test(label)?'Create a new configurable item.':label;
+ b.addEventListener('click',event=>{
   event.stopPropagation();
   try{const result=handler(event);if(result?.catch)result.catch(e=>notify(e.message,true));}
   catch(e){notify(e.message,true);}
@@ -76,16 +80,33 @@ function selectField(label,values,selected,onChange,help){
  select.addEventListener('change',()=>{const x=onChange(select.value);if(x?.catch)x.catch(e=>notify(e.message,true));});
  wrap.append(select);return wrap;
 }
+const helpCopy={
+ 'Property name':'Unique readable reference for this character value. Use its name in formulas.',
+ 'Data type':'The kind of data accepted: number, text, boolean or JSON.',
+ 'Value or formula':'Enter a literal or a safe formula referencing other properties.',
+ 'Parent property':'Organizes this property under another. If admission rules apply, a move may be refused.',
+ 'Subvalue ID':'Identifier referenced as property.subvalue inside formulas.',
+ 'Bar caption (optional)':'Optional caption; otherwise show current / maximum automatically.',
+ 'Current / HP value':'Numeric property or subvalue that determines the filled portion of the bar.',
+ 'Maximum / Max HP':'Maximum numeric value represented by a full progress bar.',
+ 'Component width':'Number of columns this component spans inside its card.',
+ 'Visibility condition (optional)':'Hide the component when its linked property fails the configured condition.'
+};
 function helpLabel(text,description){
+ const content=description||helpCopy[text]||('Configure '+text.toLowerCase()+'.');
  const container=el('span',null,'label-with-help');
  container.append(el('span',text));
- if(description){
-  container.title=description;
-  const icon=el('span','?','help-icon');
-  icon.title=description;icon.tabIndex=0;icon.setAttribute('role','note');
-  icon.setAttribute('aria-label',text+': '+description);
-  container.append(icon);
- }
+ const icon=el('button','?','help-icon');icon.type='button';
+ icon.title=content;icon.setAttribute('aria-label','Help: '+text);
+ icon.setAttribute('aria-expanded','false');
+ icon.addEventListener('click',event=>{
+  event.preventDefault();event.stopPropagation();
+  const existing=container.querySelector('.help-popover');
+  if(existing){existing.remove();icon.setAttribute('aria-expanded','false');return;}
+  const pop=el('span',content,'help-popover');pop.setAttribute('role','status');
+  container.append(pop);icon.setAttribute('aria-expanded','true');
+ });
+ container.append(icon);
  return container;
 }
 /** One native, themed dialog; field values are collected and committed together. */
@@ -97,7 +118,9 @@ function editDialog({title,description='',fields=[],submit='Save',onSave}){
  host.replaceChildren();
  const controls=new Map();
  for(const spec of fields){
-  const wrap=el('label');wrap.append(helpLabel(spec.label,spec.help));
+  const wrap=el('label');wrap.className='config-field';
+  if(spec.type==='textarea'||spec.wide)wrap.classList.add('wide');
+  wrap.append(helpLabel(spec.label,spec.help));
   let control;
   if(spec.type==='select'){
    control=el('select');
@@ -631,7 +654,8 @@ function addNestedCards(spec,card,ancestors){
 }
 /** HTML drag/drop is an authoring interaction, never an alternate source of game truth. */
 function setupSheetDragging(host){
- if(!state.edit)return;
+ if(!state.edit||host.dataset.dragWired==='true')return;
+ host.dataset.dragWired='true';
  const elementAt=event=>event.target.closest('[data-element-id]');
  host.addEventListener('dragstart',event=>{
   const card=elementAt(event);if(!card)return;

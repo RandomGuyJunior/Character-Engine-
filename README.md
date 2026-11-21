@@ -41,6 +41,27 @@ engine.set('might.value',16);
 console.log(engine.read('modifier.value')); // 3
 ```
 
+## Working on the source code
+
+The full TypeScript, browser JavaScript, tests, examples and supporting assets
+follow a pinned, repository-wide code format. The contribution standard is
+documented in [Code standards](docs/CODE_STYLE.md).
+
+```sh
+npm ci                  # exact dependency versions from package-lock.json
+npm run format          # make formatting consistent across the repository
+npm run format:check    # verify formatting without changing files
+npm run lint            # structural safety and readable control-flow rules
+npm run check:style     # whitespace, line endings and conflict markers
+npm test                # strict TypeScript build and full regression suite
+```
+
+GitHub Actions runs these checks and the existing performance scenarios.
+The core Engine, shared Encounter queue and Character Studio have separately
+testable helper modules; keep the code's ownership boundaries intact when
+extending features. Formatting changes must not alter operation order,
+formula meaning, transactions, snapshots or UI events.
+
 ## Account-first Character Studio and Edit Mode (v0.22)
 
 Open **http://localhost:4173/** after `npm run web` to begin at the Character Studio—not the earlier static demo. You can register a local development account, sign in, create and browse individually owned characters, and use **Edit Mode** to add properties, modify fields/subvalues, formulas and metadata, and add/reorder/configure sheet UI elements. Cards support configurable labels, field bindings, maximum values, tooltips, expanded details, ordering and text layout. Tabs can be added/renamed/removed. The UI uses the Visual Composer's warm amber/charcoal identity with a light/dark switch.

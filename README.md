@@ -1,8 +1,17 @@
-# Ajourney Character Engine — v0.24
+# Ajourney Character Engine — v0.25
 
 A framework-independent TypeScript prototype for **configurable RPG character state, incremental calculations, events, operations, and presentation**. Game-specific rules (attributes, damage types, Origins, inventory policies) are data, not hardcoded engine types.
 
 **Project maturity:** tested engineering baseline, **NOT production-certified**. See [Production-readiness gates](docs/PRODUCTION_READINESS.md) for the evidence and blockers required before deployment. The automated suite verifies defined scenarios; it does not establish complete transactional, security, browser, or performance correctness. See [Current limitations and roadmap](ROADMAP.md).
+
+## Character Studio refinements (v0.25)
+
+New UI elements and properties receive **generated opaque IDs**. Properties now have a typed primary value; choosing a Number property called **Mana** with initial value 10 makes `{{Mana}}` available in text, while an optional `current` subvalue is exposed as `{{Mana.current}}`. Linked-variable suggestions can appear when typing a property name, as well as `{{`. Duplicate property names must be disambiguated using their internal ID.
+
+Linked properties are selected with a **search and removable chips**, rather than a long checkbox list. Fields in the inspector save on change/blur, with no individual Save buttons. New UI elements use bronze rather than green by default; empty display content no longer creates a placeholder beneath an expandable-only header. Progress bars have a taller track and configurable fill color. The Character Studio also supports **confirmed account-owned character deletion**, with both a typed UI confirmation and current revision validation on the server.
+
+These are functional development features, not production identity/database certification. See [Character Studio](docs/CHARACTER_STUDIO.md).
+
 
 ## Getting started
 
@@ -123,7 +132,7 @@ The editor and browser demos are prototypes. Passing TypeScript tests and JavaSc
 
 ## Validation and performance
 
-`npm test` runs the **current** suite, not a fixed historical test count. The v0.24 CI run passed **262 tests** (v0.23 baseline: 253), including randomized container aggregation checks and the earlier 5,000-edit document stress test. The editor benchmark measured 4,000 updates to a 3,000-node document in approximately **595 ms** on one GitHub runner (about 149 microseconds per edit). These are **workload-specific measurements**, not guaranteed latency or GPU results.
+`npm test` runs the **current** suite, not a fixed historical test count. The v0.25 CI run passed **263 tests** (v0.23 baseline: 253), including randomized container aggregation checks and the earlier 5,000-edit document stress test. The editor benchmark measured 4,000 updates to a 3,000-node document in approximately **595 ms** on one GitHub runner (about 149 microseconds per edit). These are **workload-specific measurements**, not guaranteed latency or GPU results.
 
 The character Engine never runs animation frames in the recommended composition architecture. `DOMComposition` delegates animation to the Web Animations API, while value bindings subscribe to targeted Presentation changes. See [Performance](PERFORMANCE.md) for limitations and measurement instructions.
 

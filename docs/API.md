@@ -1,8 +1,17 @@
-# Developer API reference (v0.24)
+# Developer API reference (v0.25)
 
 This guide documents the **current repository source**, not the older v0.3 release ZIP. The character, hierarchy and Encounter APIs live in `src/engine.ts`, `src/containers.ts`, `src/encounter.ts`, `src/presentation.ts`, and `src/library.ts`. The generic composition/editor APIs live in `src/visual-composition.ts`, `src/visual-dom.ts`, and `src/visual-editor.ts`. Core game contracts are in [`src/types.ts`](../src/types.ts); visual contracts are defined in their respective visual modules. Generic composition, DOM and editor modules are also re-exported by `src/index.ts`; the legacy shape-specific `VisualRuntime` remains importable by its own module path.
 
 > Status: engineering prototype. See [`ROADMAP.md`](../ROADMAP.md) for known limitations. Prefer documented methods over mutating public Maps: direct mutation can bypass indexes, transactions, and event propagation.
+
+## Character identity, variable aliases and deletion (v0.25)
+
+The browser generates opaque IDs for new character properties and UI elements. Their IDs remain stable and property-local within the character Engine; the character ID scopes ownership. Newly created properties have an optional `parent` and a typed primary field named `value` (Number defaults to 0, Text to empty text, Boolean to false, JSON to an empty object). Any optional subvalue can be added using `property.field.add`.
+
+The **UI template language** resolves `{{Mana}}` to the `value` field of a uniquely named linked property and `{{Mana.current}}` to its named subvalue. Internally, Engine references still use stable `propertyId.field` paths. If linked properties have duplicate display names, only the unambiguous ID form resolves. UI-only variable resolution never adds Engine calculation dependencies.
+
+`DELETE /api/characters/:id` requires a logged-in owner, a JSON body containing `{revision,confirm:true}`, and current revision match. Incorrect owner returns 404; stale revision 409; missing explicit confirmation 400. The local JSON record is deleted; there is no trash/recovery system. Client confirmation requires typing DELETE. See [Character Studio](CHARACTER_STUDIO.md).
+
 
 ## Install and run
 

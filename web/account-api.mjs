@@ -190,6 +190,20 @@ export function createAccountApi({dataDir}){
     if(!record){error(res,404,'Character not found');return true;}
     json(res,200,{character:record});return true;
    }
+   if(characterId&&req.method==='DELETE'){
+    const body=await fromBody(req);
+    if(!Number.isSafeInteger(body.revision)||body.confirm!==true)throw Error('Deletion requires confirmation and current revision');
+    return await queue(async()=>{
+     const fresh=await load(),owner=fresh.users.find(u=>u.id===user.id);
+     const index=owner.characters.findIndex(c=>c.id===characterId);
+     if(index===-1){error(res,404,'Character not found');return true;}
+     if(owner.characters[index].revision!==body.revision){
+      error(res,409,'Character was changed; refresh before deleting');return true;
+     }
+     owner.characters.splice(index,1);await save(fresh);
+     json(res,200,{deleted:characterId});return true;
+    });
+   }
    if(characterId&&req.method==='PATCH'){
     const body=await fromBody(req);
     if(!Number.isSafeInteger(body.revision)||!Array.isArray(body.mutations)||body.mutations.length>30)

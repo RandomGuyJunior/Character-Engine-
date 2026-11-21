@@ -22,38 +22,66 @@ export function elementFeatures(spec){
  const raw=spec?.props?.features;
  return Array.isArray(raw)?[...new Set(raw.filter(x=>Object.hasOwn(FEATURES,x)))]:[];
 }
-export function fieldSuggestions(engine,propertyIds){
- const ids=[...new Set(propertyIds)];
- const suggestions=[];
+/** A character owns all property IDs; a display name is a friendly alias only
+ * when it resolves to exactly one linked property, to avoid ambiguous reads.
+ * Property's own primary value is internally the field "value".
+ */
+const nameKey=s=>String(s??'').trim().toLowerCase();
+export function linkedVariableCatalog(engine,propertyIds){
+ const ids=[...new Set(propertyIds)].filter(id=>engine.hasProperty(id));
+ const counts=new Map();
  for(const id of ids){
-  if(!engine.hasProperty(id))continue;
-  const property=engine.require(id);
+  const name=nameKey(engine.require(id).name);
+  if(name)counts.set(name,(counts.get(name)??0)+1);
+ }
+ const out=[];
+ for(const id of ids){
+  const property=engine.require(id),name=String(property.name??'').trim();
+  const alias=name&&counts.get(nameKey(name))===1?name:null;
   for(const field of Object.keys(property.fields)){
-   suggestions.push({path:id+'.'+field,label:(property.name??id)+' / '+field,
+   const preferred=alias?(field==='value'?alias:alias+'.'+field):
+    (field==='value'?id:id+'.'+field);
+   out.push({path:preferred,canonical:id+'.'+field,
+    label:(name||id)+(field==='value'?'':' / '+field),
     value:engine.read(id+'.'+field)});
   }
  }
- return suggestions;
+ return out;
+}
+export function fieldSuggestions(engine,propertyIds){
+ return linkedVariableCatalog(engine,propertyIds);
+}
+export function resolveLinkedVariable(token,engine,propertyIds){
+ const input=String(token??'').trim(),ids=[...new Set(propertyIds)].filter(id=>engine.hasProperty(id));
+ const match=[];
+ for(const id of ids){
+  const property=engine.require(id),name=String(property.name??'').trim();
+  const candidates=[id,...(name?[name]:[])];
+  for(const alias of candidates){
+   if(input.toLowerCase()===alias.toLowerCase()&&Object.hasOwn(property.fields,'value'))
+    match.push({property:id,field:'value'});
+   for(const field of Object.keys(property.fields))
+    if(input.toLowerCase()===(alias+'.'+field).toLowerCase())
+     match.push({property:id,field});
+  }
+ }
+ // Both ID and display name may point at the same canonical field.
+ const unique=[...new Map(match.map(x=>[x.property+'.'+x.field,x])).values()];
+ return unique.length===1?unique[0]:null;
 }
 export function interpolate(template,engine,propertyIds){
- const allowed=new Set(propertyIds);
  return String(template??'').replace(/\{\{([^{}]+)\}\}/g,(_,raw)=>{
-  const name=raw.trim(),i=name.lastIndexOf('.');
-  if(i<=0||i===name.length-1||!allowed.has(name.slice(0,i)))return '—';
-  const id=name.slice(0,i),field=name.slice(i+1);
-  if(!engine.hasProperty(id)||!Object.hasOwn(engine.require(id).fields,field))return '—';
-  const value=engine.read(id+'.'+field);
-  if(value===null||value===undefined)return '—';
-  return typeof value==='object'?JSON.stringify(value):String(value);
+  const binding=resolveLinkedVariable(raw,engine,propertyIds);
+  if(!binding)return '—';
+  const value=engine.read(binding.property+'.'+binding.field);
+  return value===null||value===undefined?'—':
+   typeof value==='object'?JSON.stringify(value):String(value);
  });
 }
 export function valueForLinkedPath(path,engine,propertyIds){
  if(!ident(path))return undefined;
- const idx=path.lastIndexOf('.');
- if(idx<=0||!propertyIds.includes(path.slice(0,idx)))return undefined;
- const id=path.slice(0,idx),field=path.slice(idx+1);
- if(!engine.hasProperty(id)||!Object.hasOwn(engine.require(id).fields,field))return undefined;
- return engine.read(path);
+ const binding=resolveLinkedVariable(path,engine,propertyIds);
+ return binding?engine.read(binding.property+'.'+binding.field):undefined;
 }
 export function addFeature(spec,feature){
  if(!Object.hasOwn(FEATURES,feature))throw Error('Unsupported UI feature '+feature);

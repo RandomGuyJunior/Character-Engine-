@@ -1,6 +1,11 @@
-# Ajourney Engine — performance and reproducibility (v0.24)
+# Ajourney Engine — performance and reproducibility (v0.25)
 
 **Scope:** benchmark-backed engineering baseline, not a claim of production performance. Historical results below were measured on earlier builds; only the commands below describe the current repository. Node.js benchmarks do **not** measure browser animation frame times, GPU workload, accessibility or low-end device responsiveness.
+
+## v0.25 UI selection and alias resolution
+
+Property linking filters the current character property IDs as the user searches, showing a bounded number of results. Selected links render as removable chips. Alias resolution reads only linked properties and does not establish Engine graph dependencies. An on-blur field save avoids writes for text inputs unchanged from their initial value. These are architectural choices, not independently measured browser throughput; validate with large property counts and many concurrent users before production claims.
+
 
 ## Current performance architecture
 

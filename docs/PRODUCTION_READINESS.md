@@ -1,6 +1,11 @@
-# Production-readiness gates — Character Engine v0.24
+# Production-readiness gates — Character Engine v0.25
 
 **Current verdict: NOT PRODUCTION-CERTIFIED.** This repository is a tested, performance-oriented framework prototype. CI demonstrates only its covered invariants, not complete safety, correctness, security or deployment readiness. The following is an acceptance checklist, not an assertion that the missing functionality is already implemented.
+
+## Local deletion and editor ergonomics (v0.25)
+
+Character deletion uses a typed confirmation dialog and a server-authoritative owner/revision check. It is **irreversible** in the development JSON store; do not assume a recycle bin or backup. Before production, implement deletion retention windows, backup/restore, audit trails, parent/GM permissions, real database transactions and a hardened identity provider. The revised linked-property selector, typed primary values, variable aliases, bronze defaults and auto-save need actual browser and accessibility testing; passing automated tests alone is insufficient.
+
 
 ## Nonnegotiable design invariants
 

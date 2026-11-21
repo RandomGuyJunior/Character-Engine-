@@ -133,3 +133,26 @@ a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
  .composed-part{grid-column:auto!important}
 }
 @media(max-width:430px){.composed-body,.composed-expanded,.focus-content{grid-template-columns:1fr}}
+
+/* Character Studio: compact linked-property search, no permanent checklist. */
+.linked-picker{display:grid;gap:8px;margin:12px 0}
+.linked-picker input[type="search"]{width:100%;padding:10px 12px;border:1px solid var(--border);
+ color:var(--text);background:var(--canvas);border-radius:8px}
+.linked-chips{display:flex;flex-wrap:wrap;gap:5px}
+.linked-chips .linked-chip{font-size:11px;padding:5px 9px;border-color:var(--glow);
+ color:var(--accent);background:var(--highlight)}
+.linked-results{display:grid;gap:3px;border:1px solid var(--glow);
+ background:var(--panel2);border-radius:8px;max-height:210px;overflow-y:auto;padding:6px}
+.linked-results[hidden]{display:none}
+.linked-results .linked-result{border:0;background:transparent;text-align:left;
+ padding:7px 10px;font-size:12px}
+.linked-results .linked-result:hover{background:var(--highlight)}
+/* Give an HP bar unmistakable shape and weight in both themes. */
+.composed-part.is-bar{min-height:45px;display:grid;align-content:center;gap:4px}
+.composed-part.is-bar .meter{height:15px;border-radius:999px;overflow:hidden;
+ border:1px solid var(--glow);background:var(--canvas)}
+.composed-part.is-bar .meter span{display:block;height:100%;
+ border-radius:999px;background:linear-gradient(90deg,#ae6546,#e5a265);
+ transition:width .18s ease}
+body[data-theme="light"] .composed-part.is-bar .meter span{
+ background:linear-gradient(90deg,#975634,#c4864d)}

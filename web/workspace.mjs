@@ -42,17 +42,21 @@ const field=(label,value,handler,opts={})=>{
  wrap.append(input);
  if(opts.colorPicker){
   const picker=el('input');picker.type='color';
-  picker.value=hexColor(input.value)?input.value:(opts.colorFallback??'#659638');
+  picker.value=hexColor(input.value)?input.value:(opts.colorFallback??'#a9784b');
   picker.title='Choose color';picker.setAttribute('aria-label','Choose '+label+' color');
   picker.addEventListener('input',()=>{input.value=picker.value;});
+  picker.addEventListener('change',()=>input.dispatchEvent(new Event('change',{bubbles:true})));
   wrap.append(picker);
  }
  if(handler){
-  if(opts.instant)input.addEventListener('change',()=>handler(input.value));
-  else{
-   const save=button('Save',()=>handler(input.value));
-   wrap.append(save);
-  }
+  // Only commit actual edits on blur/change, avoiding redundant revisions and
+  // separate Save buttons for every inspector field.
+  const initial=input.value;
+  input.addEventListener('change',async()=>{
+   if(input.value===initial)return;
+   try{await handler(input.value);}
+   catch(e){notify(e.message,true);}
+  });
  }
  return wrap;
 };
@@ -112,7 +116,7 @@ function editDialog({title,description='',fields=[],submit='Save',onSave}){
   wrap.append(control);host.append(wrap);controls.set(spec.key,control);
   if(spec.colorPicker){
    const picker=el('input');picker.type='color';
-   picker.value=hexColor(control.value)?control.value:(spec.colorFallback??'#659638');
+   picker.value=hexColor(control.value)?control.value:(spec.colorFallback??'#a9784b');
    picker.title='Choose color';picker.setAttribute('aria-label','Choose '+spec.label+' color');
    picker.addEventListener('input',()=>{control.value=picker.value;});
    wrap.append(picker);
@@ -147,12 +151,15 @@ function attachVariableCompletion(wrap,input,properties){
  const update=()=>{
   const pos=input.selectionStart??input.value.length;
   const prefix=input.value.slice(0,pos);
-  const match=/\{\{([^{}\n]*)$/.exec(prefix);
-  if(!match){dismiss();return;}
-  start=pos-match[0].length;end=pos;
-  const query=match[1].toLowerCase().trim();
+  // Typing Mana or {{Mana.current suggests a linked property value.
+  const explicit=/\{\{([^{}\n]*)$/.exec(prefix);
+  const bare=explicit?null:/(?:^|[^\w.])([A-Za-z][\w.]*)$/.exec(prefix);
+  if(!explicit&&(!bare||bare[1].length<2)){dismiss();return;}
+  start=explicit?pos-explicit[0].length:pos-bare[1].length;end=pos;
+  const query=(explicit?explicit[1]:bare[1]).toLowerCase().trim();
   choices=fieldSuggestions(state.engine,properties)
-   .filter(x=>(x.path+' '+x.label).toLowerCase().includes(query)).slice(0,12);
+   .filter(x=>explicit?(x.path+' '+x.label).toLowerCase().includes(query):
+    x.path.toLowerCase().startsWith(query)).slice(0,12);
   if(!choices.length){dismiss();return;}
   active=0;surface.replaceChildren();surface.hidden=false;
   for(const entry of choices){
@@ -293,6 +300,24 @@ $('create-form').addEventListener('submit',async event=>{
   $('create-dialog').close();await refreshLibrary();await selectCharacter(character.id);
   notify('Character created');
  }catch(e){notify(e.message,true);}
+});
+$('delete-character').addEventListener('click',()=>{
+ if(!state.current)return;
+ const character=state.current;
+ editDialog({
+  title:'Delete character',
+  description:'This permanently removes '+character.name+' from your local account. This action cannot be undone. Type DELETE to confirm.',
+  submit:'Delete character',
+  fields:[{key:'confirmation',label:'Type DELETE to confirm',required:true,
+   help:'This extra confirmation prevents accidental character deletion.'}],
+  onSave:async({confirmation})=>{
+   if(confirmation!=='DELETE')throw Error('Type DELETE exactly to delete this character.');
+   await api('characters/'+encodeURIComponent(character.id),'DELETE',
+    {revision:character.revision,confirm:true});
+   disposeEngine();state.current=null;state.selected=null;state.edit=false;
+   await refreshLibrary();render();notify('Character deleted');
+  }
+ });
 });
 $('rename-character').addEventListener('click',()=>editDialog({
  title:'Rename character',description:'The character ID and all its properties remain unchanged.',
@@ -643,7 +668,7 @@ function renderPropertyInspector(host,id){
   host.append(el('div','This property has no subvalues yet.','empty-subvalues'));
  for(const [key,spec] of Object.entries(prop.fields)){
   const section=el('section',null,'field-row');
-  section.append(helpLabel(key+' · '+spec.type,
+  section.append(helpLabel((key==='value'?'Primary value':key)+' · '+spec.type,
    'One typed value belonging to this property. Formulas are calculated by the Engine, not by UI elements.'));
   if(spec.formula!==undefined){
    appendErrorSafe(section,'Calculation expression',JSON.stringify(spec.formula,null,2),
@@ -716,6 +741,40 @@ function updateProps(spec,partial){return updateElement(spec,{props:{...spec.pro
 /** Structured inspector for composable cards. Legacy feature-only elements keep
  * the older editor until they are explicitly upgraded.
  */
+/**
+ * Searchable linked-property selector: large property lists are filtered
+ * rather than all rendered at once. Chips remove individual links.
+ */
+function linkedPropertyPicker(host,selectedIds,onSave){
+ const chosen=new Set(selectedIds),wrapper=el('div',null,'linked-picker');
+ const selected=el('div',null,'linked-chips'),search=el('input'),
+ results=el('div',null,'linked-results');
+ search.type='search';search.placeholder='Search properties by name or ID…';
+ search.setAttribute('aria-label','Search character properties');
+ search.setAttribute('autocomplete','off');
+ const propertyIds=state.engine.propertyIds();
+ function render(){
+  selected.replaceChildren();
+  for(const id of chosen){
+   const name=state.engine.hasProperty(id)?state.engine.require(id).name??id:id;
+   selected.append(button(name+' ×',()=>{chosen.delete(id);render();},'linked-chip'));
+  }
+  results.replaceChildren();
+  const query=search.value.trim().toLowerCase();
+  if(!query){results.hidden=true;return;}
+  results.hidden=false;
+  const matches=propertyIds.filter(id=>!chosen.has(id)&&
+   (id.toLowerCase().includes(query)||(state.engine.require(id).name??'').toLowerCase().includes(query))).slice(0,15);
+  for(const id of matches)results.append(button(state.engine.require(id).name??id,()=>{
+   chosen.add(id);search.value='';render();search.focus();
+  },'linked-result'));
+  if(!matches.length)results.append(el('small','No matching properties','hint'));
+ }
+ search.addEventListener('input',render);
+ wrapper.append(selected,search,results);
+ host.append(wrapper,inspectorButton('Save linked properties',()=>onSave([...chosen]),'accent'));
+ render();
+}
 function renderComposedInspector(host,spec){
  const props=spec.props??{},linked=linkedProperties(spec),parts=displayParts(spec);
  const mode=displayMode(spec),appearance=props.appearance??{};
@@ -729,16 +788,7 @@ function renderComposedInspector(host,spec){
   help:'An optional Unicode icon or symbol displayed beside the header title.'});
  const head=el('h3','Linked properties');head.title='Select the character properties whose subvalues this element may display.';
  host.append(head);
- const select=el('div',null,'linked-list'),chosen=new Set(linked);
- for(const id of state.engine.propertyIds()){
-  const property=state.engine.require(id),label=el('label'),check=el('input');
-  check.type='checkbox';check.value=id;check.checked=chosen.has(id);
-  check.addEventListener('change',()=>check.checked?chosen.add(id):chosen.delete(id));
-  label.append(check,el('span',(property.name??id)+' ('+id+')'));select.append(label);
- }
- host.append(select,inspectorButton('Save linked properties',()=>updateProps(spec,{
-  linkedProperties:[...chosen]
- }),'accent'));
+ linkedPropertyPicker(host,linked,ids=>updateProps(spec,{linkedProperties:ids}));
  const options=fieldSuggestions(state.engine,linked).map(x=>[x.path,x.path+' · '+pretty(x.value)]);
  if(options.length){
   const details=el('details'),summary=el('summary','Available variables ('+options.length+')');
@@ -754,11 +804,11 @@ function renderComposedInspector(host,spec){
   }),'A separate full-width header above the body, with its own color.'));
  function appearanceColor(label,key,description,fallback){
   appendErrorSafe(host,label,appearance[key]??fallback,value=>{
-   if(!hexColor(value))throw Error('Use a six-digit hex color, e.g. #659638');
+   if(!hexColor(value))throw Error('Use a six-digit hex color, e.g. #785638');
    return updateProps(spec,{appearance:{...appearance,[key]:value}});
   },{help:description,colorPicker:true,colorFallback:fallback});
  }
- appearanceColor('Header background','headerBackground','The colored bar behind the title; try #659638 for your example.','#659638');
+ appearanceColor('Header background','headerBackground','The colored bar behind the title; try #785638 for your example.','#785638');
  appearanceColor('Header text','headerForeground','Color of the title and header icon.','#ffffff');
  appearanceColor('Card background','background','Background of the whole card body.','#20272a');
  appearanceColor('Default card text','foreground','Default text color, unless a part overrides it.','#ede1cd');
@@ -915,7 +965,9 @@ function editPartDialog(spec,part,options){
  if(part.kind==='bar')fields.push(
   {key:'current',label:'Current / HP value',type:'select',value:part.current??'',options:[['','Choose...'],...options]},
   {key:'maximum',label:'Maximum / Max HP',type:'select',value:part.maximum??'',options:[['','Choose...'],...options]},
-  {key:'label',label:'Bar caption (optional)',value:part.label??'',variables:linked});
+  {key:'label',label:'Bar caption (optional)',value:part.label??'',variables:linked},
+   {key:'barColor',label:'Bar fill color',value:part.barColor??'',colorPicker:true,
+    colorFallback:'#c4864d',help:'Color of the filled portion of the HP bar.'});
  fields.push(
   {key:'span',label:'Component width',type:'select',value:String(part.span??3),
    options:[['1','One inner column'],['2','Two inner columns'],['3','Full width']]},
@@ -955,6 +1007,8 @@ function editPartDialog(spec,part,options){
    if(part.kind==='icon')edited.symbol=values.symbol;
    if(part.kind==='bar'){
     edited.current=values.current;edited.maximum=values.maximum;edited.label=values.label;
+    if(values.barColor&&!hexColor(values.barColor))throw Error('Invalid bar color');
+    edited.barColor=values.barColor;
    }
    if(part.kind==='button')edited.action=values.action;
    if(values.conditionPath){
@@ -980,21 +1034,9 @@ function renderElementInspector(host,spec){
  linkedHeading.append(helpLabel('Linked properties',
   'Select one or more character properties. Their subvalues become available in the variable suggestions below. A UI link only reads their values; it does not create a calculation dependency.'));
  host.append(linkedHeading);
- const list=el('div',null,'linked-list');
- const selected=new Set(linked);
- const propertyIds=state.engine.propertyIds();
- for(const id of propertyIds){
-  const property=state.engine.require(id);
-  const label=el('label'),check=el('input');
-  check.type='checkbox';check.checked=selected.has(id);check.value=id;
-  check.addEventListener('change',()=>{if(check.checked)selected.add(id);else selected.delete(id);});
-  label.append(check,el('span',(property.name??id)+' ('+id+')'));list.append(label);
- }
- if(!propertyIds.length)list.append(el('p','No properties yet. Create one using + Add in the left panel.','hint'));
- host.append(list,inspectorButton('Save linked properties',()=>updateElement(spec,{
-  bind:undefined,bindings:undefined,
-  props:{...props,linkedProperties:[...selected]}
- }),'accent'));
+ linkedPropertyPicker(host,linked,ids=>updateElement(spec,{
+  bind:undefined,bindings:undefined,props:{...props,linkedProperties:ids}
+ }));
  const suggestions=fieldSuggestions(state.engine,linked);
  if(suggestions.length){
   const details=el('details'),summary=el('summary','Available variables ('+suggestions.length+')');
@@ -1128,18 +1170,25 @@ $('remove-tab').addEventListener('click',()=>{
 $('add-property').addEventListener('click',()=>{
  const currentParent=state.selected?.kind==='property'?state.selected.id:'';
  editDialog({
-  title:'Create property',description:'Properties start empty. Add subvalues only when you need them.',
+  title:'Create property',description:'Choose the data type and starting value. Optional subvalues can be added afterward.',
   submit:'Create property',fields:[
-   {key:'id',label:'Unique property ID',required:true,placeholder:'e.g. strength or equipment.sword',
-    help:'A unique identifier inside this character. It is used to link UI elements and formulas.'},
-   {key:'name',label:'Display name',required:true,placeholder:'e.g. Strength',
-    help:'Friendly name shown in the character property explorer.'},
+   {key:'name',label:'Property name',required:true,placeholder:'e.g. Mana',
+    help:'The display name is also a readable variable alias, such as {{Mana}} or {{Mana.current}}.'},
+   {key:'type',label:'Data type',type:'select',value:'number',options:[
+    ['number','Number'],['string','Text'],['boolean','True / false'],['json','Structured JSON']],
+    help:'The type of this property’s primary value.'},
+   {key:'value',label:'Initial value (optional)',placeholder:'e.g. 10',
+    help:'If blank, the default is 0, empty text, false, or an empty JSON object depending on type.'},
    {key:'parent',label:'Parent (optional)',type:'select',value:currentParent,
     options:[['','None (root)'],...state.engine.propertyIds().map(x=>[x,state.engine.getPropertyName(x)??x])],
     help:'Optional grouping under another property. It does not change computational dependencies.'}
   ],
-  onSave:async({id,name,parent})=>{
-   await mutate({kind:'property.add',property:{id,name,...(parent?{parent}:{}),fields:{}}});
+  onSave:async({name,type,value,parent})=>{
+   const id='prop_'+crypto.randomUUID().replaceAll('-','');
+   const initial=value.trim()?jsonValue(type,value):
+    type==='number'?0:type==='boolean'?false:type==='json'?{}:'';
+   await mutate({kind:'property.add',property:{id,name,...(parent?{parent}:{}),
+    fields:{value:{type,value:initial}}}});
    state.selected={kind:'property',id};render();
   }
  });
@@ -1150,8 +1199,6 @@ $('add-element').addEventListener('click',()=>{
   title:'Create UI element',
   description:'An element displays data from linked character properties. Choose its features afterward.',
   submit:'Create UI element',fields:[
-   {key:'id',label:'UI element ID',required:true,value:'ui_'+crypto.randomUUID().slice(0,8),
-    help:'Stable identifier for this display element. It does not create a character property.'},
    {key:'name',label:'Name',required:true,value:'New element',
     help:'The name of this UI element in Edit Mode. Add a Text feature to display text on the sheet.'},
    {key:'property',label:'Start linked to (optional)',type:'select',value:selectedProp,
@@ -1159,9 +1206,10 @@ $('add-element').addEventListener('click',()=>{
      [id,state.engine.getPropertyName(id)??id])],
     help:'You can select several linked properties in the inspector after creating this element.'}
   ],
-  onSave:async({id,name,property})=>{
+  onSave:async({name,property})=>{
+   const id='ui_'+crypto.randomUUID().replaceAll('-','');
    const element={id,type:'text',text:name,grid:{span:1},
-    props:{linkedProperties:property?[property]:[],parts:[],detailMode:'none',appearance:{header:true,border:true,headerBackground:'#659638',headerForeground:'#ffffff'}}};
+    props:{linkedProperties:property?[property]:[],parts:[],detailMode:'none',appearance:{header:true,border:true,headerBackground:'#785638',headerForeground:'#ffffff'}}};
    await mutate({kind:'element.add',tab:state.tab,element});
    state.selected={kind:'element',id};render();
   }

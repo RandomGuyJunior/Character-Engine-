@@ -1,6 +1,6 @@
-# Design requirements and acceptance matrix (v0.24)
+# Design requirements and acceptance matrix (v0.25)
 
-Source of truth: [Design alignment](DESIGN_ALIGNMENT.md), the actual current code, and executable tests. **Implemented** does not mean formally verified. The v0.24 CI suite passed **262 of 262 tests** on GitHub Actions, including randomized hierarchy aggregation tests. Passing tests establish verified scenarios, not universal correctness or browser/GPU performance.
+Source of truth: [Design alignment](DESIGN_ALIGNMENT.md), the actual current code, and executable tests. **Implemented** does not mean formally verified. The v0.25 CI suite passed **263 of 263 tests** on GitHub Actions, including randomized hierarchy aggregation tests. Passing tests establish verified scenarios, not universal correctness or browser/GPU performance.
 
 For release acceptance, see [Production-readiness gates](PRODUCTION_READINESS.md). The matrix distinguishes implemented behavior from test coverage and outstanding risks.
 
@@ -39,6 +39,19 @@ Status definitions: **Implemented** = code exists for the agreed central behavio
 | Measured optimization and leak freedom | Partial | Synthetic benchmarks and bounded log/queue | p50/p95/p99, GC, low-end devices; reference parity |
 | Deterministic randomized CI and replay seeds | Partial | Seeded merger and queue tests introduced | All subsystems property-based fuzzed and shrunk |
 | Cross-version schema migrations | Not implemented | Snapshot version 1, rejects incompatible plans | Upgrade old saves without changing game meaning |
+
+## Character Studio feedback acceptance (v0.25)
+
+| Requirement | Implementation | Open validation |
+| --- | --- | --- |
+| No green defaults | New UI card and picker defaults use warm bronze tones | Browser light/dark contrast review |
+| Delete characters safely | Owner-only DELETE with revision and explicit confirmation; UI requires typing DELETE | Backups, undo/recovery for production |
+| No phantom empty display area | Composed cards omit the edit-only placeholder when no display parts exist | Cross-browser rendering |
+| Actual HP bar | Clearly visible progress track, numeric linked current/max, configurable fill | Live browser visual QA |
+| Generated identity | Random property and UI IDs; character ownership remains independent | Migration, import collision policy |
+| Efficient linking | Filtered search, selected chips and individually removable links | Keyboard screen-reader audit |
+| Natural typed property values | Typed primary `value`, `{{Mana}}` and `{{Mana.current}}` display aliases, autosave on field change | Duplicate-name authoring UX, browser E2E |
+
 
 ## Composable UI controls (v0.24)
 

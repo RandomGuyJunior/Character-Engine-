@@ -1,8 +1,15 @@
-# Ajourney Character Engine — current roadmap (v0.24)
+# Ajourney Character Engine — current roadmap (v0.25)
 
 This is the **current-state** planning document. For what earlier releases added or lacked, see [Release notes](RELEASE_NOTES.md). For a requirement-by-requirement status, see [Requirements matrix](docs/REQUIREMENTS.md). Design history must not be mistaken for today's implementation state.
 
 **Status:** a tested configurable engine and presentation baseline, **not** production-certified. Follow the explicit [production release gate](docs/PRODUCTION_READINESS.md) before declaring production readiness. No benchmark or test count alone establishes general correctness, security, latency or browser compatibility.
+
+## Character library and property authoring refinements (v0.25)
+
+The local character library now has a deliberately confirmed delete action, typed root property values, generated property/UI IDs and search-based property linking. UI templates suggest unique human property names (e.g. Mana) and subvalues (e.g. Mana.current). Inspector fields commit on blur/change, and progress bars render visibly with configurable fill.
+
+**Next gates:** browser E2E and accessibility verification, visual editing without nested JSON, safe deletion recovery/backup, account migration and production identity/database/authorization. The existing localhost service is **NOT** a public deployment backend.
+
 
 ## Implemented foundations
 

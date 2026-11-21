@@ -1,82 +1,333 @@
 <!doctype html>
-<html lang="en"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Ajourney — GM Parties and Encounter Rounds</title>
-<style>
-:root{color-scheme:dark;font:15px/1.48 system-ui,sans-serif;background:#111722;color:#f0f3f9}
-*{box-sizing:border-box}body{margin:0}header{padding:18px max(24px,calc((100vw - 1320px)/2));border-bottom:1px solid #334255;background:#192333}
-header a{color:#9fccea;text-decoration:none}header h1{font-size:26px;margin:4px 0}header small{color:#93a8bf}
-main{max-width:1320px;padding:22px;margin:auto;display:grid;grid-template-columns:310px minmax(310px,1fr) minmax(310px,1.1fr);gap:16px;align-items:start}
-.panel{border:1px solid #334255;border-radius:14px;background:#1a2637;padding:17px;min-width:0}
-h2{font-size:17px;margin:0 0 12px}h3{font-size:14px;margin:18px 0 8px}small,.help{color:#a8b8ca}.help{font-size:12px;margin:8px 0}
-button,input,select{font:inherit;color:inherit}button{cursor:pointer;border:1px solid #50647b;border-radius:8px;padding:8px 10px;background:#26374c}button:hover:not(:disabled){background:#304760}button.primary{background:#247eab;border-color:#399fd0}button:disabled{opacity:.45;cursor:default}
-input,select{width:100%;background:#121f2f;border:1px solid #50647b;border-radius:7px;padding:7px}
-label{font-size:13px;color:#c4d0df;display:block;margin:9px 0 4px}
-.row{display:flex;align-items:center;gap:8px}.row>*{min-width:0}.row button{flex-shrink:0}.stack{display:grid;gap:8px}.party-row{width:100%;text-align:left;margin:4px 0}.party-row.active{border-color:#70c6ff;background:#254d69}
-.muted{color:#99acc3}.member{border:1px solid #374b62;border-radius:9px;margin:8px 0;padding:9px}
-.member strong{display:block}.meter{height:7px;background:#111b27;border-radius:20px;overflow:hidden;margin-top:6px}.meter span{display:block;height:100%;background:#34bf9c}
-.info{display:flex;gap:8px;flex-wrap:wrap}.info span{background:#26394e;padding:4px 7px;border-radius:6px;font-size:12px}
-.divider{border-top:1px solid #344357;margin:16px 0}
-.slot{border:1px solid #394d63;border-radius:10px;padding:10px;margin:8px 0}
-.slot.current{border-color:#5ec7fe;background:#1f3b57}.slot.done{opacity:.6}
-.slot .row{justify-content:space-between}.slot small{display:block}
-fieldset{border:0;margin:0;padding:0}input[type=checkbox]{width:auto;accent-color:#52beed}
-#status{margin:14px 0;border:1px solid #36526b;border-radius:9px;padding:10px;color:#a3e6ff}
-#status.error{color:#ffb6ae;border-color:#a84f4f}
-.field-row{display:grid;grid-template-columns:75px 1fr 1fr auto;gap:4px;align-items:center;margin:8px 0}.field-row input{font-size:12px}
-.full{width:100%}
-@media(max-width:1050px){main{grid-template-columns:1fr 1fr}main .encounter-panel{grid-column:1/-1}}
-@media(max-width:650px){main{display:block;padding:12px}.panel{margin:12px 0}}
-</style>
-</head><body>
-<header><small>AJOURNEY · GM WORKSPACE</small><h1>Parties & Encounter Rounds</h1>
-<a href="./index.html">Character sheet</a> · <a href="./editor.html">Visual composer</a>
-<p class="help">Create parties, choose an overview of character properties, attach multiple parties to an Encounter and manage configurable initiative slots. No real-time clocks.</p></header>
-<main>
-<section class="panel">
- <h2>Parties</h2>
- <div id="party-list"></div>
- <div class="row"><input id="party-name" placeholder="New party name"><button id="create-party" class="primary">Create</button></div>
- <div class="divider"></div>
- <h3>Available characters</h3>
- <div id="available"></div>
- <p class="help">Members are references to character IDs, not copies of character data.</p>
-</section>
-<section class="panel">
- <h2>Party overview</h2>
- <div id="selected-info" class="muted">Select a party</div>
- <label for="initiative-mode">Who owns initiative positions?</label>
- <select id="initiative-mode"><option value="party">Party (choose acting character every round)</option><option value="individual">Individual (fixed actor turns)</option></select>
- <h3>Overview fields</h3><div id="overview-fields"></div>
- <div class="stack">
-  <input id="overview-label" placeholder="Label, e.g. HP">
-  <input id="overview-path" placeholder="Field path, e.g. stats.hp">
-  <input id="overview-max" placeholder="Optional maximum, e.g. stats.maxHp">
-  <button id="add-overview">Add overview field</button>
- </div>
- <h3>Live member overview</h3><div id="member-overview"></div>
-</section>
-<section class="panel encounter-panel">
- <h2>Encounter & initiative</h2>
- <label for="encounter-name">Encounter name</label><input id="encounter-name" value="Forest Ambush">
- <h3>Choose parties to attach</h3><div id="encounter-parties"></div>
- <label for="score-source">Initiative score source</label>
- <select id="score-source"><option value="provided">Entered roll totals (d20 + Initiative)</option><option value="field">Character property field</option></select>
- <label for="initiative-field">Initiative field path (field mode)</label><input id="initiative-field" value="stats.initiative">
- <label for="order">Order initiative</label>
- <select id="order"><option value="highest">Highest first</option><option value="lowest">Lowest first</option></select>
- <label for="tiebreak">Optional tie-break field</label><input id="tiebreak" placeholder="stats.deftness">
- <div id="rolls"></div>
- <button id="start" class="primary full">Start encounter</button>
- <div class="divider"></div>
- <div class="row" style="justify-content:space-between"><h3>Round <span id="round-number">—</span></h3><button id="next-round" disabled>Next round</button></div>
- <div id="turns" class="stack"></div>
- <h3>Round-based condition demo</h3>
- <label for="condition-target">Apply a three-round Slow condition to</label>
- <div class="row"><select id="condition-target"></select><button id="apply-slow" disabled>Apply Slow</button></div>
- <div id="condition-status" class="help"></div>
- <button id="complete-turn" class="primary full" disabled>Complete current turn</button>
- <p class="help">Round-end advances each participant's configured “round” condition clock once. Completing a turn does not skip unresolved Encounter actions.</p>
- <div id="status" role="status">Choose parties and begin initiative.</div>
-</section>
-</main><script type="module" src="./parties.mjs"></script></body></html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Ajourney — GM Parties and Encounter Rounds</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font:
+          15px/1.48 system-ui,
+          sans-serif;
+        background: #111722;
+        color: #f0f3f9;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+      }
+      header {
+        padding: 18px max(24px, calc((100vw - 1320px) / 2));
+        border-bottom: 1px solid #334255;
+        background: #192333;
+      }
+      header a {
+        color: #9fccea;
+        text-decoration: none;
+      }
+      header h1 {
+        font-size: 26px;
+        margin: 4px 0;
+      }
+      header small {
+        color: #93a8bf;
+      }
+      main {
+        max-width: 1320px;
+        padding: 22px;
+        margin: auto;
+        display: grid;
+        grid-template-columns: 310px minmax(310px, 1fr) minmax(310px, 1.1fr);
+        gap: 16px;
+        align-items: start;
+      }
+      .panel {
+        border: 1px solid #334255;
+        border-radius: 14px;
+        background: #1a2637;
+        padding: 17px;
+        min-width: 0;
+      }
+      h2 {
+        font-size: 17px;
+        margin: 0 0 12px;
+      }
+      h3 {
+        font-size: 14px;
+        margin: 18px 0 8px;
+      }
+      small,
+      .help {
+        color: #a8b8ca;
+      }
+      .help {
+        font-size: 12px;
+        margin: 8px 0;
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        cursor: pointer;
+        border: 1px solid #50647b;
+        border-radius: 8px;
+        padding: 8px 10px;
+        background: #26374c;
+      }
+      button:hover:not(:disabled) {
+        background: #304760;
+      }
+      button.primary {
+        background: #247eab;
+        border-color: #399fd0;
+      }
+      button:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      input,
+      select {
+        width: 100%;
+        background: #121f2f;
+        border: 1px solid #50647b;
+        border-radius: 7px;
+        padding: 7px;
+      }
+      label {
+        font-size: 13px;
+        color: #c4d0df;
+        display: block;
+        margin: 9px 0 4px;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .row > * {
+        min-width: 0;
+      }
+      .row button {
+        flex-shrink: 0;
+      }
+      .stack {
+        display: grid;
+        gap: 8px;
+      }
+      .party-row {
+        width: 100%;
+        text-align: left;
+        margin: 4px 0;
+      }
+      .party-row.active {
+        border-color: #70c6ff;
+        background: #254d69;
+      }
+      .muted {
+        color: #99acc3;
+      }
+      .member {
+        border: 1px solid #374b62;
+        border-radius: 9px;
+        margin: 8px 0;
+        padding: 9px;
+      }
+      .member strong {
+        display: block;
+      }
+      .meter {
+        height: 7px;
+        background: #111b27;
+        border-radius: 20px;
+        overflow: hidden;
+        margin-top: 6px;
+      }
+      .meter span {
+        display: block;
+        height: 100%;
+        background: #34bf9c;
+      }
+      .info {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .info span {
+        background: #26394e;
+        padding: 4px 7px;
+        border-radius: 6px;
+        font-size: 12px;
+      }
+      .divider {
+        border-top: 1px solid #344357;
+        margin: 16px 0;
+      }
+      .slot {
+        border: 1px solid #394d63;
+        border-radius: 10px;
+        padding: 10px;
+        margin: 8px 0;
+      }
+      .slot.current {
+        border-color: #5ec7fe;
+        background: #1f3b57;
+      }
+      .slot.done {
+        opacity: 0.6;
+      }
+      .slot .row {
+        justify-content: space-between;
+      }
+      .slot small {
+        display: block;
+      }
+      fieldset {
+        border: 0;
+        margin: 0;
+        padding: 0;
+      }
+      input[type='checkbox'] {
+        width: auto;
+        accent-color: #52beed;
+      }
+      #status {
+        margin: 14px 0;
+        border: 1px solid #36526b;
+        border-radius: 9px;
+        padding: 10px;
+        color: #a3e6ff;
+      }
+      #status.error {
+        color: #ffb6ae;
+        border-color: #a84f4f;
+      }
+      .field-row {
+        display: grid;
+        grid-template-columns: 75px 1fr 1fr auto;
+        gap: 4px;
+        align-items: center;
+        margin: 8px 0;
+      }
+      .field-row input {
+        font-size: 12px;
+      }
+      .full {
+        width: 100%;
+      }
+      @media (max-width: 1050px) {
+        main {
+          grid-template-columns: 1fr 1fr;
+        }
+        main .encounter-panel {
+          grid-column: 1/-1;
+        }
+      }
+      @media (max-width: 650px) {
+        main {
+          display: block;
+          padding: 12px;
+        }
+        .panel {
+          margin: 12px 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <small>AJOURNEY · GM WORKSPACE</small>
+      <h1>Parties & Encounter Rounds</h1>
+      <a href="./index.html">Character sheet</a> · <a href="./editor.html">Visual composer</a>
+      <p class="help">
+        Create parties, choose an overview of character properties, attach multiple parties to an
+        Encounter and manage configurable initiative slots. No real-time clocks.
+      </p>
+    </header>
+    <main>
+      <section class="panel">
+        <h2>Parties</h2>
+        <div id="party-list"></div>
+        <div class="row">
+          <input id="party-name" placeholder="New party name" /><button
+            id="create-party"
+            class="primary"
+          >
+            Create
+          </button>
+        </div>
+        <div class="divider"></div>
+        <h3>Available characters</h3>
+        <div id="available"></div>
+        <p class="help">Members are references to character IDs, not copies of character data.</p>
+      </section>
+      <section class="panel">
+        <h2>Party overview</h2>
+        <div id="selected-info" class="muted">Select a party</div>
+        <label for="initiative-mode">Who owns initiative positions?</label>
+        <select id="initiative-mode">
+          <option value="party">Party (choose acting character every round)</option>
+          <option value="individual">Individual (fixed actor turns)</option>
+        </select>
+        <h3>Overview fields</h3>
+        <div id="overview-fields"></div>
+        <div class="stack">
+          <input id="overview-label" placeholder="Label, e.g. HP" />
+          <input id="overview-path" placeholder="Field path, e.g. stats.hp" />
+          <input id="overview-max" placeholder="Optional maximum, e.g. stats.maxHp" />
+          <button id="add-overview">Add overview field</button>
+        </div>
+        <h3>Live member overview</h3>
+        <div id="member-overview"></div>
+      </section>
+      <section class="panel encounter-panel">
+        <h2>Encounter & initiative</h2>
+        <label for="encounter-name">Encounter name</label
+        ><input id="encounter-name" value="Forest Ambush" />
+        <h3>Choose parties to attach</h3>
+        <div id="encounter-parties"></div>
+        <label for="score-source">Initiative score source</label>
+        <select id="score-source">
+          <option value="provided">Entered roll totals (d20 + Initiative)</option>
+          <option value="field">Character property field</option>
+        </select>
+        <label for="initiative-field">Initiative field path (field mode)</label
+        ><input id="initiative-field" value="stats.initiative" />
+        <label for="order">Order initiative</label>
+        <select id="order">
+          <option value="highest">Highest first</option>
+          <option value="lowest">Lowest first</option>
+        </select>
+        <label for="tiebreak">Optional tie-break field</label
+        ><input id="tiebreak" placeholder="stats.deftness" />
+        <div id="rolls"></div>
+        <button id="start" class="primary full">Start encounter</button>
+        <div class="divider"></div>
+        <div class="row" style="justify-content: space-between">
+          <h3>Round <span id="round-number">—</span></h3>
+          <button id="next-round" disabled>Next round</button>
+        </div>
+        <div id="turns" class="stack"></div>
+        <h3>Round-based condition demo</h3>
+        <label for="condition-target">Apply a three-round Slow condition to</label>
+        <div class="row">
+          <select id="condition-target"></select
+          ><button id="apply-slow" disabled>Apply Slow</button>
+        </div>
+        <div id="condition-status" class="help"></div>
+        <button id="complete-turn" class="primary full" disabled>Complete current turn</button>
+        <p class="help">
+          Round-end advances each participant's configured “round” condition clock once. Completing
+          a turn does not skip unresolved Encounter actions.
+        </p>
+        <div id="status" role="status">Choose parties and begin initiative.</div>
+      </section>
+    </main>
+    <script type="module" src="./parties.mjs"></script>
+  </body>
+</html>

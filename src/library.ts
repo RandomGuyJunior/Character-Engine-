@@ -1,10 +1,4 @@
-import type {
-  LibraryDefinition,
-  LibraryNode,
-  PropertySpec,
-  Scalar,
-  Selector
-} from './types.js';
+import type { LibraryDefinition, LibraryNode, PropertySpec, Scalar, Selector } from './types.js';
 
 /**
  * Catalog of reusable, immutable character definitions.
@@ -55,9 +49,7 @@ export class Library {
   }
 
   exportDefinitions(): LibraryDefinition[] {
-    return [...this.#definitionStore.values()].map(definition =>
-      structuredClone(definition)
-    );
+    return [...this.#definitionStore.values()].map(definition => structuredClone(definition));
   }
 
   /**
@@ -66,9 +58,7 @@ export class Library {
    */
   select(selector: Selector): string[] {
     if (Object.keys(selector.fields ?? {}).length) {
-      throw Error(
-        'Library selectors use definition metadata, not character-instance fields'
-      );
+      throw Error('Library selectors use definition metadata, not character-instance fields');
     }
 
     const predicates = Object.entries(selector.where);
@@ -78,9 +68,7 @@ export class Library {
 
     // Intersect the smallest indexed set first to avoid scanning the catalog.
     const matches = predicates
-      .map(([field, value]) =>
-        this.indexes.get(field)?.get(value) ?? new Set<string>()
-      )
+      .map(([field, value]) => this.indexes.get(field)?.get(value) ?? new Set<string>())
       .sort((left, right) => left.size - right.size);
 
     return [...matches[0]].filter(id => matches.every(set => set.has(id)));

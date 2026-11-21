@@ -219,7 +219,20 @@ function hydrate(record){
  state.engine=Engine.fromGame(record.game);
  state.presentation=new Presentation(state.engine,record.sheet,{id:'studio',tokens:{}});
  if(!record.sheet.tabs.some(t=>t.id===state.tab))state.tab=record.sheet.tabs[0]?.id??'overview';
- state.engine.subscribeChanges(()=>renderSheet());
+ // UI cards are read-only projections; recompute only when a *linked*
+ // property's field value changes. No UI-element dependency nodes are added
+ // to the character's mathematical graph.
+ state.engine.subscribeChanges(changes=>{
+  const paths=new Set(changes.filter(isChangedValue).map(x=>x.path));
+  if(!paths.size)return;
+  for(const spec of state.presentation.elements.values()){
+   const linked=linkedProperties(spec);
+   const watched=new Set(linked.length?linked:(spec.bind&&'property'in spec.bind?[spec.bind.property]:[]));
+   if(!watched.size)continue;
+   if([...paths].some(path=>watched.has(path.slice(0,path.lastIndexOf('.')))))
+    refreshCard(spec.id);
+  }
+ });
 }
 async function selectCharacter(id){
  try{
@@ -321,9 +334,87 @@ function infoForProperty(id){
  const prop=state.engine.require(id);
  return Object.entries(prop.fields).map(([field])=>field+': '+pretty(state.engine.read(id+'.'+field)));
 }
+function refreshCard(id){
+ const previous=$('sheet-elements').querySelectorAll('[data-element-id]');
+ for(const node of previous)if(node.dataset.elementId===id){
+  const spec=state.presentation.elements.get(id);
+  if(spec)node.replaceWith(makeCard(spec));
+  break;
+ }
+}
+function renderModularCard(spec,card){
+ const props=spec.props??{},linked=linkedProperties(spec);
+ const features=elementFeatures(spec);
+ const render=value=>interpolate(value,state.engine,linked);
+ if(!features.length){
+  card.append(el('div','No display features. Enter Edit Mode and use + Add feature.','sheet-description'));
+  return card;
+ }
+ if(features.includes('tooltip')){
+  const tooltip=render(props.tooltip??'');
+  if(tooltip)card.title=tooltip;
+  card.setAttribute('aria-label',((spec.text??spec.id)+' — '+tooltip).trim());
+ }
+ for(const feature of features){
+  if(feature==='text'){
+   card.append(el('div',render(props.textContent??spec.text??''),'feature-text'));
+  }
+  if(feature==='bar'){
+   const current=valueForLinkedPath(props.barCurrent,state.engine,linked);
+   const max=valueForLinkedPath(props.barMaximum,state.engine,linked);
+   const track=el('div',null,'meter'),fill=el('span');
+   const ratio=typeof current==='number'&&typeof max==='number'&&max>0
+    ?Math.max(0,Math.min(100,100*current/max)):0;
+   fill.style.width=ratio+'%';track.append(fill);card.append(track);
+   const caption=render(props.barLabel??'');
+   card.append(el('small',caption||pretty(current)+' / '+pretty(max),'sheet-description'));
+  }
+  if(feature==='tooltip'&&props.tooltip){
+   const hint=el('span','ⓘ','feature-tooltip-icon');hint.title=render(props.tooltip);
+   hint.tabIndex=0;hint.setAttribute('aria-label',render(props.tooltip));card.append(hint);
+  }
+  if(feature==='expand'){
+   const open=state.expanded.has(spec.id);
+   if(open){
+    const details=el('div',render(props.expandText??''),'feature-expand');
+    card.append(details);
+    if(props.expandAllFields)for(const id of linked){
+     if(!state.engine.hasProperty(id))continue;
+     for(const detail of infoForProperty(id))card.append(el('div',detail,'detail-line'));
+    }
+   }
+   if(!state.edit)card.append(button(open?'⌃ Collapse':'⌄ More information',()=>{
+    if(open)state.expanded.delete(spec.id);else state.expanded.add(spec.id);
+    refreshCard(spec.id);
+   },'card-toggle'));
+  }
+  if(feature==='button'&&!state.edit){
+   card.append(button(render(props.buttonLabel??'Action'),()=>{
+    if(props.buttonAction==='expand'){
+     if(state.expanded.has(spec.id))state.expanded.delete(spec.id);
+     else state.expanded.add(spec.id);
+     refreshCard(spec.id);
+    }else if(props.buttonAction==='command'){
+     if(!state.presentation.dispatch(spec.id,'click'))
+      notify('No action has been configured for this button.',true);
+    }
+   },'feature-button'));
+  }
+ }
+ if(state.edit){
+  card.setAttribute('role','button');card.setAttribute('aria-label','Edit '+(spec.text??spec.id));
+  card.addEventListener('click',()=>selectElement(spec.id));
+  card.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){
+   e.preventDefault();selectElement(spec.id);
+  }});
+ }
+ return card;
+}
 function makeCard(spec){
  const view=state.presentation.view(spec.id);
  const card=el('article',null,'sheet-card'+(state.selected?.kind==='element'&&state.selected.id===spec.id?' selected':''));
+ card.dataset.elementId=spec.id;
+ if(Array.isArray(spec.props?.features))return renderModularCard(spec,card);
  card.tabIndex=0;
  card.dataset.span=String(Math.max(1,Math.min(2,view.grid?.span??1)));
  if(spec.props?.tooltip)card.title=String(spec.props.tooltip);

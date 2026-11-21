@@ -7,7 +7,17 @@ import {
   validateSnapshotInput
 } from './validate.js';
 import { BinaryHeap } from './heap.js';
-import { path, parts, isNumber, number, text, equal, expressionRefs, checkType, matches } from './engine-utils.js';
+import {
+  path,
+  parts,
+  isNumber,
+  number,
+  text,
+  equal,
+  expressionRefs,
+  checkType,
+  matches
+} from './engine-utils.js';
 import { Library } from './library.js';
 import { MergeRuntime } from './merging.js';
 import type {

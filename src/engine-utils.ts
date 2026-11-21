@@ -62,4 +62,3 @@ export function matches(trigger: ChangeTrigger, change: Change) {
       return isNumber(v) && isNumber(a) && isNumber(b) && a >= v && b < v;
   }
 }
-

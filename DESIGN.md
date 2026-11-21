@@ -1,6 +1,11 @@
-# Ajourney Character Engine — design principles (v0.24)
+# Ajourney Character Engine — design principles (v0.25)
 
 This document describes **current architectural responsibilities**, not a chronological changelog. The [Requirements matrix](docs/REQUIREMENTS.md) distinguishes implemented, partial and unimplemented behavior. Historical design milestones live in [Release notes](RELEASE_NOTES.md).
+
+## Primary values and display aliases (v0.25)
+
+A property can have a typed primary value and arbitrary additional named subvalues. The first is stored in the existing Engine field `value`, while the view layer exposes `Mana` and `Mana.current` for a uniquely named linked property. Display names are not authoritative identifiers or Engine dependency paths: stored IDs remain stable, character ownership remains isolated, and duplicate names must be resolved via ID. UI-component rendering reacts only to real value changes.
+
 
 ## Core objective
 

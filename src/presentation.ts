@@ -28,6 +28,19 @@ export type ElementView = {
   children:string[];members?:string[];grid?:ElementSpec['grid'];
 };
 export type UIChange = {id:string;reason:'data'|'theme'|'layout'|'interaction'|'structure';view:ElementView};
+const sameDisplayValue=(a:unknown,b:unknown):boolean=>{
+ if(Object.is(a,b))return true;
+ if(a===null||b===null||typeof a!=='object'||typeof b!=='object')return false;
+ if(Array.isArray(a)!==Array.isArray(b))return false;
+ if(Array.isArray(a)){
+  const lhs=a as unknown[],rhs=b as unknown[];
+  return lhs.length===rhs.length&&lhs.every((v,i)=>sameDisplayValue(v,rhs[i]));
+ }
+ const lhs=a as Record<string,unknown>,rhs=b as Record<string,unknown>;
+ const keys=Object.keys(lhs);
+ return keys.length===Object.keys(rhs).length&&
+  keys.every(k=>Object.prototype.hasOwnProperty.call(rhs,k)&&sameDisplayValue(lhs[k],rhs[k]));
+};
 const key=(p:string,f:string)=>`${p}.${f}`;
 const compare=(a:unknown,op:string,b:unknown):boolean=>{switch(op){case'eq':return Object.is(a,b);case'ne':return !Object.is(a,b);
   case'lt':return typeof a==='number'&&typeof b==='number'&&a<b;
@@ -140,7 +153,7 @@ export class Presentation {
     for(const change of changes){
       // Display subscriptions are not a second calculation dependency graph:
       // a property read or invalidation is not an observable value transition.
-      if(change.kind==='value'&&Object.is(change.old,change.value))continue;
+      if(change.kind==='value'&&sameDisplayValue(change.old,change.value))continue;
       for(const id of this.reverseBindings.get(change.path)??[])affected.add(id);
       if(change.property&&(change.kind==='activation'||change.kind==='structure')){
         for(const id of this.reverseBindings.get(`@active:${change.property}`)??[])affected.add(id);
@@ -153,7 +166,7 @@ export class Presentation {
     }
     // Re-index only the elements whose dynamic property-ID sources actually changed.
     // Fixed bindings and selector collections already have stable reverse indexes.
-    const paths=new Set(changes.filter(change=>change.kind!=='value'||!Object.is(change.old,change.value)).map(change=>change.path));
+    const paths=new Set(changes.filter(change=>change.kind!=='value'||!sameDisplayValue(change.old,change.value)).map(change=>change.path));
     for(const id of affected)if([...this.indirectSourceDependencies.get(id)??[]].some(dep=>paths.has(dep)))this.indexElement(id);
     for(const id of affected)this.notify(id,'data');
   }

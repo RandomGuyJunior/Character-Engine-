@@ -1,4 +1,4 @@
-# Ajourney Engine — performance and reproducibility (v0.23)
+# Ajourney Engine — performance and reproducibility (v0.24)
 
 **Scope:** benchmark-backed engineering baseline, not a claim of production performance. Historical results below were measured on earlier builds; only the commands below describe the current repository. Node.js benchmarks do **not** measure browser animation frame times, GPU workload, accessibility or low-end device responsiveness.
 
@@ -93,6 +93,12 @@ The localhost development API serializes writes to a JSON file and reconstructs 
 The Character Studio now maintains a property-ID → displayed UI element index. When an Engine change batch arrives, it discards non-value changes and redundant value notifications; for each changed property it looks up only relevant visible cards and replaces those DOM nodes. A UI element's linked properties do not become Engine formula dependencies. The index is rebuilt on sheet edits/tab changes, not on every calculation tick.
 
 This is an architectural optimization, not a measured browser render speed claim. Benchmark card counts, DOM allocation, p95/p99 update times and expansion under realistic characters before asserting production capacity.
+
+## Composable card updates (v0.24)
+
+The existing property-ID → card reverse display index also handles independently composed parts. Changing a linked value can refresh the owning card, but a formula evaluation that leaves its value unchanged does not. Conditional parts are evaluated only during that card's DOM render. Expanded and focused hidden sections are not rendered when their condition is false. UI layout and popup behavior remain outside the Engine dependency graph.
+
+A three-column sheet and multi-part card increase possible DOM allocation per update; p95/p99 update times and browser accessibility need measurement with large real character sheets. No synthetic timing is treated as a production SLA.
 
 ## Profiling priorities
 

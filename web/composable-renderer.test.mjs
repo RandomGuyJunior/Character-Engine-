@@ -1,0 +1,107 @@
+import {test} from 'node:test';
+import {strict as assert} from 'node:assert';
+import {Engine} from '../dist/src/engine.js';
+import {renderComposedCard,renderFocusedContent} from './composable-renderer.mjs';
+class FakeNode{
+ constructor(tag,text=''){
+  this.tag=tag;this._text=text;this.children=[];this.style={};
+  this.dataset={};this.attributes={};this.handlers={};this.className='';
+  this.classList={add:(...names)=>{this.className+=' '+names.join(' ');}};
+ }
+ set textContent(value){this._text=String(value);this.children=[];}
+ get textContent(){return this._text+this.children.map(x=>x.textContent??'').join('');}
+ append(...children){this.children.push(...children);}
+ replaceChildren(...children){this.children=[...children];this._text='';}
+ setAttribute(key,value){this.attributes[key]=value;}
+ addEventListener(type,handler){this.handlers[type]=handler;}
+ closest(selector){return selector==='button'&&this.tag==='button'?this:null;}
+}
+const makeDom=()=>({
+ createElement:name=>new FakeNode(name),
+ createTextNode:text=>new FakeNode('#text',text)
+});
+function subject(){
+ const engine=new Engine();
+ engine.add({id:'book',fields:{
+  quantity:{type:'number',value:1},
+  show:{type:'boolean',value:false},
+  description:{type:'string',value:'Original text'}}});
+ const spec={id:'book-card',type:'text',text:'Ash Remembered, Not Spoken',
+  icon:'📚',grid:{span:2,column:2},
+  props:{linkedProperties:['book'],detailMode:'focus',
+   appearance:{header:true,headerBackground:'#659638',headerForeground:'#ffffff',
+    border:true,borderColor:'#374147'},
+   parts:[
+    {id:'qty',kind:'text',slot:'display',title:'Quantity',
+     text:'{{book.quantity}}',span:1,column:1},
+    {id:'desc',kind:'text',slot:'display',title:'Description',text:'**Mundane** book',
+     span:2,column:2},
+    {id:'hidden',kind:'text',slot:'focus',text:'**History** {{book.description}}',
+     condition:{path:'book.show',op:'truthy'},span:3,column:1}
+   ]}};
+ return {engine,spec};
+}
+test('colored header and inner parts render independently; no empty focus affordance',()=>{
+ const original=globalThis.document;globalThis.document=makeDom();
+ try{
+  const {engine,spec}=subject();
+  let opened=0;
+  const make=()=>renderComposedCard(spec,engine,{onFocus:()=>opened++});
+  const card=make();
+  assert.equal(card.dataset.span,'2');
+  assert.equal(card.style.gridColumn,'2 / span 2');
+  assert.equal(card.children[0].style.backgroundColor,'#659638');
+  assert.match(card.textContent,/Ash Remembered, Not Spoken/);
+  assert.match(card.textContent,/Quantity/);
+  assert.match(card.textContent,/Mundane/);
+  assert.doesNotMatch(card.textContent,/History/);
+  assert.equal(card.attributes.role,undefined);
+  engine.set('book.show',true);
+  const open=make();
+  assert.equal(open.attributes.role,'button');
+  open.handlers.click({target:open});
+  assert.equal(opened,1);
+  const focus=new FakeNode('div');
+  renderFocusedContent(spec,engine,focus);
+  assert.match(focus.textContent,/Quantity/);
+  assert.match(focus.textContent,/History/);
+  assert.equal(focus.children.length,3);
+  engine.set('book.show',false);
+  assert.equal(make().attributes.role,undefined);
+ }finally{globalThis.document=original;}
+});
+test('expand and focus are exclusive; conditional expanded content vanishes entirely',()=>{
+ const original=globalThis.document;globalThis.document=makeDom();
+ try{
+  const {engine,spec}=subject();spec.props.detailMode='expand';
+  spec.props.parts[2].slot='expanded';
+  let toggled=0,focused=0;
+  const build=expanded=>renderComposedCard(spec,engine,{
+   expanded,onExpand:()=>toggled++,onFocus:()=>focused++});
+  assert.equal(build(true).attributes.role,undefined);
+  engine.set('book.show',true);
+  const expanded=build(true);
+  assert.match(expanded.textContent,/History/);
+  expanded.handlers.click({target:expanded});
+  assert.equal(toggled,1);assert.equal(focused,0);
+  spec.props.detailMode='focus';
+  const focus=build(true);
+  assert.equal(focus.attributes.role,undefined);
+  assert.doesNotMatch(focus.textContent,/History/);
+ }finally{globalThis.document=original;}
+});
+
+test('false conditions create no empty display box or clickable focus affordance',()=>{
+ const old=globalThis.document;globalThis.document=makeDom();
+ try{
+  const {engine,spec}=subject();
+  spec.props.parts=[{id:'conditional-only',kind:'text',slot:'display',text:'secret',
+   condition:{path:'book.show',op:'truthy'}}];
+  const card=renderComposedCard(spec,engine);
+  assert.equal(card.children.length,1,'only the configured header remains');
+  assert.equal(card.attributes.role,undefined,'no focus data means no click action');
+  spec.props.appearance.header=false;
+  const withoutHeader=renderComposedCard(spec,engine);
+  assert.equal(withoutHeader.hidden,true,'an entirely invisible element occupies no sheet row');
+ }finally{globalThis.document=old;}
+});

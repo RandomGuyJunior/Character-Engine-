@@ -1,4 +1,4 @@
-# Developer API reference (v0.23)
+# Developer API reference (v0.24)
 
 This guide documents the **current repository source**, not the older v0.3 release ZIP. The character, hierarchy and Encounter APIs live in `src/engine.ts`, `src/containers.ts`, `src/encounter.ts`, `src/presentation.ts`, and `src/library.ts`. The generic composition/editor APIs live in `src/visual-composition.ts`, `src/visual-dom.ts`, and `src/visual-editor.ts`. Core game contracts are in [`src/types.ts`](../src/types.ts); visual contracts are defined in their respective visual modules. Generic composition, DOM and editor modules are also re-exported by `src/index.ts`; the legacy shape-specific `VisualRuntime` remains importable by its own module path.
 
@@ -373,6 +373,18 @@ The account Character Studio stores a `props.linkedProperties:string[]` list on 
 The browser builds a reverse index of linked property IDs for visible cards. On Engine notifications it filters for `kind==='value'` and a different `old` and `value`; it then refreshes only the affected cards. `Presentation.engineChanged` likewise skips unchanged value notifications. **No UI element enters the Engine's computational dependency graph.** Adding/removing a UI element and changing the layout does not alter a character's formulas or property ownership.
 
 Properties created in the v0.23 editor have `fields:{}`; subvalues are added through `Engine.addField`. The creation, rename and confirmation dialogs collect related inputs together without relying on `prompt()` or `confirm()` for the new workflow. Existing legacy `ElementSpec.bind` and `bindings` remain supported.
+
+## Composable sheet component schema (v0.24)
+
+Newly created Character Studio elements use `props.parts` rather than the v0.23 flat `features` array. Parts form an **ordered array** of independently configurable structures: `id`, `kind` (`text|bar|icon|button`), `slot` (`display|expanded|focus`), `title`, `text`, `column`, `span`, `foreground`, `background`, `border`, `borderColor`, and optional text formatting. They may repeat; no part requires any other part. A text part with `condition:{path,op,value?}` is the conditional/hidden variant. All condition paths must reference subvalues on properties in `props.linkedProperties`.
+
+For example, a book card has `text` title and icon in its **independent header**, two `display` parts for Quantity and Weight, and an `expanded` or `focus` rich-text part for its detailed Description. `props.appearance` sets card background/border and header background/foreground independently. `props.detailMode` is `none|expand|focus` (one mode only). `effectiveDetailMode` checks runtime visibility so a conditionally absent expanded/focused part offers no empty affordance. No UI part is an Engine formula node.
+
+The `TabSpec.columns?:1|2|3` setting is edited using the validated `Presentation.setTabColumns(id,columns)` API and saved through `tab.columns.set`. A UI element's `grid.span` and `grid.column` determine its span and start; e.g. `span:2,column:1` is left+middle, while `span:2,column:2` is middle+right. Parts have their own independent three-column placement inside a card.
+
+The browser module `web/composable-parts.mjs` implements bounded validation, visibility rules, migration and presentation-only logic; `web/composable-renderer.mjs` safely renders headers, the card and an optional focused dialog using DOM creation and limited emphasis/bullet text formatting (never unsanitized `innerHTML`). The account API validates incoming composable element payloads before saving. Old `props.features` elements are not automatically rewritten; owners can explicitly migrate via `upgradeLegacyElement`.
+
+See [Character Studio](CHARACTER_STUDIO.md) for the workflow and [Production Readiness](PRODUCTION_READINESS.md) for remaining release gates.
 
 ## Documentation maintenance
 

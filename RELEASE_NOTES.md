@@ -2,6 +2,18 @@
 
 This is the **historical changelog**, not the current roadmap. Statements such as “not implemented,” “current limitations,” and historical test counts apply **at the time of that release**. For the present v0.22 state, see [README](README.md), [API](docs/API.md), [Requirements](docs/REQUIREMENTS.md) and [Roadmap](ROADMAP.md).
 
+## v0.24 — composable cards, rich focus and conditional textboxes
+
+- Character sidebar now displays only names, without player-visible type/revision metadata. Notifications automatically disappear after a short interval.
+- Adds per-tab 1/2/3-column layouts with configurable card width and start column, including left+middle and middle+right spans.
+- Cards have independently configurable colored headers, icons, background/text/border colors and nested ordered parts. Parts may repeat and each has its own placement and styling.
+- Textbox authoring supports visible, expanded, focused-rich and conditionally hidden variants; a hidden textbox can occupy any of those three locations. Conditions use linked character subvalues.
+- Card interaction is mutually exclusive inline expansion or a focused popup. The entire card is clickable; it displays a concise indicator only when eligible expanded/focused content exists, so no empty interactions are shown.
+- A progress bar part selects current and maximum numeric subvalues, with optional caption and per-part styling; rich text supports safe bold/italic/bullet formatting.
+- Adds server-side validation of composable parts and layout colors, pure visibility tests, a small DOM renderer test, and owner-backed save/retrieve verification. **262/262 tests pass** on the implementation branch.
+- Older flat feature-based cards remain supported and may be explicitly converted.
+- Production identity/database and full browser E2E/accessibility remain **unverified**.
+
 ## v0.23 — linked-property UI elements and on-demand display features
 
 - UI elements now link to one or many character property IDs, with a saved selection and visible subvalue variable list.

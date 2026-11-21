@@ -1,20 +1,35 @@
 import {Engine} from '../dist/src/engine.js';
 import {Presentation} from '../dist/src/presentation.js';
 import {FEATURES,linkedProperties,elementFeatures,fieldSuggestions,interpolate,valueForLinkedPath,isChangedValue,addFeature,removeFeature} from './sheet-features.mjs';
+import {PART_KINDS,PART_PLACEMENTS,DISPLAY_MODES,CONDITIONAL_OPERATORS,displayParts,displayMode,effectiveDetailMode,visibleParts,newPart,movePart,hexColor,upgradeLegacyElement} from './composable-parts.mjs';
+import {renderComposedCard,renderFocusedContent} from './composable-renderer.mjs';
 
 const $=id=>document.getElementById(id);
 const state={user:null,characters:[],current:null,engine:null,presentation:null,
  edit:false,tab:'overview',selected:null,expanded:new Set(),authMode:'login',theme:'dark',
- uiLinks:new Map(),cardNodes:new Map()};
+ uiLinks:new Map(),cardNodes:new Map(),focusedId:null};
 const el=(tag,text,cls)=>{
  const node=document.createElement(tag);
  if(text!==undefined&&text!==null)node.textContent=String(text);
  if(cls)node.className=cls;return node;
 };
+let toastTimeout;
 const notify=(message,isError=false)=>{
- const toast=$('toast');toast.hidden=false;toast.textContent=String(message);
+ const toast=$('toast');
+ clearTimeout(toastTimeout);
+ toast.hidden=false;toast.classList.remove('is-leaving');
+ toast.textContent=String(message);
  toast.classList.toggle('error',isError);
+ toastTimeout=setTimeout(()=>dismissToast(),isError?7200:3700);
 };
+function dismissToast(){
+ const toast=$('toast');
+ clearTimeout(toastTimeout);
+ if(toast.hidden)return;
+ toast.classList.add('is-leaving');
+ setTimeout(()=>{if(toast.classList.contains('is-leaving'))toast.hidden=true;},260);
+}
+$('toast').addEventListener('click',dismissToast);
 const field=(label,value,handler,opts={})=>{
  const wrap=el('label'),input=el(opts.multiline?'textarea':'input');
  wrap.append(helpLabel(label,opts.help));
@@ -25,6 +40,13 @@ const field=(label,value,handler,opts={})=>{
  if(opts.multiline)input.rows=opts.rows??3;
  if(opts.maxLength)input.maxLength=opts.maxLength;
  wrap.append(input);
+ if(opts.colorPicker){
+  const picker=el('input');picker.type='color';
+  picker.value=hexColor(input.value)?input.value:(opts.colorFallback??'#659638');
+  picker.title='Choose color';picker.setAttribute('aria-label','Choose '+label+' color');
+  picker.addEventListener('input',()=>{input.value=picker.value;});
+  wrap.append(picker);
+ }
  if(handler){
   if(opts.instant)input.addEventListener('change',()=>handler(input.value));
   else{
@@ -88,6 +110,13 @@ function editDialog({title,description='',fields=[],submit='Save',onSave}){
   if(spec.placeholder)control.placeholder=spec.placeholder;
   if(spec.maxLength)control.maxLength=spec.maxLength;
   wrap.append(control);host.append(wrap);controls.set(spec.key,control);
+  if(spec.colorPicker){
+   const picker=el('input');picker.type='color';
+   picker.value=hexColor(control.value)?control.value:(spec.colorFallback??'#659638');
+   picker.title='Choose color';picker.setAttribute('aria-label','Choose '+spec.label+' color');
+   picker.addEventListener('input',()=>{control.value=picker.value;});
+   wrap.append(picker);
+  }
   if(spec.variables)attachVariableCompletion(wrap,control,spec.variables);
  }
  const oldSubmit=form.onsubmit,oldCancel=$('editor-cancel').onclick;
@@ -191,7 +220,7 @@ $('auth-form').addEventListener('submit',async event=>{
 });
 $('logout').addEventListener('click',async()=>{
  try{await api('logout','POST',{});}catch{}
- state.user=null;state.current=null;state.characters=[];disposeEngine();
+ closeFocus();state.user=null;state.current=null;state.characters=[];disposeEngine();
  $('auth-screen').hidden=false;$('studio').hidden=true;$('logout').hidden=true;
 });
 async function enterStudio(){
@@ -209,7 +238,6 @@ function renderLibrary(){
  for(const character of state.characters){
   const link=button(character.name,()=>selectCharacter(character.id),
    'character-link'+(character.id===state.current?.id?' selected':''));
-  link.append(el('small','Character · revision '+character.revision));
   host.append(link);
  }
  if(!state.characters.length)host.append(el('p','No characters yet.','hint'));
@@ -237,7 +265,7 @@ function hydrate(record){
 async function selectCharacter(id){
  try{
   const {character}=await api('characters/'+encodeURIComponent(id));
-  state.selected=null;state.edit=false;state.expanded.clear();hydrate(character);
+  closeFocus();state.selected=null;state.edit=false;state.expanded.clear();hydrate(character);
   render();
  }catch(e){notify(e.message,true);}
 }
@@ -280,13 +308,14 @@ function render(){
  $('character-area').hidden=!state.current;
  renderLibrary();if(!state.current)return;
  $('character-name').textContent=state.current.name;
- $('character-id').textContent='ID '+state.current.id+' · revision '+state.current.revision;
+ $('character-id').textContent='';
  $('edit-mode').textContent=state.edit?'✓ Finish editing':'✎ Edit Mode';
  $('edit-mode').setAttribute('aria-pressed',String(state.edit));
  $('editing-banner').hidden=!state.edit;
  $('property-explorer').hidden=!state.edit;
  $('inspector').hidden=!state.edit;
  for(const id of ['add-element','add-tab','rename-tab','remove-tab'])$(id).hidden=!state.edit;
+ $('columns-label').hidden=!state.edit;
  $('edit-guidance').hidden=!state.edit;
  renderPropertyTree();renderTabs();renderSheet();renderInspector();
 }
@@ -341,6 +370,7 @@ function refreshCard(id){
  const card=makeCard(spec);
  old.replaceWith(card);
  state.cardNodes.set(id,card);
+ refreshFocus(id);
 }
 function renderModularCard(spec,card){
  const props=spec.props??{},linked=linkedProperties(spec);
@@ -418,7 +448,54 @@ function renderModularCard(spec,card){
  }
  return card;
 }
+function closeFocus(){
+ const dialog=$('focus-dialog');
+ if(dialog.open)dialog.close();
+ state.focusedId=null;
+}
+$('focus-close').addEventListener('click',closeFocus);
+$('focus-dialog').addEventListener('close',()=>{state.focusedId=null;});
+function openFocus(spec){
+ if(effectiveDetailMode(spec,state.engine,linkedProperties(spec))!=='focus')return;
+ state.focusedId=spec.id;
+ const appearance=spec.props?.appearance??{};
+ const focusTop=$('focus-dialog').querySelector('.focus-top');
+ focusTop.style.backgroundColor=hexColor(appearance.headerBackground,'');
+ focusTop.style.color=hexColor(appearance.headerForeground,'');
+ $('focus-heading').textContent=(spec.icon?spec.icon+'  ':'')+
+  interpolate(spec.text??'Details',state.engine,linkedProperties(spec));
+ renderFocusedContent(spec,state.engine,$('focus-content'),{
+  onCommand:()=>state.presentation.dispatch(spec.id,'click')
+ });
+ if(!$('focus-dialog').open)$('focus-dialog').showModal();
+}
+function refreshFocus(id){
+ if(state.focusedId!==id||!$('focus-dialog').open)return;
+ const spec=state.presentation.elements.get(id);
+ if(!spec||effectiveDetailMode(spec,state.engine,linkedProperties(spec))!=='focus'){
+  closeFocus();return;
+ }
+ renderFocusedContent(spec,state.engine,$('focus-content'),{
+  onCommand:()=>state.presentation.dispatch(spec.id,'click')
+ });
+}
 function makeCard(spec){
+ if(Array.isArray(spec.props?.parts)){
+  return renderComposedCard(spec,state.engine,{
+   editing:state.edit,selected:state.selected?.kind==='element'&&state.selected.id===spec.id,
+   expanded:state.expanded.has(spec.id),
+   onEdit:()=>selectElement(spec.id),
+   onExpand:()=>{
+    if(state.expanded.has(spec.id))state.expanded.delete(spec.id);
+    else state.expanded.add(spec.id);
+    refreshCard(spec.id);
+   },
+   onFocus:()=>openFocus(spec),
+   onCommand:()=>{
+    if(!state.presentation.dispatch(spec.id,'click'))notify('No action configured for this button',true);
+   }
+  });
+ }
  const view=state.presentation.view(spec.id);
  const card=el('article',null,'sheet-card'+(state.selected?.kind==='element'&&state.selected.id===spec.id?' selected':''));
  card.dataset.elementId=spec.id;
@@ -501,11 +578,13 @@ function renderSheet(){
  state.uiLinks=new Map();state.cardNodes=new Map();
  const tab=state.presentation.tabs.get(state.tab);
  if(!tab)return;
+ host.dataset.columns=String(tab.columns??2);
+ $('sheet-columns').value=String(tab.columns??2);
  const ordered=tab.elements.map((id,index)=>({id,index,spec:state.presentation.elements.get(id)}))
   .filter(x=>x.spec).sort((a,b)=>(a.spec.order??a.index)-(b.spec.order??b.index)||a.index-b.index);
  for(const {spec} of ordered){
   const card=makeCard(spec);host.append(card);state.cardNodes.set(spec.id,card);
-  const linked=Array.isArray(spec.props?.features)?linkedProperties(spec):
+  const linked=Array.isArray(spec.props?.features)||Array.isArray(spec.props?.parts)?linkedProperties(spec):
    spec.bind&&'property'in spec.bind?[spec.bind.property]:[];
   for(const propertyId of linked){
    let set=state.uiLinks.get(propertyId);
@@ -634,7 +713,264 @@ function splitPath(path){
 }
 function updateElement(spec,patch){return mutate({kind:'element.update',element:{...structuredClone(spec),...patch}});}
 function updateProps(spec,partial){return updateElement(spec,{props:{...spec.props,...partial}});}
+/** Structured inspector for composable cards. Legacy feature-only elements keep
+ * the older editor until they are explicitly upgraded.
+ */
+function renderComposedInspector(host,spec){
+ const props=spec.props??{},linked=linkedProperties(spec),parts=displayParts(spec);
+ const mode=displayMode(spec),appearance=props.appearance??{};
+ const saveParts=next=>updateProps(spec,{parts:next});
+ const changePart=(part,patch)=>saveParts(parts.map(x=>x.id===part.id?{...x,...patch}:x));
+ host.append(el('div','COMPOSABLE ELEMENT · '+spec.id,'eyebrow'),el('h3',spec.text??spec.id));
+ host.append(el('p','This is a container for independently positioned textboxes, icons, bars and buttons. None of its parts creates a calculation dependency.','hint'));
+ appendErrorSafe(host,'Header title',spec.text??'',text=>updateElement(spec,{text}),{
+  help:'Text displayed in the separate header, like the green book-title bar in your example. You may use linked variables.'});
+ appendErrorSafe(host,'Header icon / symbol',spec.icon??'',icon=>updateElement(spec,{icon}),{
+  help:'An optional Unicode icon or symbol displayed beside the header title.'});
+ const head=el('h3','Linked properties');head.title='Select the character properties whose subvalues this element may display.';
+ host.append(head);
+ const select=el('div',null,'linked-list'),chosen=new Set(linked);
+ for(const id of state.engine.propertyIds()){
+  const property=state.engine.require(id),label=el('label'),check=el('input');
+  check.type='checkbox';check.value=id;check.checked=chosen.has(id);
+  check.addEventListener('change',()=>check.checked?chosen.add(id):chosen.delete(id));
+  label.append(check,el('span',(property.name??id)+' ('+id+')'));select.append(label);
+ }
+ host.append(select,inspectorButton('Save linked properties',()=>updateProps(spec,{
+  linkedProperties:[...chosen]
+ }),'accent'));
+ const options=fieldSuggestions(state.engine,linked).map(x=>[x.path,x.path+' · '+pretty(x.value)]);
+ if(options.length){
+  const details=el('details'),summary=el('summary','Available variables ('+options.length+')');
+  details.append(summary);
+  const list=el('div',null,'linked-fields');
+  for(const [path] of options.slice(0,150))list.append(el('code','{{'+path+'}}'));
+  details.append(list);host.append(details);
+ }
+ host.append(el('h3','Card appearance'));
+ host.append(selectField('Show title header',[['true','Yes'],['false','No']],
+  String(appearance.header!==false),value=>updateProps(spec,{
+   appearance:{...appearance,header:value==='true'}
+  }),'A separate full-width header above the body, with its own color.'));
+ function appearanceColor(label,key,description,fallback){
+  appendErrorSafe(host,label,appearance[key]??fallback,value=>{
+   if(!hexColor(value))throw Error('Use a six-digit hex color, e.g. #659638');
+   return updateProps(spec,{appearance:{...appearance,[key]:value}});
+  },{help:description,colorPicker:true,colorFallback:fallback});
+ }
+ appearanceColor('Header background','headerBackground','The colored bar behind the title; try #659638 for your example.','#659638');
+ appearanceColor('Header text','headerForeground','Color of the title and header icon.','#ffffff');
+ appearanceColor('Card background','background','Background of the whole card body.','#20272a');
+ appearanceColor('Default card text','foreground','Default text color, unless a part overrides it.','#ede1cd');
+ host.append(selectField('Outer border',[['true','Visible'],['false','None']],
+  String(appearance.border!==false),value=>updateProps(spec,{
+   appearance:{...appearance,border:value==='true'}
+  }),'An optional border around the entire card.'));
+ if(appearance.border!==false)appearanceColor('Outer border color','borderColor','Border around the card.','#374147');
+ host.append(el('h3','Card placement'));
+ const columns=state.presentation.tabs.get(state.tab)?.columns??2;
+ const width=Number(spec.grid?.span??1);
+ host.append(selectField('Card width',Array.from({length:columns},(_,i)=>[String(i+1),
+  (i+1)+' '+(i===0?'column':'columns')]),String(Math.min(width,columns)),
+  value=>updateElement(spec,{grid:{...spec.grid,span:Number(value),column:undefined}}),
+  'On a three-column tab choose 1, 2 or 3 columns. Two columns can cover left+middle or middle+right.'));
+ const starts=[['','Automatic position']];
+ for(let col=1;col<=columns-width+1;col++)starts.push([String(col),
+  col===1?'Left':col===2?'Middle':'Right']);
+ host.append(selectField('Start column',starts,String(spec.grid?.column??''),value=>
+  updateElement(spec,{grid:{...spec.grid,column:value?Number(value):undefined}}),
+  'A width of 2 starting at column 1 covers left+middle; starting at column 2 covers middle+right.'));
+ host.append(el('h3','Optional tooltip'));
+ if(props.tooltip!==undefined){
+  appendErrorSafe(host,'Hover text',props.tooltip,tooltip=>updateProps(spec,{tooltip}),
+   {help:'Shown when the card is hovered. You can include linked subvalue variables such as {{health.current}}.',variables:linked});
+  host.append(inspectorButton('Remove tooltip',()=>{
+   const next=structuredClone(spec);delete next.props.tooltip;
+   return mutate({kind:'element.update',element:next});
+  }));
+ }else host.append(inspectorButton('+ Add hover tooltip',()=>updateProps(spec,{tooltip:''}),'accent'));
+ host.append(el('h3','Click behavior'));
+ host.append(selectField('Details mode',Object.entries(DISPLAY_MODES).map(([id,label])=>[id,label]),
+  mode,value=>updateProps(spec,{detailMode:value}),
+  'Expansion reveals text inside this card. Focus opens a larger popup. They are mutually exclusive.'));
+ const present=visibleParts(spec,state.engine,linked,mode==='expand'?'expanded':'focus');
+ if(mode!=='none'&&!present.length)
+  host.append(el('p','The '+(mode==='expand'?'expand':'focus')+' affordance stays hidden until at least one eligible textbox is visible.','hint'));
+ host.append(el('h3','Contents · ordered components'));
+ const note=el('p','Each part has its own text, position, colors, border and optional visibility condition. You can add the same type multiple times.','hint');
+ host.append(note);
+ const partOptions=[
+  ['text-display','Display textbox (always on card)'],
+  ...(mode==='expand'?[['text-expanded','Expanded textbox (inline)']]:[]),
+  ...(mode==='focus'?[['text-focus','Focused rich textbox (popup)']]:[]),
+  ['text-hidden','Hidden / conditional textbox'],
+  ['icon','Icon / symbol'],
+  ['bar','Progress bar (HP bar)'],
+  ['button','Button']
+ ];
+ const addRow=el('div',null,'feature-add-row'),chooser=el('select');
+ for(const [value,label] of partOptions){const option=el('option',label);option.value=value;chooser.append(option);}
+ addRow.append(chooser,inspectorButton('+ Add component',()=>{
+  const choice=chooser.value,isHidden=choice==='text-hidden';
+  const kind=choice.startsWith('text-')?'text':choice;
+  const placement=choice==='text-expanded'?'expanded':choice==='text-focus'?'focus':'display';
+  const fields=[{key:'title',label:'Optional field label',placeholder:'e.g. Weight or Description',
+   help:'Displayed in a small label above this part.'}];
+  if(kind==='text')fields.push({key:'text',label:'Text content',type:'textarea',rows:4,
+   help:'Use **bold**, *italics*, bullet lines, and {{linked.propertyField}} variables. The box can be repeated.'});
+  if(kind==='icon')fields.push({key:'symbol',label:'Icon / symbol',value:'✧'});
+  if(kind==='bar')fields.push(
+   {key:'current',label:'Current numeric subvalue',type:'select',options:[['','Choose...'],...options]},
+   {key:'maximum',label:'Maximum numeric subvalue',type:'select',options:[['','Choose...'],...options]});
+  if(kind==='button')fields.push({key:'text',label:'Button label',value:'Action'});
+  if(isHidden){
+   fields.push({key:'slot',label:'Where to display when true',type:'select',
+    options:[['display','Always visible'],...(mode==='expand'?[['expanded','Expanded details']]:[]),
+     ...(mode==='focus'?[['focus','Focused popup']]:[])]});
+   fields.push({key:'conditionPath',label:'Condition subvalue',type:'select',
+    required:true,options:[['','Choose a linked subvalue'],...options],
+    help:'This part is completely absent when the condition is false.'});
+   fields.push({key:'conditionOp',label:'Condition',type:'select',
+    options:Object.entries(CONDITIONAL_OPERATORS).map(([v,t])=>[v,t])});
+   fields.push({key:'conditionValue',label:'Compare against (optional)',value:'true',
+    help:'For equals or numeric comparisons. Examples: true, 10, or "ready".'});
+  }
+  editDialog({title:'Add '+(isHidden?'conditional ':'' )+PART_KINDS[kind],
+   description:'Only the requested component is added to this UI element.',
+   fields,submit:'Add component',
+   onSave:async values=>{
+    const part=newPart(kind,isHidden?values.slot:placement);
+    part.title=values.title;
+    if(kind==='text'||kind==='button')part.text=values.text;
+    if(kind==='icon')part.symbol=values.symbol;
+    if(kind==='bar'){part.current=values.current;part.maximum=values.maximum;}
+    if(isHidden){
+     if(!values.conditionPath)throw Error('Choose a linked subvalue to control visibility');
+     part.condition={path:values.conditionPath,op:values.conditionOp,
+      ...(['eq','ne','gt','gte','lt','lte'].includes(values.conditionOp)?
+       {value:parseConditionValue(values.conditionValue)}:{})};
+    }
+    await saveParts([...parts,part]);
+   }
+  });
+ },'accent'));
+ host.append(addRow);
+ const manager=el('div',null,'part-manager');
+ for(const [index,part] of parts.entries()){
+  const block=el('div',null,'feature-section');
+  const head=el('div',null,'feature-head');
+  const text=PART_KINDS[part.kind]+' · '+PART_PLACEMENTS[part.slot]+
+   (part.condition?' · Conditional':'');
+  head.append(helpLabel(text,'Ordered component '+(index+1)+'. Only displayed in its chosen section when its condition is true.'));
+  const controls=el('div',null,'feature-controls');
+  controls.append(inspectorButton('↑',()=>saveParts(movePart(parts,part.id,-1))),
+   inspectorButton('↓',()=>saveParts(movePart(parts,part.id,1))),
+   inspectorButton('Edit',()=>editPartDialog(spec,part,options)),
+   inspectorButton('×',()=>confirmDialog('Remove this component?',
+    ()=>saveParts(parts.filter(x=>x.id!==part.id))),'danger'));
+  head.append(controls);block.append(head);
+  block.append(el('div',part.text??part.label??part.symbol??part.title??'','part-preview'));
+  manager.append(block);
+ }
+ host.append(manager);
+ const row=el('div',null,'button-row');
+ const tab=state.presentation.tabs.get(state.tab),index=tab?.elements.indexOf(spec.id)??-1;
+ row.append(inspectorButton('↑ Move card',()=>mutate({kind:'element.move',id:spec.id,tab:state.tab,index:Math.max(0,index-1)})),
+  inspectorButton('↓ Move card',()=>mutate({kind:'element.move',id:spec.id,tab:state.tab,index:index+1})),
+  inspectorButton('Delete card',()=>confirmDialog('Remove this card? Its linked properties remain.',
+   async()=>{await mutate({kind:'element.remove',id:spec.id});state.selected=null;render();}),'danger'));
+ host.append(row);
+ const advanced=el('details');
+ advanced.append(el('summary','Advanced configuration'));
+ appendErrorSafe(advanced,'Complete element JSON',JSON.stringify(spec,null,2),value=>{
+  const element=JSON.parse(value);
+  if(element.id!==spec.id)throw Error('Cannot rename the element ID in JSON');
+  return mutate({kind:'element.update',element});
+ },{multiline:true,rows:10,help:'For advanced settings, including rules and commands. Not required for normal authoring.'});
+ host.append(advanced);
+}
+function parseConditionValue(text){
+ const input=String(text??'').trim();
+ if(!input)return '';
+ try{return JSON.parse(input);}catch{return input;}
+}
+function editPartDialog(spec,part,options){
+ const linked=linkedProperties(spec),parts=displayParts(spec);
+ const fields=[
+  {key:'title',label:'Optional label',value:part.title??'',
+   help:'For example Quantity, Description, or Weight.'},
+  {key:'slot',label:'Display placement',type:'select',value:part.slot,
+   options:[['display','Visible in tab'],...(displayMode(spec)==='expand'?[['expanded','Expanded inside card']]:[]),
+    ...(displayMode(spec)==='focus'?[['focus','Focused popup']]:[])],
+   help:'The focus and expansion modes are mutually exclusive.'}
+ ];
+ if(part.kind==='text')fields.push({key:'text',label:'Text / rich text',type:'textarea',rows:6,
+  value:part.text??'',variables:linked,
+  help:'Write regular text and insert linked values by typing {{. Use **bold**, *italic*, and bullet lines.'});
+ if(part.kind==='icon')fields.push({key:'symbol',label:'Symbol',value:part.symbol??'✧'});
+ if(part.kind==='button')fields.push(
+  {key:'text',label:'Button caption',value:part.text??'Action',variables:linked},
+  {key:'action',label:'Button action',type:'select',value:part.action??'none',
+   options:[['none','No action'],['details','Expand/focus details'],['command','Run configured click command']]});
+ if(part.kind==='bar')fields.push(
+  {key:'current',label:'Current / HP value',type:'select',value:part.current??'',options:[['','Choose...'],...options]},
+  {key:'maximum',label:'Maximum / Max HP',type:'select',value:part.maximum??'',options:[['','Choose...'],...options]},
+  {key:'label',label:'Bar caption (optional)',value:part.label??'',variables:linked});
+ fields.push(
+  {key:'span',label:'Component width',type:'select',value:String(part.span??3),
+   options:[['1','One inner column'],['2','Two inner columns'],['3','Full width']]},
+  {key:'column',label:'Start inner column',type:'select',value:String(part.column??''),
+   options:[['','Automatic'],['1','Left'],['2','Middle'],['3','Right']]},
+  {key:'align',label:'Text alignment',type:'select',value:part.align??'left',
+   options:[['left','Left'],['center','Center'],['right','Right']]},
+  {key:'foreground',label:'Text color (hex)',value:part.foreground??'',colorPicker:true,colorFallback:'#ede1cd',
+   placeholder:'#ede1cd',help:'Leave empty to inherit the card text color.'},
+  {key:'background',label:'Background color (hex)',value:part.background??'',placeholder:'#20272a',colorPicker:true,colorFallback:'#20272a'},
+  {key:'border',label:'Border',type:'select',value:String(!!part.border),
+   options:[['false','No border'],['true','Border']]},
+  {key:'borderColor',label:'Border color (hex)',value:part.borderColor??'',placeholder:'#374147',colorPicker:true,colorFallback:'#374147'},
+  {key:'bold',label:'Bold',type:'select',value:String(!!part.bold),options:[['false','No'],['true','Yes']]},
+  {key:'italic',label:'Italic',type:'select',value:String(!!part.italic),options:[['false','No'],['true','Yes']]},
+  {key:'conditionPath',label:'Visibility condition (optional)',type:'select',
+   options:[['','Always visible'],...options],value:part.condition?.path??'',
+   help:'When the condition is false, the part disappears entirely. This applies to display, expanded, and focused textboxes.'},
+  {key:'conditionOp',label:'Comparison',type:'select',value:part.condition?.op??'truthy',
+   options:Object.entries(CONDITIONAL_OPERATORS).map(([id,label])=>[id,label])},
+  {key:'conditionValue',label:'Compare against',value:
+   part.condition?.value===undefined?'':JSON.stringify(part.condition.value),
+   help:'Used for equals, greater-than and other comparisons. Example: true or 10.'}
+ );
+ editDialog({title:'Edit '+PART_KINDS[part.kind],description:'Position, text and styling belong only to this component.',
+  fields,submit:'Save component',
+  onSave:values=>{
+   const span=Number(values.span),col=values.column?Number(values.column):undefined;
+   if(col&&col+span>4)throw Error('Part width exceeds the 3-column container. Choose another start or width.');
+   for(const color of ['foreground','background','borderColor'])
+    if(values[color]&&!hexColor(values[color]))throw Error('Use #RRGGBB colors');
+   const edited={...part,title:values.title,slot:values.slot,span,column:col,
+    align:values.align,foreground:values.foreground,background:values.background,
+    border:values.border==='true',borderColor:values.borderColor,
+    bold:values.bold==='true',italic:values.italic==='true'};
+   if(part.kind==='text'||part.kind==='button')edited.text=values.text;
+   if(part.kind==='icon')edited.symbol=values.symbol;
+   if(part.kind==='bar'){
+    edited.current=values.current;edited.maximum=values.maximum;edited.label=values.label;
+   }
+   if(part.kind==='button')edited.action=values.action;
+   if(values.conditionPath){
+    edited.condition={path:values.conditionPath,op:values.conditionOp,
+     ...(['eq','ne','gt','gte','lt','lte'].includes(values.conditionOp)?
+      {value:parseConditionValue(values.conditionValue)}:{})};
+   }else delete edited.condition;
+   return updateProps(spec,{parts:parts.map(x=>x.id===part.id?edited:x)});
+  }
+ });
+}
 function renderElementInspector(host,spec){
+ if(Array.isArray(spec.props?.parts))return renderComposedInspector(host,spec);
+ host.append(inspectorButton('Convert to composable card',()=>confirmDialog(
+  'Convert this older element to ordered parts? Its original feature configuration will be retained, and you can edit the new parts afterward.',
+  ()=>mutate({kind:'element.update',element:upgradeLegacyElement(spec)})),'accent'));
  const props=spec.props??{},linked=linkedProperties(spec),features=elementFeatures(spec);
  host.append(el('div','UI ELEMENT · '+spec.id,'eyebrow'),el('h3',spec.text??spec.id));
  host.append(el('p','This element displays linked character properties. Its display features do not change the Engine calculation graph.','hint'));
@@ -764,6 +1100,10 @@ function renderElementInspector(host,spec){
  },{multiline:true,rows:10,help:'Advanced JSON for developers. Use the normal feature controls whenever possible.'});
  host.append(advanced);
 }
+$('sheet-columns').addEventListener('change',async()=>{
+ try{await mutate({kind:'tab.columns.set',id:state.tab,columns:Number($('sheet-columns').value)});}
+ catch(e){notify(e.message,true);}
+});
 $('add-tab').addEventListener('click',()=>editDialog({
  title:'Create sheet tab',description:'Add an empty tab. You can place UI elements inside it afterward.',
  submit:'Create tab',fields:[
@@ -821,7 +1161,7 @@ $('add-element').addEventListener('click',()=>{
   ],
   onSave:async({id,name,property})=>{
    const element={id,type:'text',text:name,grid:{span:1},
-    props:{linkedProperties:property?[property]:[],features:[]}};
+    props:{linkedProperties:property?[property]:[],parts:[],detailMode:'none',appearance:{header:true,border:true,headerBackground:'#659638',headerForeground:'#ffffff'}}};
    await mutate({kind:'element.add',tab:state.tab,element});
    state.selected={kind:'element',id};render();
   }

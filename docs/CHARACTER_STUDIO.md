@@ -1,4 +1,4 @@
-# Character Studio and local account prototype (v0.23)
+# Character Studio and local account prototype (v0.24)
 
 ## What starts now
 
@@ -53,6 +53,25 @@ from a character's game data.
 **No calculation dependencies are created by UI links.** The UI keeps a property-ID → displayed-cards reverse index, and only refreshes cards when linked property values actually change. Merely evaluating, invalidating or reading values does not cause a UI redraw. Sheet layout editing continues to be separate from Engine state mutations.
 
 Property creation, UI-element creation, tab creation/renaming, subvalue creation, metadata, deletion confirmation and character renaming now use styled forms/dialogs rather than browser prompts. Inspector labels have contextual help via hover/focus ? icons. Legacy elements saved in earlier versions still render, while new elements use the modular feature interface.
+
+## Composable cards, styled headers and focus (v0.24)
+
+The UI element is now a **container**, not a single textbox. Create an element, link the character properties it needs, and configure a separate header (title, icon, background/text color) and optional whole-card border/background. Click **+ Add component** to add any number of **Text**, **Progress bar**, **Icon**, or **Button** parts; every part can have its own label, color, border, alignment, grid column, width and order.
+
+**Four textbox modes:**
+
+1. **Display textbox:** appears directly in the tab.
+2. **Expanded textbox:** appears under the visible content when clicking an expandable card.
+3. **Focused rich textbox:** appears when clicking a card configured to open a larger focused dialog; the dialog includes regular display parts followed by focused content. Rich text supports `**bold**`, `*italic*`, and simple bullet lines; `{{property.field}}` variables still work.
+4. **Hidden textbox:** a conditional textbox that can occupy the display, expanded, or focused slot. Choose a linked subvalue and comparison. If false, it occupies no space at all.
+
+A card's **Click behavior** offers *None*, *Expand inside card*, or *Focused popup*. You cannot simultaneously select expansion and focus. If all expansion or focus content is hidden by conditions, the card has no expansion/focus indicator or click action. When content exists, the entire card is clickable, signaled by a small chevron for expansion or a focus symbol, not a fixed “More information” button.
+
+**Layout:** Each sheet tab can use 1, 2, or 3 columns. Within a three-column tab, choose card width 2 and start **Left** for left+middle, or start **Middle** for middle+right. Within the card, every part also has independent three-column width and position—such as Quantity on the left and Weight in the middle, followed by a full-width Description.
+
+**HP bar:** Link the HP property, add a **Progress bar** component, then select the **Current / HP value** and **Maximum / Max HP** fields. The bar uses their numeric ratio. Set the bar caption, colors, and position as desired. No unused “comparison” field is shown until the bar is actually created.
+
+Legacy feature-based cards still render. In the inspector, **Convert to composable card** upgrades older flat features into repeatable parts without deleting the original configuration. Review the converted layout afterward. The app remains a localhost development prototype; it is not certified for public deployment.
 
 ## Local account and password storage — not public production auth
 

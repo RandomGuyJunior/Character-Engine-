@@ -1,4 +1,4 @@
-# Ajourney Character Engine — design alignment (v0.23)
+# Ajourney Character Engine — design alignment (v0.24)
 
 This is the current implementation-to-design map. The design is based on our character-engine discussions and checked against the repository source and tests. **Do not treat a planned capability as implemented.** Ajourney's game rules are one consumer of a game-agnostic engine, not its hardcoded schema.
 
@@ -38,6 +38,10 @@ The local Character Studio adds stable per-account character IDs, an account-fir
 ## Display-only UI links and on-demand features (v0.23)
 
 UI elements do not form part of the mathematical formula dependency graph: they have a list of linked property IDs for display, allow only those properties' subvalue variables in text, and refresh only when an actual linked value changes. New properties require no default subvalue. A UI element starts with no arbitrary tooltip, text-template, HP-bar or detail fields; features are added explicitly in the inspector, with their own configuration. The Visual Composer palette and dark/light UI persist, and creation uses styled dialogs rather than browser-native prompts.
+
+## Component composition, visibility, and focused display (v0.24)
+
+An on-screen UI element can contain multiple independent presentation parts—not mathematical dependency-graph nodes. Each part has its own field references, style, and ordering. There is no mandatory singular text box, and the UI supports per-part optional conditions. Inline expansion and focused popup are mutually exclusive interaction policies; invisible textboxes create no blank box or clickable affordance. Styling and grid placement are independent at card, header and inner-part levels. An item-like sheet component can therefore represent a colored book title and icon, separated Quantity/Weight fields and a long Description area.
 
 ## Explicitly not yet complete
 

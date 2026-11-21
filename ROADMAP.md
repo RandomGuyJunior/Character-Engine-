@@ -1,4 +1,4 @@
-# Ajourney Character Engine — current roadmap (v0.23)
+# Ajourney Character Engine — current roadmap (v0.24)
 
 This is the **current-state** planning document. For what earlier releases added or lacked, see [Release notes](RELEASE_NOTES.md). For a requirement-by-requirement status, see [Requirements matrix](docs/REQUIREMENTS.md). Design history must not be mistaken for today's implementation state.
 
@@ -37,6 +37,12 @@ The default local entry point is now a character library after account sign-in. 
 Character UI elements now link to any number of properties and show their linked subvalues through `{{id.field}}` completion. This does not create computational dependencies, and actual-value notifications redraw only affected UI cards. Features like Text, bar, Tooltip, Expand and Button are opt-in and reordered directly. Properties start without a forced `value` subfield. Creation uses themed dialogs and inspectors have explanatory labels. Old ElementSpec bindings remain available. See [Character Studio](docs/CHARACTER_STUDIO.md).
 
 Remaining: richer visual feature authoring, undo/redo, arbitrary value formatting, rule-event and operation authoring without JSON, browser accessibility and E2E verification. Production account/database integration remains a separate gate.
+
+## Composable card authoring and display controls (v0.24)
+
+The default Character Studio supports separate colored title headers, independent body components, conditional textboxes in three presentation slots, mutually exclusive focus versus inline expansion, optional per-part borders and colors, and start/width placement in a three-column layout. Empty conditional content produces no inert popup affordance. The sidebar no longer exposes character revisions, and notifications dismiss automatically. Existing v0.23 cards can be upgraded explicitly. Rendering uses DOM nodes and safe limited rich text.
+
+Remaining editor work: drag-and-drop layout, robust rich-text WYSIWYG authoring, detailed styling presets, more component types and command editors, comprehensive keyboard/screen-reader/browser regression tests. Production identity and persistence remain separate open blockers.
 
 ## Priority 0 — correctness and safety
 

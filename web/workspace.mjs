@@ -1,7 +1,7 @@
 import {Engine} from '../dist/src/engine.js';
 import {Presentation} from '../dist/src/presentation.js';
 import {FEATURES,linkedProperties,elementFeatures,fieldSuggestions,interpolate,valueForLinkedPath,isChangedValue,addFeature,removeFeature} from './sheet-features.mjs';
-import {PART_KINDS,PART_PLACEMENTS,DISPLAY_MODES,CONDITIONAL_OPERATORS,displayParts,displayMode,effectiveDetailMode,visibleParts,newPart,movePart,hexColor,upgradeLegacyElement} from './composable-parts.mjs';
+import {PART_KINDS,PART_PLACEMENTS,DISPLAY_MODES,CONDITIONAL_OPERATORS,displayParts,displayMode,effectiveDetailMode,visibleParts,newPart,movePart,hexColor,upgradeLegacyElement,validDropReference} from './composable-parts.mjs';
 import {renderComposedCard,renderFocusedContent} from './composable-renderer.mjs';
 import {compileFormula,parseAuthoredValue,resolveFormulaReference} from './formula-language.mjs';
 import {FormulaSuggestionIndex} from './formula-index.mjs';
@@ -743,12 +743,12 @@ function setupSheetDragging(host){
   event.preventDefault();event.stopPropagation();state.drag=null;
   const targetId=card.dataset.elementId,target=state.presentation.elements.get(targetId);
   if(target?.props?.dropTargetEnabled){
-   const accepted=target.props.acceptedElementTypes??[];
-   const dragged=state.presentation.elements.get(drag.id);
-   if(accepted.length&&!accepted.includes(dragged?.type)){
-    notify('This container does not accept the dragged UI element type',true);return;
-   }
-   mutate({kind:'element.nest',id:drag.id,parent:targetId});
+   try{
+    if(!state.presentation.canNestElement(drag.id,targetId)){
+     notify('This container rejects the dragged UI element',true);return;
+    }
+    mutate({kind:'element.nest',id:drag.id,parent:targetId});
+   }catch(error){notify(String(error.message??error),true);}
   }else{
    const tab=state.presentation.tabs.get(state.tab);
    const index=Math.max(0,tab.elements.indexOf(targetId));
@@ -1075,12 +1075,28 @@ function renderDragControls(host,spec){
    props.acceptedElementTypes.join(', '):'',
    text=>updateProps(spec,{acceptedElementTypes:text.split(',').map(x=>x.trim()).filter(Boolean)}),
    {help:'Comma-separated UI element types allowed into this card. Leave empty to accept any type.'});
+  appendErrorSafe(content,'Conditional drop admission',
+   props.dropWhen?'='+formulaPreview(props.dropWhen,state.engine):'',
+   text=>{
+    if(!text.trim()){
+     const copy=structuredClone(spec);
+     delete copy.props.dropWhen;
+     return mutate({kind:'element.update',element:copy});
+    }
+    const dropWhen=compileFormula(text,state.engine,{
+     resolveReference:reference=>{
+      if(!validDropReference(reference))
+       throw Error('Only drag.* and container.* UI references can be used in this condition');
+      return reference;
+     }
+    });
+    return updateProps(spec,{dropWhen});
+   },{help:'Optional boolean formula evaluated before a UI element may enter. Example: container.nextCount <= 3 && drag.type == "text". Available: drag.id, drag.type, drag.props.<name>, container.id, container.type, container.childCount, container.nextCount, container.props.<name>. This never changes character data.'});
  }
- const containers=[...state.presentation.elements.values()].filter(target=>
-  target.id!==spec.id&&target.props?.dropTargetEnabled===true&&
-  !(target.props?.acceptedElementTypes?.length)&&!((spec.children??[]).includes(target.id))||
-  target.id!==spec.id&&target.props?.dropTargetEnabled===true&&
-  target.props?.acceptedElementTypes?.includes(spec.type)&&!((spec.children??[]).includes(target.id)));
+ const containers=[...state.presentation.elements.values()].filter(target=>{
+  try{return state.presentation.canNestElement(spec.id,target.id);}
+  catch{return false;}
+ });
  content.append(selectField('Move into another UI container',
   [['','Choose destination...'],...containers.map(target=>[target.id,target.text??target.id])],'',
   targetId=>targetId?mutate({kind:'element.nest',id:spec.id,parent:targetId}):undefined,

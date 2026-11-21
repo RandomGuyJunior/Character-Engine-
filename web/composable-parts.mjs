@@ -139,3 +139,31 @@ export function validateParts(spec){
  if(grid.column!==undefined&&(!Number.isInteger(grid.column)||grid.column<1||grid.column>3||
    grid.column+(grid.span??1)>4))throw Error('Invalid card start column');
 }
+
+/** Upgrade a v0.23 feature-list element without deleting its old configuration.
+ * The original props remain for export/debugging, while 'parts' becomes the renderer.
+ */
+export function upgradeLegacyElement(spec){
+ const result=structuredClone(spec),props=result.props??{},links=
+  Array.isArray(props.linkedProperties)?[...props.linkedProperties]:[];
+ if(spec.bind?.property&&!links.includes(spec.bind.property))links.push(spec.bind.property);
+ const features=Array.isArray(props.features)?props.features:[];
+ const parts=[];
+ const add=(kind,slot,details={})=>{parts.push({...newPart(kind,slot),...details});};
+ const pathOf=bind=>bind?.property&&bind?.field?bind.property+'.'+bind.field:'';
+ for(const feature of features){
+  if(feature==='text')add('text','display',{text:props.textContent??spec.text??''});
+  if(feature==='bar')add('bar','display',{current:props.barCurrent??pathOf(spec.bind),
+   maximum:props.barMaximum??pathOf(spec.bindings?.maximum),label:props.barLabel??''});
+  if(feature==='expand'&&(props.expandText||props.expandAllFields)){
+   add('text','expanded',{text:props.expandText??''});
+  }
+  if(feature==='button')add('button','display',{
+   text:props.buttonLabel??'Action',
+   action:props.buttonAction==='command'?'command':'details'});
+ }
+ const detailMode=features.includes('expand')&&parts.some(p=>p.slot==='expanded')?'expand':'none';
+ result.props={...props,linkedProperties:links,parts,detailMode,
+  appearance:{header:true,border:true,headerBackground:'#659638',headerForeground:'#ffffff'}};
+ return result;
+}

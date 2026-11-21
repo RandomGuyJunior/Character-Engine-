@@ -1,7 +1,7 @@
 import {Engine} from '../dist/src/engine.js';
 import {Presentation} from '../dist/src/presentation.js';
 import {FEATURES,linkedProperties,elementFeatures,fieldSuggestions,interpolate,valueForLinkedPath,isChangedValue,addFeature,removeFeature} from './sheet-features.mjs';
-import {PART_KINDS,PART_PLACEMENTS,DISPLAY_MODES,CONDITIONAL_OPERATORS,displayParts,displayMode,effectiveDetailMode,visibleParts,newPart,movePart,hexColor} from './composable-parts.mjs';
+import {PART_KINDS,PART_PLACEMENTS,DISPLAY_MODES,CONDITIONAL_OPERATORS,displayParts,displayMode,effectiveDetailMode,visibleParts,newPart,movePart,hexColor,upgradeLegacyElement} from './composable-parts.mjs';
 import {renderComposedCard,renderFocusedContent} from './composable-renderer.mjs';
 
 const $=id=>document.getElementById(id);
@@ -761,6 +761,15 @@ function renderComposedInspector(host,spec){
  host.append(selectField('Start column',starts,String(spec.grid?.column??''),value=>
   updateElement(spec,{grid:{...spec.grid,column:value?Number(value):undefined}}),
   'A width of 2 starting at column 1 covers left+middle; starting at column 2 covers middle+right.'));
+ host.append(el('h3','Optional tooltip'));
+ if(props.tooltip!==undefined){
+  appendErrorSafe(host,'Hover text',props.tooltip,tooltip=>updateProps(spec,{tooltip}),
+   {help:'Shown when the card is hovered. You can include linked subvalue variables such as {{health.current}}.',variables:linked});
+  host.append(inspectorButton('Remove tooltip',()=>{
+   const next=structuredClone(spec);delete next.props.tooltip;
+   return mutate({kind:'element.update',element:next});
+  }));
+ }else host.append(inspectorButton('+ Add hover tooltip',()=>updateProps(spec,{tooltip:''}),'accent'));
  host.append(el('h3','Click behavior'));
  host.append(selectField('Details mode',Object.entries(DISPLAY_MODES).map(([id,label])=>[id,label]),
   mode,value=>updateProps(spec,{detailMode:value}),
@@ -940,6 +949,9 @@ function editPartDialog(spec,part,options){
 }
 function renderElementInspector(host,spec){
  if(Array.isArray(spec.props?.parts))return renderComposedInspector(host,spec);
+ host.append(inspectorButton('Convert to composable card',()=>confirmDialog(
+  'Convert this older element to ordered parts? Its original feature configuration will be retained, and you can edit the new parts afterward.',
+  ()=>mutate({kind:'element.update',element:upgradeLegacyElement(spec)})),'accent'));
  const props=spec.props??{},linked=linkedProperties(spec),features=elementFeatures(spec);
  host.append(el('div','UI ELEMENT · '+spec.id,'eyebrow'),el('h3',spec.text??spec.id));
  host.append(el('p','This element displays linked character properties. Its display features do not change the Engine calculation graph.','hint'));

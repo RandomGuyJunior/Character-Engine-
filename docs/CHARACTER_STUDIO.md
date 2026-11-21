@@ -33,6 +33,20 @@ logical AND/OR, unary minus and NOT. Expression size and depth are bounded.
 Formulas are parsed when saved; the evaluator continues to use its incremental
 dependency graph, cached reads and cycle handling.
 
+### Incremental formula reference autocomplete
+
+The FormulaSuggestionIndex stores property IDs, readable names and subvalue
+names once when a character is selected. The authoring editor updates the
+index **only** when the confirmed mutation creates/removes/renames a property
+or adds/removes/renames a field. Updating a value or formula does not rebuild
+the catalog. Each keystroke performs a bounded binary prefix lookup on
+sorted cached strings (O(log N + matches returned), up to 10 suggestions),
+with **zero Engine reads** or per-keystroke property/subvalue enumeration.
+
+When multiple properties share a display name, suggestions insert the stable
+property ID instead of a name that would be ambiguous. Switching characters
+or resynchronizing from an external revision rebuilds the catalog once.
+
 ### Styled progress bars
 
 Composable progress bar parts support configurable fill, empty-track and text

@@ -1,4 +1,4 @@
-# Design requirements and acceptance matrix (v0.23)
+# Design requirements and acceptance matrix (v0.24)
 
 Source of truth: [Design alignment](DESIGN_ALIGNMENT.md), the actual current code, and executable tests. **Implemented** does not mean formally verified. The v0.23 CI suite passed **253 of 253 tests** on GitHub Actions, including randomized hierarchy aggregation tests. Passing tests establish verified scenarios, not universal correctness or browser/GPU performance.
 
@@ -39,6 +39,18 @@ Status definitions: **Implemented** = code exists for the agreed central behavio
 | Measured optimization and leak freedom | Partial | Synthetic benchmarks and bounded log/queue | p50/p95/p99, GC, low-end devices; reference parity |
 | Deterministic randomized CI and replay seeds | Partial | Seeded merger and queue tests introduced | All subsystems property-based fuzzed and shrunk |
 | Cross-version schema migrations | Not implemented | Snapshot version 1, rejects incompatible plans | Upgrade old saves without changing game meaning |
+
+## Composable UI controls (v0.24)
+
+| Requirement | Initial implementation | Remaining verification |
+| --- | --- | --- |
+| Clean character library | Only character names displayed; revision remains internal to optimistic concurrency | Browser E2E |
+| Transient notifications | Success/error notices auto-dismiss with longer error visibility | Browser timing test |
+| Flexible sheet grid | 1–3 per-tab columns and card span/start support left+middle or middle+right | Responsive layout E2E |
+| Rich card composition | Colored header + independently colored/bordered text, icon, bar and button components | WYSIWYG, advanced formatting, browser visual regression |
+| Four textbox authoring types | Display, expanded, focused, and conditionally hidden targeting any selected slot | Rule authoring usability/accessibility |
+| Exclusive popup/expansion | `none|expand|focus`, conditional content-gated affordance, safe DOM modal | Full keyboard/focus-trap browser test |
+| Existing sheet preservation | Legacy cards render unchanged, explicit non-destructive migration | Migration UX E2E |
 
 ## Modular UI editing requirements (v0.23)
 

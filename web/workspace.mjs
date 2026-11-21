@@ -458,7 +458,12 @@ $('focus-dialog').addEventListener('close',()=>{state.focusedId=null;});
 function openFocus(spec){
  if(effectiveDetailMode(spec,state.engine,linkedProperties(spec))!=='focus')return;
  state.focusedId=spec.id;
- $('focus-heading').textContent=interpolate(spec.text??'Details',state.engine,linkedProperties(spec));
+ const appearance=spec.props?.appearance??{};
+ const focusTop=$('focus-dialog').querySelector('.focus-top');
+ focusTop.style.backgroundColor=hexColor(appearance.headerBackground,'');
+ focusTop.style.color=hexColor(appearance.headerForeground,'');
+ $('focus-heading').textContent=(spec.icon?spec.icon+'  ':'')+
+  interpolate(spec.text??'Details',state.engine,linkedProperties(spec));
  renderFocusedContent(spec,state.engine,$('focus-content'),{
   onCommand:()=>state.presentation.dispatch(spec.id,'click')
  });

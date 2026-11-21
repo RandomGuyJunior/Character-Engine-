@@ -19,8 +19,8 @@ function lowerBound(rows,prefix){
  return lo;
 }
 export class FormulaSuggestionIndex{
- constructor(){this.properties=new Map();this.rows=[];this.characterId=null;this.generation=0;}
- clear(){this.properties.clear();this.rows=[];this.characterId=null;this.generation++;}
+ constructor(){this.properties=new Map();this.rows=[];this.nameCounts=new Map();this.characterId=null;this.generation=0;}
+ clear(){this.properties.clear();this.rows=[];this.nameCounts.clear();this.characterId=null;this.generation++;}
  load(engine,characterId){
   this.properties.clear();this.characterId=characterId;
   for(const id of engine.propertyIds())this.capture(engine,id);
@@ -49,10 +49,11 @@ export class FormulaSuggestionIndex{
    const key=normalize(item.name);
    counts.set(key,(counts.get(key)??0)+1);
   }
+  this.nameCounts=counts;
   const rows=[];
   for(const property of this.properties.values()){
    const alias=formatName(property.name);
-   const unique=counts.get(normalize(property.name))===1;
+   const unique=this.safeAlias(property.id);
    for(const field of property.fields){
     const suffix=field==='value'?'':'.'+field;
     const stable=property.id+(field==='value'?'':'.'+field);
@@ -67,6 +68,20 @@ export class FormulaSuggestionIndex{
   }
   rows.sort((a,b)=>a.key<b.key?-1:a.key>b.key?1:a.id<b.id?-1:a.id>b.id?1:a.field<b.field?-1:a.field>b.field?1:0);
   this.rows=rows;this.generation++;
+ }
+ /** Return the readable alias only when it roundtrips to this exact stable ID. */
+ safeAlias(id){
+  const property=this.properties.get(id);
+  if(!property)return false;
+  const name=normalize(property.name);
+  return this.nameCounts.get(name)===1&&
+   ![...this.properties.keys()].some(other=>other!==id&&normalize(other)===name);
+ }
+ formatReference(id,field='value'){
+  const property=this.properties.get(id);
+  if(!property)return id+'.'+field;
+  const prefix=this.safeAlias(id)?formatName(property.name):id;
+  return prefix+(field==='value'?'':'.'+field);
  }
  /** O(log N + requested matches), no Engine reads and no rebuilding. */
  search(prefix,limit=10){

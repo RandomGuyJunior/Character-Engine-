@@ -9,7 +9,9 @@ import type { Effect } from './types.js';
 import { validateEffects, validateExpr } from './validate.js';
 
 const name = (x: unknown, label: string): string => {
-  if (typeof x !== 'string' || !x) throw Error(`Invalid ${label}`);
+  if (typeof x !== 'string' || !x) {
+    throw Error(`Invalid ${label}`);
+  }
   return x;
 };
 

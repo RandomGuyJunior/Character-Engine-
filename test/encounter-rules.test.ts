@@ -13,7 +13,9 @@ test('Encounter action fingerprint is stable and changes with rule semantics', (
   const definition = action();
   assert.equal(ruleFingerprint(definition), ruleFingerprint(structuredClone(definition)));
   const other = action();
-  other.stages[0].effects = [{ kind: 'fieldAdd', path: { const: 'hp.value' }, value: { const: -2 } }];
+  other.stages[0].effects = [
+    { kind: 'fieldAdd', path: { const: 'hp.value' }, value: { const: -2 } }
+  ];
   assert.notEqual(ruleFingerprint(definition), ruleFingerprint(other));
 });
 
@@ -33,12 +35,14 @@ test('Encounter action validation rejects invalid slots and scheduler controls',
 
   const atomic = action();
   atomic.transaction = 'atomic';
-  atomic.stages[0].effects = [{
-    kind: 'decision',
-    prompt: 'Proceed?',
-    choices: ['yes'],
-    onChoice: { yes: [] }
-  }];
+  atomic.stages[0].effects = [
+    {
+      kind: 'decision',
+      prompt: 'Proceed?',
+      choices: ['yes'],
+      onChoice: { yes: [] }
+    }
+  ];
   assert.throws(() => validateAction(atomic), /Atomic action cannot contain scheduler control/);
 
   const conditional = action();

@@ -533,50 +533,73 @@ function jsonValue(type,value){
 function renderPropertyInspector(host,id){
  const prop=state.engine.require(id);
  host.append(el('div','PROPERTY · '+id,'eyebrow'),el('h3',prop.name??id));
- appendErrorSafe(host,'Property name',prop.name??id,name=>mutate({kind:'property.rename',id,name}));
- host.append(selectField('Parent property',[['','None (root)'],...state.engine.propertyIds().filter(x=>x!==id).map(x=>[x,x])],
-  prop.parent??'',parent=>mutate({kind:'property.move',id,parent:parent||undefined})));
- host.append(el('h3','Fields & subvalues'));
+ appendErrorSafe(host,'Property name',prop.name??id,name=>mutate({kind:'property.rename',id,name}),
+  {help:'The name people see. The stable property ID stays the same.'});
+ host.append(selectField('Parent property',
+  [['','None (root)'],...state.engine.propertyIds().filter(x=>x!==id).map(x=>[x,x])],
+  prop.parent??'',parent=>mutate({kind:'property.move',id,parent:parent||undefined}),
+  'Optional organizational hierarchy. A child property still belongs only to this character.'));
+ host.append(el('h3','Subvalues'));
+ host.append(el('p','Subvalues are optional typed fields. A property can exist without any.','hint'));
+ if(!Object.keys(prop.fields).length)
+  host.append(el('div','This property has no subvalues yet.','empty-subvalues'));
  for(const [key,spec] of Object.entries(prop.fields)){
   const section=el('section',null,'field-row');
-  section.append(el('strong',key+' · '+spec.type));
+  section.append(helpLabel(key+' · '+spec.type,
+   'One typed value belonging to this property. Formulas are calculated by the Engine, not by UI elements.'));
   if(spec.formula!==undefined){
-   appendErrorSafe(section,'Calculation expression (JSON)',JSON.stringify(spec.formula,null,2),
-    x=>mutate({kind:'property.formula.set',id,field:key,formula:JSON.parse(x)}),{multiline:true,rows:5});
-   section.append(inspectorButton('Remove formula',()=>mutate({kind:'property.formula.set',id,field:key,formula:null})));
+   appendErrorSafe(section,'Calculation expression',JSON.stringify(spec.formula,null,2),
+    x=>mutate({kind:'property.formula.set',id,field:key,formula:JSON.parse(x)}),
+    {multiline:true,rows:4,help:'An optional calculation expression, represented as a typed JSON tree.'});
+   section.append(inspectorButton('Remove calculation',()=>mutate({
+    kind:'property.formula.set',id,field:key,formula:null})));
   }else{
-   const value=state.engine.read(id+'.'+key)??spec.value??'';
-   const display=spec.type==='json'?JSON.stringify(value,null,2):String(value);
-   appendErrorSafe(section,'Value',display,x=>mutate({kind:'property.value.set',id,field:key,value:jsonValue(spec.type,x)}),
-    {multiline:spec.type==='json'});
-   appendErrorSafe(section,'Add formula (expression JSON)','',x=>mutate({
-    kind:'property.formula.set',id,field:key,formula:JSON.parse(x)}),{multiline:true,rows:2,placeholder:'{"ref":"other.value"}'});
+   const value=state.engine.read(id+'.'+key)??spec.value;
+   appendErrorSafe(section,'Value',value===undefined?'':spec.type==='json'?JSON.stringify(value,null,2):String(value),
+    x=>mutate({kind:'property.value.set',id,field:key,value:jsonValue(spec.type,x)}),
+    {multiline:spec.type==='json',help:'Changes this character property. Linked sheet elements update when its value changes.'});
+   section.append(inspectorButton('+ Calculation',()=>editDialog({
+    title:'Add calculation',description:'Define an optional Engine formula. This is a calculation, unlike UI display text.',
+    fields:[{key:'formula',label:'Expression (JSON)',type:'textarea',required:true,rows:5,
+     value:'{"ref":"otherProperty.subvalue"}',
+     help:'Use the Engine expression AST, e.g. {"ref":"might.score"} or {"op":"add","args":[...]}.'}],
+    onSave:({formula})=>mutate({kind:'property.formula.set',id,field:key,formula:JSON.parse(formula)})
+   })));
   }
-  section.append(inspectorButton('Remove field',()=>{
-   if(confirm('Remove field '+key+'?'))return mutate({kind:'property.field.remove',id,field:key});
-  },'danger'));
+  section.append(inspectorButton('Remove subvalue',()=>confirmDialog(
+   'Remove '+key+' from '+(prop.name??id)+'? This can affect formulas that use it.',
+   ()=>mutate({kind:'property.field.remove',id,field:key})),'danger'));
   host.append(section);
  }
- const addField=inspectorButton('+ Field / subvalue',()=>{
-  const field=prompt('New field name (e.g. value, current, maximum)');if(field===null)return;
-  const type=prompt('Field type: number, string, boolean or json','number');if(type===null)return;
-  if(!['number','string','boolean','json'].includes(type))throw Error('Invalid field type');
-  return mutate({kind:'property.field.add',id,field,config:{type,value:type==='number'?0:type==='boolean'?false:type==='json'?{}:''}});
- },'accent');
- host.append(addField,el('h3','Metadata'));
+ host.append(inspectorButton('+ Add subvalue',()=>editDialog({
+  title:'Add subvalue',description:'Choose the field name, its type and an optional starting value.',
+  submit:'Add subvalue',
+  fields:[
+   {key:'name',label:'Subvalue ID',required:true,placeholder:'e.g. current, maximum, score',
+    help:'A stable field identifier. Its variable name will be propertyId.subvalueId.'},
+   {key:'type',label:'Value type',type:'select',value:'number',options:[
+    ['number','Number'],['string','Text'],['boolean','True / false'],['json','Structured JSON']]},
+   {key:'value',label:'Initial value (optional)',placeholder:'Leave blank for no initial value',
+    help:'Nothing is created automatically. A starting value is assigned only if you supply one.'}
+  ],
+  onSave:({name,type,value})=>mutate({kind:'property.field.add',id,field:name,
+   config:{type,...(value.trim()?{value:jsonValue(type,value)}:{})}})
+ }),'accent'));
+ host.append(el('h3','Metadata'));
+ host.append(el('p','Optional tags and attributes for organizing, selecting and describing properties.','hint'));
  for(const [key,value] of Object.entries(prop.metadata??{}))
-  appendErrorSafe(host,key,String(value),v=>mutate({kind:'property.metadata.set',id,key,value:jsonValue(typeof value==='object'?'string':typeof value,v)}));
- host.append(inspectorButton('+ Metadata',()=>{
-  const key=prompt('Metadata key');if(key===null)return;
-  const value=prompt('Metadata value (text)');if(value===null)return;
-  return mutate({kind:'property.metadata.set',id,key,value});
- }));
- host.append(el('div','Property actions','eyebrow'));
- host.append(inspectorButton('Delete property',async()=>{
-  if(confirm('Delete property '+id+'? This requires removing children first.')){
-   await mutate({kind:'property.remove',id});state.selected=null;render();
-  }
- },'danger'));
+  appendErrorSafe(host,key,String(value),v=>mutate({kind:'property.metadata.set',id,key,
+   value:jsonValue(typeof value,v)}));
+ host.append(inspectorButton('+ Add metadata',()=>editDialog({
+  title:'Add metadata',description:'Metadata is optional and does not create a calculated subvalue.',
+  fields:[
+   {key:'key',label:'Metadata key',required:true,placeholder:'e.g. category'},
+   {key:'value',label:'Text value',required:true,placeholder:'e.g. attribute'}],
+  onSave:({key,value})=>mutate({kind:'property.metadata.set',id,key,value})
+ })));
+ host.append(inspectorButton('Delete property',()=>confirmDialog(
+  'Delete property '+id+'? Remove its children first. Existing sheet links may become unavailable.',
+  async()=>{await mutate({kind:'property.remove',id});state.selected=null;render();}),'danger'));
 }
 function elementFieldOptions(){
  const out=[['','No binding']];

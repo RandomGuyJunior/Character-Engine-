@@ -105,3 +105,31 @@ test('false conditions create no empty display box or clickable focus affordance
   assert.equal(withoutHeader.hidden,true,'an entirely invisible element occupies no sheet row');
  }finally{globalThis.document=old;}
 });
+
+test('HP bar can center numbers over custom fill and track without clipping at zero',()=>{
+ const old=globalThis.document;globalThis.document=makeDom();
+ try{
+  const {engine,spec}=subject();
+  engine.addField('book','maximum',{type:'number',value:21});
+  const part={id:'hp',kind:'bar',slot:'display',current:'book.quantity',
+   maximum:'book.maximum',barTextInside:true,barColor:'#f44336',
+   trackColor:'#303030',textColor:'#ffffff',barHeight:28};
+  spec.props.parts=[part];spec.props.detailMode='none';
+  const find=(root,predicate)=>predicate(root)?root:
+   root.children.map(child=>find(child,predicate)).find(Boolean);
+  let card=renderComposedCard(spec,engine);
+  let meter=find(card,x=>x.attributes?.role==='progressbar');
+  assert.ok(meter);
+  assert.equal(meter.style.height,'28px');
+  assert.equal(meter.style.backgroundColor,'#303030');
+  assert.equal(meter.children[0].style.background,'#f44336');
+  assert.match(meter.textContent,/1 \/ 21/);
+  assert.equal(meter.attributes['aria-valuetext'],'1 / 21');
+  engine.set('book.quantity',0);
+  card=renderComposedCard(spec,engine);
+  meter=find(card,x=>x.attributes?.role==='progressbar');
+  assert.equal(meter.children[0].style.width,'0%');
+  assert.match(meter.textContent,/0 \/ 21/);
+  assert.equal(meter.attributes['aria-valuenow'],'0');
+ }finally{globalThis.document=old;}
+});

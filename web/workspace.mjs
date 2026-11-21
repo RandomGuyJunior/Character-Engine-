@@ -40,6 +40,13 @@ const field=(label,value,handler,opts={})=>{
  if(opts.multiline)input.rows=opts.rows??3;
  if(opts.maxLength)input.maxLength=opts.maxLength;
  wrap.append(input);
+ if(opts.colorPicker){
+  const picker=el('input');picker.type='color';
+  picker.value=hexColor(input.value)?input.value:(opts.colorFallback??'#659638');
+  picker.title='Choose color';picker.setAttribute('aria-label','Choose '+label+' color');
+  picker.addEventListener('input',()=>{input.value=picker.value;});
+  wrap.append(picker);
+ }
  if(handler){
   if(opts.instant)input.addEventListener('change',()=>handler(input.value));
   else{
@@ -103,6 +110,13 @@ function editDialog({title,description='',fields=[],submit='Save',onSave}){
   if(spec.placeholder)control.placeholder=spec.placeholder;
   if(spec.maxLength)control.maxLength=spec.maxLength;
   wrap.append(control);host.append(wrap);controls.set(spec.key,control);
+  if(spec.colorPicker){
+   const picker=el('input');picker.type='color';
+   picker.value=hexColor(control.value)?control.value:(spec.colorFallback??'#659638');
+   picker.title='Choose color';picker.setAttribute('aria-label','Choose '+spec.label+' color');
+   picker.addEventListener('input',()=>{control.value=picker.value;});
+   wrap.append(picker);
+  }
   if(spec.variables)attachVariableCompletion(wrap,control,spec.variables);
  }
  const oldSubmit=form.onsubmit,oldCancel=$('editor-cancel').onclick;

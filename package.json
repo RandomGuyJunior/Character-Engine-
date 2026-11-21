@@ -24,10 +24,14 @@
     "benchmark:containers": "npm run build && node dist/examples/benchmark-containers.js",
     "benchmark:conditions": "npm run build && node dist/examples/benchmark-condition-reapplication.js",
     "format": "prettier --write 'src/**/*.ts' 'test/**/*.ts' 'examples/**/*.{ts,json}' 'web/**/*.{mjs,html,css}' 'scripts/**/*.mjs' '.github/workflows/*.yml' 'package.json' 'tsconfig.json'",
-    "format:check": "prettier --check 'src/**/*.ts' 'test/**/*.ts' 'examples/**/*.{ts,json}' 'web/**/*.{mjs,html,css}' 'scripts/**/*.mjs' '.github/workflows/*.yml' 'package.json' 'tsconfig.json'"
+    "format:check": "prettier --check 'src/**/*.ts' 'test/**/*.ts' 'examples/**/*.{ts,json}' 'web/**/*.{mjs,html,css}' 'scripts/**/*.mjs' '.github/workflows/*.yml' 'package.json' 'tsconfig.json'",
+    "lint": "eslint 'src/**/*.ts' 'test/**/*.ts' 'examples/**/*.ts' 'web/**/*.mjs' 'scripts/**/*.mjs'",
+    "lint:fix": "eslint --fix 'src/**/*.ts' 'test/**/*.ts' 'examples/**/*.ts' 'web/**/*.mjs' 'scripts/**/*.mjs'"
   },
   "devDependencies": {
     "typescript": "5.8.3",
-    "prettier": "3.6.2"
+    "prettier": "3.6.2",
+    "eslint": "9.39.1",
+    "@typescript-eslint/parser": "8.47.0"
   }
 }

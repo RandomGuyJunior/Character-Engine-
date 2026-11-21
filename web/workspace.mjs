@@ -53,6 +53,7 @@ function helpLabel(text,description){
  const container=el('span',null,'label-with-help');
  container.append(el('span',text));
  if(description){
+  container.title=description;
   const icon=el('span','?','help-icon');
   icon.title=description;icon.tabIndex=0;icon.setAttribute('role','note');
   icon.setAttribute('aria-label',text+': '+description);

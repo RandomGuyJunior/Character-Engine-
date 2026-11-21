@@ -63,3 +63,25 @@ test('template-style text, conditions and UI element ID independent of property'
   const {engine:e,presentation:p}=createDemo();assert.equal(p.view('equippedWeapon').value,6);
   e.set('equipment.weapon','steelSword');assert.equal(p.view('equippedWeapon').value,9);p.dispose();
 });
+
+test('nested UI cards preserve bindings and do not change character hierarchy',()=>{
+ const e=new Engine();e.add({id:'hp',name:'HP',fields:{value:{type:'number',value:21}}});
+ const p=new Presentation(e,{id:'sheet',tabs:[{id:'overview',title:'Overview',elements:['container','child']}],
+  elements:[
+   {id:'container',type:'text',props:{dropTargetEnabled:true,acceptedElementTypes:['resource']}},
+   {id:'child',type:'resource',bind:{property:'hp',field:'value'}}
+  ]},light);
+ const before=e.revision;
+ assert.throws(()=>p.nestElement('container','container'),/cycle|nesting/i);
+ p.nestElement('child','container');
+ assert.equal(e.revision,before);
+ assert.deepEqual(p.exportLayout().tabs[0].elements,['container']);
+ assert.deepEqual(p.exportLayout().elements.find(x=>x.id==='container')?.children,['child']);
+ let calls=0;p.subscribe('child',()=>calls++);
+ e.set('hp.value',13);
+ assert.equal(p.view('child').value,13);assert.equal(calls,1);
+ p.moveElement('child','overview',0);
+ assert.deepEqual(p.exportLayout().elements.find(x=>x.id==='container')?.children,[]);
+ assert.deepEqual(p.exportLayout().tabs[0].elements,['child','container']);
+ p.dispose();
+});

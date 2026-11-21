@@ -1,4 +1,15 @@
-# Character Studio and local account prototype (v0.24)
+# Character Studio and local account prototype (v0.25)
+
+## Property values and streamlined editor (v0.25)
+
+When creating a **property**, enter its name (e.g. Mana), choose Number, Text, True/False, or Structured JSON, and optionally enter a starting value. An opaque property ID is generated automatically. The name identifies its own primary value in templates: `{{Mana}}`. Optional named subvalues use `{{Mana.current}}`. Internal Engine expressions still reference property IDs and fields, not names. If two linked properties are both named Mana, use the unambiguous ID; duplicate-name aliases are not resolved.
+
+UI elements also receive generated IDs. Instead of scrolling through a property checkbox list, search for a property, click a result to link it, or remove a selected property by clicking its chip. Text auto-completion supports typing `Mana` directly or using `{{` syntax. Inspector fields now save on blur/change, reducing repetitive buttons.
+
+New UI cards use **warm bronze**, not green. Empty cards with expanded information do not display a fake body placeholder. Progress bar components display a visible bar, with selected Current and Maximum linked numeric subvalues, optional caption and fill color.
+
+Select **Delete character** to open a themed confirmation dialog. You must type **DELETE**; the server also verifies account ownership, explicit confirmation and the latest revision. Deleted local character records have **no recovery feature**, so export important data first. The local account service must not be deployed publicly.
+
 
 ## What starts now
 

@@ -4,7 +4,8 @@ import {FEATURES,linkedProperties,elementFeatures,fieldSuggestions,interpolate,v
 
 const $=id=>document.getElementById(id);
 const state={user:null,characters:[],current:null,engine:null,presentation:null,
- edit:false,tab:'overview',selected:null,expanded:new Set(),authMode:'login',theme:'dark'};
+ edit:false,tab:'overview',selected:null,expanded:new Set(),authMode:'login',theme:'dark',
+ uiLinks:new Map(),cardNodes:new Map()};
 const el=(tag,text,cls)=>{
  const node=document.createElement(tag);
  if(text!==undefined&&text!==null)node.textContent=String(text);
@@ -223,15 +224,13 @@ function hydrate(record){
  // property's field value changes. No UI-element dependency nodes are added
  // to the character's mathematical graph.
  state.engine.subscribeChanges(changes=>{
-  const paths=new Set(changes.filter(isChangedValue).map(x=>x.path));
-  if(!paths.size)return;
-  for(const spec of state.presentation.elements.values()){
-   const linked=linkedProperties(spec);
-   const watched=new Set(linked.length?linked:(spec.bind&&'property'in spec.bind?[spec.bind.property]:[]));
-   if(!watched.size)continue;
-   if([...paths].some(path=>watched.has(path.slice(0,path.lastIndexOf('.')))))
-    refreshCard(spec.id);
+  const changed=new Set();
+  for(const change of changes)if(isChangedValue(change)){
+   const sep=change.path.lastIndexOf('.');
+   if(sep<0)continue;
+   for(const id of state.uiLinks.get(change.path.slice(0,sep))??[])changed.add(id);
   }
+  for(const id of changed)refreshCard(id);
  });
 }
 async function selectCharacter(id){
@@ -335,12 +334,12 @@ function infoForProperty(id){
  return Object.entries(prop.fields).map(([field])=>field+': '+pretty(state.engine.read(id+'.'+field)));
 }
 function refreshCard(id){
- const previous=$('sheet-elements').querySelectorAll('[data-element-id]');
- for(const node of previous)if(node.dataset.elementId===id){
-  const spec=state.presentation.elements.get(id);
-  if(spec)node.replaceWith(makeCard(spec));
-  break;
- }
+ const old=state.cardNodes.get(id);
+ const spec=state.presentation.elements.get(id);
+ if(!old||!spec)return;
+ const card=makeCard(spec);
+ old.replaceWith(card);
+ state.cardNodes.set(id,card);
 }
 function renderModularCard(spec,card){
  const props=spec.props??{},linked=linkedProperties(spec);
@@ -498,11 +497,21 @@ function makeCard(spec){
 function renderSheet(){
  if(!state.presentation)return;
  const host=$('sheet-elements');host.replaceChildren();
+ state.uiLinks=new Map();state.cardNodes=new Map();
  const tab=state.presentation.tabs.get(state.tab);
  if(!tab)return;
  const ordered=tab.elements.map((id,index)=>({id,index,spec:state.presentation.elements.get(id)}))
   .filter(x=>x.spec).sort((a,b)=>(a.spec.order??a.index)-(b.spec.order??b.index)||a.index-b.index);
- for(const {spec} of ordered)host.append(makeCard(spec));
+ for(const {spec} of ordered){
+  const card=makeCard(spec);host.append(card);state.cardNodes.set(spec.id,card);
+  const linked=Array.isArray(spec.props?.features)?linkedProperties(spec):
+   spec.bind&&'property'in spec.bind?[spec.bind.property]:[];
+  for(const propertyId of linked){
+   let set=state.uiLinks.get(propertyId);
+   if(!set)state.uiLinks.set(propertyId,set=new Set());
+   set.add(spec.id);
+  }
+ }
  if(!ordered.length){
   const empty=el('div',state.edit?'No UI elements yet. Click + UI Element to add one.':'This character sheet is empty. Enter Edit Mode to add its first element.','sheet-empty');
   host.append(empty);

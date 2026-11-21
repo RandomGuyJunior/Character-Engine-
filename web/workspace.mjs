@@ -266,11 +266,11 @@ $('create-form').addEventListener('submit',async event=>{
   notify('Character created');
  }catch(e){notify(e.message,true);}
 });
-$('rename-character').addEventListener('click',async()=>{
- const name=prompt('Character name',state.current?.name);
- if(name===null)return;
- try{await edit([],{name});notify('Character renamed');}catch(e){notify(e.message,true);}
-});
+$('rename-character').addEventListener('click',()=>editDialog({
+ title:'Rename character',description:'The character ID and all its properties remain unchanged.',
+ fields:[{key:'name',label:'Character name',required:true,value:state.current?.name??'',maxLength:100}],
+ onSave:async({name})=>{await edit([],{name});notify('Character renamed');}
+}));
 $('edit-mode').addEventListener('click',()=>{
  state.edit=!state.edit;state.selected=null;render();
 });
@@ -348,6 +348,14 @@ function renderModularCard(spec,card){
  const render=value=>interpolate(value,state.engine,linked);
  if(!features.length){
   card.append(el('div','No display features. Enter Edit Mode and use + Add feature.','sheet-description'));
+  if(state.edit){
+   card.setAttribute('role','button');
+   card.setAttribute('aria-label','Edit '+(spec.text??spec.id));
+   card.addEventListener('click',()=>selectElement(spec.id));
+   card.addEventListener('keydown',e=>{
+    if(e.key==='Enter'||e.key===' '){e.preventDefault();selectElement(spec.id);}
+   });
+  }
   return card;
  }
  if(features.includes('tooltip')){
@@ -414,8 +422,9 @@ function makeCard(spec){
  const view=state.presentation.view(spec.id);
  const card=el('article',null,'sheet-card'+(state.selected?.kind==='element'&&state.selected.id===spec.id?' selected':''));
  card.dataset.elementId=spec.id;
- if(Array.isArray(spec.props?.features))return renderModularCard(spec,card);
  card.tabIndex=0;
+ if(!view.visible){card.hidden=true;return card;}
+ if(Array.isArray(spec.props?.features))return renderModularCard(spec,card);
  card.dataset.span=String(Math.max(1,Math.min(2,view.grid?.span??1)));
  if(spec.props?.tooltip)card.title=String(spec.props.tooltip);
  if(!view.visible){card.hidden=true;return card;}

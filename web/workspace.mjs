@@ -3,7 +3,7 @@ import {Presentation} from '../dist/src/presentation.js';
 import {FEATURES,linkedProperties,elementFeatures,fieldSuggestions,interpolate,valueForLinkedPath,isChangedValue,addFeature,removeFeature} from './sheet-features.mjs';
 import {PART_KINDS,PART_PLACEMENTS,DISPLAY_MODES,CONDITIONAL_OPERATORS,displayParts,displayMode,effectiveDetailMode,visibleParts,newPart,movePart,hexColor,upgradeLegacyElement} from './composable-parts.mjs';
 import {renderComposedCard,renderFocusedContent} from './composable-renderer.mjs';
-import {compileFormula,parseAuthoredValue} from './formula-language.mjs';
+import {compileFormula,parseAuthoredValue,resolveFormulaReference} from './formula-language.mjs';
 
 const $=id=>document.getElementById(id);
 const state={user:null,characters:[],current:null,engine:null,presentation:null,
@@ -787,6 +787,79 @@ function formulaPreview(formula,engine){
  if(formula.op==='not')return '!('+formulaPreview(formula.args[0],engine)+')';
  return formula.op+'('+(formula.args??[]).map(x=>formulaPreview(x,engine)).join(', ')+')';
 }
+function containerConfiguration(){
+ const saved=state.current?.containerConfig;
+ return saved?structuredClone(saved):{version:1,aggregates:[],constraints:[]};
+}
+function renderContainerRules(host,id){
+ const config=containerConfiguration(),rules=config.constraints.filter(rule=>rule.container===id);
+ const section=el('details',null,'config-section');
+ section.append(el('summary','Container admission rules ('+rules.length+')'));
+ const content=el('div',null,'config-section-body');
+ content.append(el('p','These declarative rules are enforced by the Engine before changing item hierarchy. No client-side drag bypasses them.','hint'));
+ const metrics=el('div',null,'container-metrics');
+ for(const aggregate of config.aggregates){
+  const row=el('div',aggregate.id+' = sum of '+aggregate.sourceField+' across contained items','constraint-row');
+  row.title='Cached numeric aggregate. Updated incrementally when items move or source values change.';
+  metrics.append(row);
+ }
+ content.append(metrics);
+ content.append(inspectorButton('+ Add aggregate',()=>editDialog({
+  title:'New container aggregate',description:'Reusable cached total for capacity and other rules.',
+  fields:[
+   {key:'id',label:'Aggregate identifier',required:true,placeholder:'e.g. load',
+    help:'Name used in rules as proposed.load, current.load, or incoming.load.'},
+   {key:'sourceField',label:'Numeric source subvalue',required:true,placeholder:'e.g. weight',
+    help:'A field name on each item; the engine sums it recursively. Missing fields count as zero.'}],
+  onSave:async({id:metric,sourceField})=>{
+   const next=containerConfiguration();
+   if(next.aggregates.some(x=>x.id===metric))throw Error('Aggregate already exists');
+   next.aggregates.push({id:metric,sourceField});
+   await edit([],{containerConfig:next});
+  }
+ }),'accent'));
+ for(const rule of rules){
+  const line=el('div',null,'constraint-row');
+  const label=el('div',null,'constraint-description');
+  label.append(el('strong',rule.phase+' · '+(rule.message||rule.id)));
+  label.append(el('small',rule.id));
+  line.append(label,inspectorButton('Remove',()=>confirmDialog(
+   'Remove this admission rule? Existing container contents are not moved.',
+   async()=>{
+    const next=containerConfiguration();
+    next.constraints=next.constraints.filter(x=>x.id!==rule.id);
+    await edit([],{containerConfig:next});
+   }),'danger'));
+  content.append(line);
+ }
+ content.append(inspectorButton('+ Add admission rule',()=>editDialog({
+  title:'Container admission rule',
+  description:'Only true conditions allow the action. References include item.*, container.*, proposed.*, current.* and incoming.*.',
+  fields:[
+   {key:'phase',label:'When to evaluate',type:'select',value:'insert',options:[
+    ['insert','Inserting item'],['remove','Removing item'],['state','Capacity / state after move']],
+    help:'Insert checks the destination, remove checks the source, state checks affected container totals.'},
+   {key:'message',label:'Rejection message',required:true,placeholder:'Cannot fit in this container',
+    help:'Shown to the player when a drag operation is rejected.'},
+   {key:'condition',label:'Acceptance formula',required:true,type:'textarea',rows:3,wide:true,
+    value:'proposed.load <= container.maxLoad',
+    help:'A safe true/false expression; e.g. item.metadata.category == "weapon" or proposed.load <= container.maxLoad. No arbitrary JavaScript.'}
+  ],
+  onSave:async({phase,message,condition})=>{
+   const next=containerConfiguration();
+   const resolver=reference=>{
+    if(/^(item|container|proposed|current|incoming)\.[A-Za-z_][A-Za-z_0-9.]*/.test(reference))
+     return reference;
+    return resolveFormulaReference(reference,state.engine);
+   };
+   const allowWhen=compileFormula(condition,state.engine,{resolveReference:resolver});
+   next.constraints.push({id:'rule_'+crypto.randomUUID().replaceAll('-',''),
+    container:id,phase,message,allowWhen});
+   await edit([],{containerConfig:next});
+  }
+ }),'accent'));
+ section.append(content);host.append(section);
+}
 function renderPropertyInspector(host,id){
  const prop=state.engine.require(id);
  host.append(el('div','PROPERTY · '+id,'eyebrow'),el('h3',prop.name??id));
@@ -841,6 +914,7 @@ function renderPropertyInspector(host,id){
   onSave:({name,type,value})=>mutate({kind:'property.field.add',id,field:name,
    config:{type,...(value.trim()?(()=>{const parsed=parseAuthoredValue(value,type,state.engine);return parsed.kind==='formula'?{formula:parsed.formula}:{value:parsed.value};})():{})}})
  }),'accent'));
+ renderContainerRules(host,id);
  host.append(el('h3','Metadata'));
  host.append(el('p','Optional tags and attributes for organizing, selecting and describing properties.','hint'));
  for(const [key,value] of Object.entries(prop.metadata??{}))

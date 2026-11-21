@@ -80,12 +80,29 @@ test('local accounts own characters; mutations are revisioned, validated and per
    {kind:'tab.remove',id:'inventory'}
   ]},userCookie);
   assert.equal(tabRemove.status,200);
+  const modular=await call('characters/'+id,'PATCH',{revision:6,mutations:[
+   {kind:'property.add',property:{id:'empty',name:'Optional subvalues',fields:{}}},
+   {kind:'element.add',tab:'overview',element:{
+    id:'linked-display',type:'text',text:'Stat display',
+    props:{linkedProperties:['might','empty'],features:['text','bar','tooltip'],
+     textContent:'Health {{might.value}}',
+     barCurrent:'might.value',barMaximum:'might.maximum',
+     tooltip:'Linked Might is {{might.value}}'}
+   }}
+  ]},userCookie);
+  assert.equal(modular.status,200,JSON.stringify(modular.data));
+  assert.equal(modular.data.character.revision,7);
+  const emptyProperty=modular.data.character.game.character.properties.find(p=>p.id==='empty');
+  assert.deepEqual(emptyProperty.fields,{});
+  const linkedElement=modular.data.character.sheet.elements.find(e=>e.id==='linked-display');
+  assert.deepEqual(linkedElement.props.linkedProperties,['might','empty']);
+  assert.deepEqual(linkedElement.props.features,['text','bar','tooltip']);
   const second=await call('register','POST',{username:'Mira',password:'another-local-test-password'});
   assert.equal(second.status,201);
   const otherCookie=second.cookie;
   assert.deepEqual((await call('characters','GET',undefined,otherCookie)).data.characters,[]);
   assert.equal((await call('characters/'+id,'GET',undefined,otherCookie)).status,404);
-  assert.equal((await call('characters/'+id,'PATCH',{revision:6,mutations:[]},otherCookie)).status,404);
+  assert.equal((await call('characters/'+id,'PATCH',{revision:7,mutations:[]},otherCookie)).status,404);
   const badOrigin=await call('characters','POST',{name:'Attack'},userCookie,{origin:'https://evil.example'});
   assert.equal(badOrigin.status,403);
   const rootPage=await fetch(base+'/');

@@ -49,6 +49,9 @@ test('UI only treats actual field-value changes as display refreshes',()=>{
  assert.equal(isChangedValue({kind:'value',old:10,value:11}),true);
  assert.equal(isChangedValue({kind:'structure',old:10,value:11}),false);
  assert.equal(isChangedValue({kind:'metadata',old:'a',value:'b'}),false);
+ assert.equal(isChangedValue({kind:'value',old:{hp:10,tags:['a','b']},
+  value:{tags:['a','b'],hp:10}}),false);
+ assert.equal(isChangedValue({kind:'value',old:{hp:10},value:{hp:11}}),true);
 });
 test('an empty property has no implicit subvalue and can be linked without modifying it',()=>{
  const engine=new Engine();

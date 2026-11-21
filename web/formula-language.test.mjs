@@ -14,6 +14,10 @@ test('reference resolution uses stable ID paths and aliases',()=>{
  assert.equal(resolveFormulaReference('HP',engine),'hp1.value');
  assert.equal(resolveFormulaReference('mana.current',engine),'mana1.current');
  assert.equal(resolveFormulaReference('mana1.current',engine),'mana1.current');
+ const named={...engine,getPropertyName:id=>id==='hp1'?'Hit Points':engine.getPropertyName(id)};
+ assert.equal(resolveFormulaReference('`Hit Points`',named),'hp1.value');
+ assert.deepEqual(compileFormula('`Hit Points` + 3',named),
+  {op:'add',args:[{ref:'hp1.value'},{const:3}]});
 });
 test('formula compiler honors precedence, unary operators and functions',()=>{
  assert.deepEqual(compileFormula('Endurance + Level * 4',engine),

@@ -1,3 +1,87 @@
+## Authoring improvements — safe formula language, bar overlays, and drag/drop
+
+These additions extend the existing v0.25 Character Studio without changing the
+authoritative Engine, its canonical dependency paths, or old saved character files.
+
+### Native-looking typed property values
+
+The property inspector separates **Primary value** from optional **Subvalues**.
+A newly created property has a selected datatype and a primary value by default;
+older properties without one can add it explicitly. Internally, the primary
+value is still the existing `fields.value` field, preserving old saves and
+formula dependencies. An author need not create or manage a separate "value"
+subvalue. The underlying Engine schema has **not** been replaced.
+
+### Direct value and formula authoring
+
+The same value input accepts a typed literal or a safe formula. Examples:
+
+- `21` — stored number.
+- `endurance + level * 4` — calculated number.
+- `mana.current` — another property's subvalue.
+- `\`Hit Points\` + 5` — property names containing spaces (backticks).
+- `max(0, mana.current - 3)` — supported functions.
+- `=21` — force a constant expression rather than a stored value.
+
+Autocomplete suggests uniquely named existing properties and their subvalues.
+Names are resolved at authoring time to stable property IDs and the existing
+declarative expression AST; no JavaScript execution or separate recalculation
+engine is introduced. Duplicate display names produce an ambiguity error,
+requiring use of the stable ID. Functions: `min`, `max`, `floor`, `ceil`,
+`abs`, `if`, `coalesce`, `concat`. Operators include arithmetic, comparisons,
+logical AND/OR, unary minus and NOT. Expression size and depth are bounded.
+Formulas are parsed when saved; the evaluator continues to use its incremental
+dependency graph, cached reads and cycle handling.
+
+### Styled progress bars
+
+Composable progress bar parts support configurable fill, empty-track and text
+colors, height (8–96px), and a centered current/max text overlay. New bars use
+the overlay by default; older bars continue to show the text below unless
+converted explicitly. The number label remains centered across the whole track,
+even at zero HP. Appearance is presentation-only, and progressbar ARIA values
+are kept up to date.
+
+### UI drag/drop and conditional containers
+
+In Edit Mode, drag UI cards to reorder them, drop them onto a configured UI
+container to nest, or onto a tab to change tabs. Per-card options control
+draggability, whether it accepts children, and accepted UI element types.
+The server validates nesting; self-nesting, cycles and disallowed types fail
+before committing layout. UI moves do **not** move property or inventory data.
+The inspector also provides select menus for keyboard or touch navigation.
+
+Drag a property onto another property in the property tree to change the
+authoritative hierarchy. Optional saved `containerConfig` definitions are
+attached to a `ContainerRuntime` during server mutations and enforce the
+existing insert/remove/state constraints. The property inspector can add
+numeric sum aggregates and admission expressions such as
+`item.metadata.category == "weapon"` or
+`proposed.load <= container.maxLoad`. Rejected operations do not mutate
+the hierarchy or its revision. Existing contents are never automatically
+ejected. The rule editor accepts declarative expressions only.
+
+### Compact configuration help
+
+Configuration dialogs use responsive two-column fields on larger screens,
+single-column fields on mobile, contextual helper icons (focus/hover/tap),
+in-place data editing, and expandable sections for advanced configuration.
+Tooltips are attached to each generated configuration field, with explanatory
+text for common controls and useful fallback descriptions. The older Visual
+Composition Editor is still a separate authoring tool and is not restyled by
+these Character Studio changes.
+
+### Verification
+
+`npm test` checks the browser module syntax, typed formula parsing, named
+reference resolution, rejected expression inputs, saved admission rules,
+UI nesting, and existing Engine/regression tests. Browser pixel-level,
+touch gesture, screen-reader, and cross-browser end-to-end verification still
+remain release work. The development account server remains localhost-only
+and is not production authentication.
+
+---
+
 # Character Studio and local account prototype (v0.25)
 
 ## Property values and streamlined editor (v0.25)

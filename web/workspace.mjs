@@ -1,20 +1,35 @@
 import {Engine} from '../dist/src/engine.js';
 import {Presentation} from '../dist/src/presentation.js';
 import {FEATURES,linkedProperties,elementFeatures,fieldSuggestions,interpolate,valueForLinkedPath,isChangedValue,addFeature,removeFeature} from './sheet-features.mjs';
+import {PART_KINDS,PART_PLACEMENTS,DISPLAY_MODES,CONDITIONAL_OPERATORS,displayParts,displayMode,effectiveDetailMode,visibleParts,newPart,movePart,hexColor} from './composable-parts.mjs';
+import {renderComposedCard,renderFocusedContent} from './composable-renderer.mjs';
 
 const $=id=>document.getElementById(id);
 const state={user:null,characters:[],current:null,engine:null,presentation:null,
  edit:false,tab:'overview',selected:null,expanded:new Set(),authMode:'login',theme:'dark',
- uiLinks:new Map(),cardNodes:new Map()};
+ uiLinks:new Map(),cardNodes:new Map(),focusedId:null};
 const el=(tag,text,cls)=>{
  const node=document.createElement(tag);
  if(text!==undefined&&text!==null)node.textContent=String(text);
  if(cls)node.className=cls;return node;
 };
+let toastTimeout;
 const notify=(message,isError=false)=>{
- const toast=$('toast');toast.hidden=false;toast.textContent=String(message);
+ const toast=$('toast');
+ clearTimeout(toastTimeout);
+ toast.hidden=false;toast.classList.remove('is-leaving');
+ toast.textContent=String(message);
  toast.classList.toggle('error',isError);
+ toastTimeout=setTimeout(()=>dismissToast(),isError?7200:3700);
 };
+function dismissToast(){
+ const toast=$('toast');
+ clearTimeout(toastTimeout);
+ if(toast.hidden)return;
+ toast.classList.add('is-leaving');
+ setTimeout(()=>{if(toast.classList.contains('is-leaving'))toast.hidden=true;},260);
+}
+$('toast').addEventListener('click',dismissToast);
 const field=(label,value,handler,opts={})=>{
  const wrap=el('label'),input=el(opts.multiline?'textarea':'input');
  wrap.append(helpLabel(label,opts.help));
@@ -191,7 +206,7 @@ $('auth-form').addEventListener('submit',async event=>{
 });
 $('logout').addEventListener('click',async()=>{
  try{await api('logout','POST',{});}catch{}
- state.user=null;state.current=null;state.characters=[];disposeEngine();
+ closeFocus();state.user=null;state.current=null;state.characters=[];disposeEngine();
  $('auth-screen').hidden=false;$('studio').hidden=true;$('logout').hidden=true;
 });
 async function enterStudio(){
@@ -209,7 +224,6 @@ function renderLibrary(){
  for(const character of state.characters){
   const link=button(character.name,()=>selectCharacter(character.id),
    'character-link'+(character.id===state.current?.id?' selected':''));
-  link.append(el('small','Character · revision '+character.revision));
   host.append(link);
  }
  if(!state.characters.length)host.append(el('p','No characters yet.','hint'));
@@ -237,7 +251,7 @@ function hydrate(record){
 async function selectCharacter(id){
  try{
   const {character}=await api('characters/'+encodeURIComponent(id));
-  state.selected=null;state.edit=false;state.expanded.clear();hydrate(character);
+  closeFocus();state.selected=null;state.edit=false;state.expanded.clear();hydrate(character);
   render();
  }catch(e){notify(e.message,true);}
 }
@@ -280,13 +294,14 @@ function render(){
  $('character-area').hidden=!state.current;
  renderLibrary();if(!state.current)return;
  $('character-name').textContent=state.current.name;
- $('character-id').textContent='ID '+state.current.id+' · revision '+state.current.revision;
+ $('character-id').textContent='';
  $('edit-mode').textContent=state.edit?'✓ Finish editing':'✎ Edit Mode';
  $('edit-mode').setAttribute('aria-pressed',String(state.edit));
  $('editing-banner').hidden=!state.edit;
  $('property-explorer').hidden=!state.edit;
  $('inspector').hidden=!state.edit;
  for(const id of ['add-element','add-tab','rename-tab','remove-tab'])$(id).hidden=!state.edit;
+ $('columns-label').hidden=!state.edit;
  $('edit-guidance').hidden=!state.edit;
  renderPropertyTree();renderTabs();renderSheet();renderInspector();
 }
@@ -341,6 +356,7 @@ function refreshCard(id){
  const card=makeCard(spec);
  old.replaceWith(card);
  state.cardNodes.set(id,card);
+ refreshFocus(id);
 }
 function renderModularCard(spec,card){
  const props=spec.props??{},linked=linkedProperties(spec);
@@ -418,7 +434,49 @@ function renderModularCard(spec,card){
  }
  return card;
 }
+function closeFocus(){
+ const dialog=$('focus-dialog');
+ if(dialog.open)dialog.close();
+ state.focusedId=null;
+}
+$('focus-close').addEventListener('click',closeFocus);
+$('focus-dialog').addEventListener('close',()=>{state.focusedId=null;});
+function openFocus(spec){
+ if(effectiveDetailMode(spec,state.engine,linkedProperties(spec))!=='focus')return;
+ state.focusedId=spec.id;
+ $('focus-heading').textContent=interpolate(spec.text??'Details',state.engine,linkedProperties(spec));
+ renderFocusedContent(spec,state.engine,$('focus-content'),{
+  onCommand:()=>state.presentation.dispatch(spec.id,'click')
+ });
+ if(!$('focus-dialog').open)$('focus-dialog').showModal();
+}
+function refreshFocus(id){
+ if(state.focusedId!==id||!$('focus-dialog').open)return;
+ const spec=state.presentation.elements.get(id);
+ if(!spec||effectiveDetailMode(spec,state.engine,linkedProperties(spec))!=='focus'){
+  closeFocus();return;
+ }
+ renderFocusedContent(spec,state.engine,$('focus-content'),{
+  onCommand:()=>state.presentation.dispatch(spec.id,'click')
+ });
+}
 function makeCard(spec){
+ if(Array.isArray(spec.props?.parts)){
+  return renderComposedCard(spec,state.engine,{
+   editing:state.edit,selected:state.selected?.kind==='element'&&state.selected.id===spec.id,
+   expanded:state.expanded.has(spec.id),
+   onEdit:()=>selectElement(spec.id),
+   onExpand:()=>{
+    if(state.expanded.has(spec.id))state.expanded.delete(spec.id);
+    else state.expanded.add(spec.id);
+    refreshCard(spec.id);
+   },
+   onFocus:()=>openFocus(spec),
+   onCommand:()=>{
+    if(!state.presentation.dispatch(spec.id,'click'))notify('No action configured for this button',true);
+   }
+  });
+ }
  const view=state.presentation.view(spec.id);
  const card=el('article',null,'sheet-card'+(state.selected?.kind==='element'&&state.selected.id===spec.id?' selected':''));
  card.dataset.elementId=spec.id;
@@ -501,11 +559,13 @@ function renderSheet(){
  state.uiLinks=new Map();state.cardNodes=new Map();
  const tab=state.presentation.tabs.get(state.tab);
  if(!tab)return;
+ host.dataset.columns=String(tab.columns??2);
+ $('sheet-columns').value=String(tab.columns??2);
  const ordered=tab.elements.map((id,index)=>({id,index,spec:state.presentation.elements.get(id)}))
   .filter(x=>x.spec).sort((a,b)=>(a.spec.order??a.index)-(b.spec.order??b.index)||a.index-b.index);
  for(const {spec} of ordered){
   const card=makeCard(spec);host.append(card);state.cardNodes.set(spec.id,card);
-  const linked=Array.isArray(spec.props?.features)?linkedProperties(spec):
+  const linked=Array.isArray(spec.props?.features)||Array.isArray(spec.props?.parts)?linkedProperties(spec):
    spec.bind&&'property'in spec.bind?[spec.bind.property]:[];
   for(const propertyId of linked){
    let set=state.uiLinks.get(propertyId);
@@ -764,6 +824,10 @@ function renderElementInspector(host,spec){
  },{multiline:true,rows:10,help:'Advanced JSON for developers. Use the normal feature controls whenever possible.'});
  host.append(advanced);
 }
+$('sheet-columns').addEventListener('change',async()=>{
+ try{await mutate({kind:'tab.columns.set',id:state.tab,columns:Number($('sheet-columns').value)});}
+ catch(e){notify(e.message,true);}
+});
 $('add-tab').addEventListener('click',()=>editDialog({
  title:'Create sheet tab',description:'Add an empty tab. You can place UI elements inside it afterward.',
  submit:'Create tab',fields:[

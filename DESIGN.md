@@ -1,4 +1,4 @@
-# Ajourney Character Engine — design principles (v0.23)
+# Ajourney Character Engine — design principles (v0.24)
 
 This document describes **current architectural responsibilities**, not a chronological changelog. The [Requirements matrix](docs/REQUIREMENTS.md) distinguishes implemented, partial and unimplemented behavior. Historical design milestones live in [Release notes](RELEASE_NOTES.md).
 
@@ -83,6 +83,10 @@ The local credential and JSON service does **not** define the production trust b
 ## UI elements are projections, not computation graph nodes
 
 A UI element owns no calculated character state. It links to zero or more character properties and renders their subvalues. A property can have no fields. Only an actual value change to a linked property should refresh an affected UI card; computations and cached reads alone do not cause visual updates. UI features (text, bar, tooltip, expand, button) are attached separately and can be reordered, so unused fields do not clutter editing or character snapshots. This is independent of Engine formula dependencies, transactional mutations and Encounter operations.
+
+## Composable UI hierarchy and independent conditional parts
+
+Display components can be hierarchical even when character properties have separate calculation and ownership graphs. A card contains an optional header and an ordered list of presentation parts, each with its own text/icons/bars/buttons, location, style and optional visibility condition. Display text is always on the sheet, inline-expanded text appears below it, and focused rich text appears inside a dedicated modal. A conditional part can occupy any of these places, but when false it vanishes and does not create an empty expansion or focus action. A card's active details interaction is a single choice between expansion, focus or none. Game calculation remains purely Engine-owned.
 
 ## Persistence and performance boundaries
 

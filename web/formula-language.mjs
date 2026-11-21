@@ -24,7 +24,7 @@ export function resolveFormulaReference(reference,engine){
  if(paths.length>1)throw Error('Ambiguous name "'+name+'". Use a unique property name or its ID.');
  return paths[0];
 }
-export function compileFormula(input,engine,{maxTokens=256,maxDepth=32}={}){
+export function compileFormula(input,engine,{maxTokens=256,maxDepth=32,resolveReference}={}){
  const source=String(input??'').trim().replace(/^=/,'').trim();
  if(!source)throw Error('Formula cannot be empty');
  if(source.length>2048)throw Error('Formula is too long (max 2048 characters)');
@@ -64,7 +64,7 @@ export function compileFormula(input,engine,{maxTokens=256,maxDepth=32}={}){
     if(['floor','ceil','abs'].includes(token.value)&&args.length!==1)throw Error('Function '+token.value+' needs one argument');
     if(token.value==='if'&&args.length!==3)throw Error('if() needs condition, true result, false result');
     node={op:functions[token.value],args};
-   }else node={ref:resolveFormulaReference(token.value,engine)};
+   }else node={ref:resolveReference?resolveReference(token.value):resolveFormulaReference(token.value,engine)};
   }else throw Error('Unexpected token: '+token.value);
   while(Object.hasOwn(binary,peek())&&binary[peek()][1]>=precedence){
    const [operator,next]=binary[take().value];

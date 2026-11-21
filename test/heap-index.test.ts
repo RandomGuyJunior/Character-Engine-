@@ -34,15 +34,15 @@ test('indexed heap preserves ordering during deterministic random push, pop, can
    heap.push(entry);
   }else{
    const winner=expected(items)!;
-   assert.strictEqual(heap.pop(),winner,'highest priority step='+step);
+   assert.equal(heap.pop(),winner,'highest priority step='+step);
    items.delete(winner.id);
   }
   assert.equal(heap.size,items.size,'heap size step='+step);
-  assert.strictEqual(heap.peek(),expected(items),'oracle priority step='+step);
+  assert.equal(heap.peek(),expected(items),'oracle priority step='+step);
  }
  while(items.size){
   const winner=expected(items)!;
-  assert.strictEqual(heap.pop(),winner);
+  assert.equal(heap.pop(),winner);
   items.delete(winner.id);
  }
  assert.equal(heap.pop(),undefined);
@@ -59,7 +59,7 @@ test('clear releases positional index and a previously removed entry can be reus
  assert.equal(heap.size,0);
  assert.equal(heap.remove(a),false);
  heap.push(a);heap.push(b);
- assert.strictEqual(heap.pop(),b);
- assert.strictEqual(heap.pop(),a);
+ assert.equal(heap.pop(),b);
+ assert.equal(heap.pop(),a);
  assert.equal(heap.remove(b),false);
 });

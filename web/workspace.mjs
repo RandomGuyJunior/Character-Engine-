@@ -8,7 +8,7 @@ import {compileFormula,parseAuthoredValue} from './formula-language.mjs';
 const $=id=>document.getElementById(id);
 const state={user:null,characters:[],current:null,engine:null,presentation:null,
  edit:false,tab:'overview',selected:null,expanded:new Set(),authMode:'login',theme:'dark',
- uiLinks:new Map(),cardNodes:new Map(),focusedId:null};
+ uiLinks:new Map(),cardNodes:new Map(),focusedId:null,drag:null};
 const el=(tag,text,cls)=>{
  const node=document.createElement(tag);
  if(text!==undefined&&text!==null)node.textContent=String(text);
@@ -380,6 +380,23 @@ function renderPropertyTree(){
     state.selected={kind:'property',id};renderPropertyTree();renderInspector();
    },'property-row'+(state.selected?.kind==='property'&&state.selected.id===id?' selected':''));
   row.style.paddingLeft=Math.min(42,11+depth*12)+'px';row.append(el('small',id+' · '+value));
+  row.draggable=true;row.dataset.propertyId=id;
+  row.title='Drag this property into another property to change its parent. Container rules may reject invalid transfers.';
+  row.addEventListener('dragstart',event=>{
+   state.drag={kind:'property',id};event.dataTransfer.effectAllowed='move';
+   event.dataTransfer.setData('text/plain','property:'+id);
+  });
+  row.addEventListener('dragover',event=>{
+   if(state.drag?.kind!=='property'||state.drag.id===id)return;
+   event.preventDefault();event.dataTransfer.dropEffect='move';
+  });
+  row.addEventListener('drop',event=>{
+   if(state.drag?.kind!=='property'||state.drag.id===id)return;
+   event.preventDefault();event.stopPropagation();
+   const moving=state.drag.id;state.drag=null;
+   mutate({kind:'property.move',id:moving,parent:id});
+  });
+  row.addEventListener('dragend',()=>{state.drag=null;});
   host.append(row);
  }
  if(!host.childNodes.length)host.append(el('p','No properties. Use + Add.','hint'));
@@ -394,6 +411,7 @@ function refreshCard(id){
  const spec=state.presentation.elements.get(id);
  if(!old||!spec)return;
  const card=makeCard(spec);
+ addNestedCards(spec,card,new Set());
  old.replaceWith(card);
  state.cardNodes.set(id,card);
  refreshFocus(id);
@@ -598,6 +616,63 @@ function makeCard(spec){
  }
  return card;
 }
+function addNestedCards(spec,card,ancestors){
+ if(ancestors.has(spec.id))return;
+ const next=new Set(ancestors);next.add(spec.id);
+ const children=(spec.children??[]).map(id=>state.presentation.elements.get(id)).filter(Boolean);
+ if(!children.length)return;
+ const body=el('div',null,'nested-cards');
+ for(const child of children){
+  const item=makeCard(child);
+  addNestedCards(child,item,next);
+  body.append(item);state.cardNodes.set(child.id,item);
+ }
+ card.append(body);
+}
+/** HTML drag/drop is an authoring interaction, never an alternate source of game truth. */
+function setupSheetDragging(host){
+ if(!state.edit)return;
+ const elementAt=event=>event.target.closest('[data-element-id]');
+ host.addEventListener('dragstart',event=>{
+  const card=elementAt(event);if(!card)return;
+  const id=card.dataset.elementId,spec=state.presentation.elements.get(id);
+  if(spec?.props?.draggable===false){event.preventDefault();return;}
+  state.drag={kind:'element',id};event.dataTransfer.effectAllowed='move';
+  event.dataTransfer.setData('text/plain','element:'+id);
+  card.classList.add('is-dragging');
+ });
+ host.addEventListener('dragend',()=>{
+  state.drag=null;host.querySelectorAll('.is-dragging,.drop-over').forEach(node=>
+   node.classList.remove('is-dragging','drop-over'));
+ });
+ host.addEventListener('dragover',event=>{
+  const card=elementAt(event);
+  if(state.drag?.kind!=='element'||!card||state.drag.id===card.dataset.elementId)return;
+  event.preventDefault();event.dataTransfer.dropEffect='move';
+  card.classList.add('drop-over');
+ });
+ host.addEventListener('dragleave',event=>{
+  const card=elementAt(event);if(card&&!card.contains(event.relatedTarget))card.classList.remove('drop-over');
+ });
+ host.addEventListener('drop',event=>{
+  const card=elementAt(event),drag=state.drag;
+  if(!card||drag?.kind!=='element'||drag.id===card.dataset.elementId)return;
+  event.preventDefault();event.stopPropagation();state.drag=null;
+  const targetId=card.dataset.elementId,target=state.presentation.elements.get(targetId);
+  if(target?.props?.dropTargetEnabled){
+   const accepted=target.props.acceptedElementTypes??[];
+   const dragged=state.presentation.elements.get(drag.id);
+   if(accepted.length&&!accepted.includes(dragged?.type)){
+    notify('This container does not accept the dragged UI element type',true);return;
+   }
+   mutate({kind:'element.nest',id:drag.id,parent:targetId});
+  }else{
+   const tab=state.presentation.tabs.get(state.tab);
+   const index=Math.max(0,tab.elements.indexOf(targetId));
+   mutate({kind:'element.move',id:drag.id,tab:state.tab,index});
+  }
+ });
+}
 function renderSheet(){
  if(!state.presentation)return;
  const host=$('sheet-elements');host.replaceChildren();
@@ -606,10 +681,11 @@ function renderSheet(){
  if(!tab)return;
  host.dataset.columns=String(tab.columns??2);
  $('sheet-columns').value=String(tab.columns??2);
+ const nested=new Set([...state.presentation.elements.values()].flatMap(spec=>spec.children??[]));
  const ordered=tab.elements.map((id,index)=>({id,index,spec:state.presentation.elements.get(id)}))
-  .filter(x=>x.spec).sort((a,b)=>(a.spec.order??a.index)-(b.spec.order??b.index)||a.index-b.index);
+  .filter(x=>x.spec&&!nested.has(x.id)).sort((a,b)=>(a.spec.order??a.index)-(b.spec.order??b.index)||a.index-b.index);
  for(const {spec} of ordered){
-  const card=makeCard(spec);host.append(card);state.cardNodes.set(spec.id,card);
+  const card=makeCard(spec);addNestedCards(spec,card,new Set());host.append(card);state.cardNodes.set(spec.id,card);
   const linked=Array.isArray(spec.props?.features)||Array.isArray(spec.props?.parts)?linkedProperties(spec):
    spec.bind&&'property'in spec.bind?[spec.bind.property]:[];
   for(const propertyId of linked){
@@ -618,6 +694,7 @@ function renderSheet(){
    set.add(spec.id);
   }
  }
+ setupSheetDragging(host);
  if(!ordered.length){
   const empty=el('div',state.edit?'No UI elements yet. Click + UI Element to add one.':'This character sheet is empty. Enter Edit Mode to add its first element.','sheet-empty');
   host.append(empty);
@@ -792,6 +869,24 @@ function linkedPropertyPicker(host,selectedIds,onSave){
  host.append(wrapper,inspectorButton('Save linked properties',()=>onSave([...chosen]),'accent'));
  render();
 }
+function renderDragControls(host,spec){
+ const props=spec.props??{},section=el('details');
+ section.className='config-section';section.append(el('summary','Drag & drop'));
+ const content=el('div',null,'config-section-body');
+ content.append(selectField('Drag this UI element',[['true','Yes'],['false','No']],
+  String(props.draggable!==false),value=>updateProps(spec,{draggable:value==='true'}),
+  'Allows dragging this card in Edit Mode to reorder it, move it between containers, or move it to another tab.'));
+ content.append(selectField('Accept UI elements inside',[['false','No'],['true','Yes']],
+  String(props.dropTargetEnabled===true),value=>updateProps(spec,{dropTargetEnabled:value==='true'}),
+  'Turns this card into a UI drop container. This changes only sheet layout, not the character inventory.'));
+ if(props.dropTargetEnabled){
+  appendErrorSafe(content,'Accepted UI types',Array.isArray(props.acceptedElementTypes)?
+   props.acceptedElementTypes.join(', '):'',
+   text=>updateProps(spec,{acceptedElementTypes:text.split(',').map(x=>x.trim()).filter(Boolean)}),
+   {help:'Comma-separated UI element types allowed into this card. Leave empty to accept any type.'});
+ }
+ section.append(content);host.append(section);
+}
 function renderComposedInspector(host,spec){
  const props=spec.props??{},linked=linkedProperties(spec),parts=displayParts(spec);
  const mode=displayMode(spec),appearance=props.appearance??{};
@@ -799,6 +894,7 @@ function renderComposedInspector(host,spec){
  const changePart=(part,patch)=>saveParts(parts.map(x=>x.id===part.id?{...x,...patch}:x));
  host.append(el('div','COMPOSABLE ELEMENT · '+spec.id,'eyebrow'),el('h3',spec.text??spec.id));
  host.append(el('p','This is a container for independently positioned textboxes, icons, bars and buttons. None of its parts creates a calculation dependency.','hint'));
+ renderDragControls(host,spec);
  appendErrorSafe(host,'Header title',spec.text??'',text=>updateElement(spec,{text}),{
   help:'Text displayed in the separate header, like the green book-title bar in your example. You may use linked variables.'});
  appendErrorSafe(host,'Header icon / symbol',spec.icon??'',icon=>updateElement(spec,{icon}),{
@@ -1053,6 +1149,7 @@ function editPartDialog(spec,part,options){
 }
 function renderElementInspector(host,spec){
  if(Array.isArray(spec.props?.parts))return renderComposedInspector(host,spec);
+ renderDragControls(host,spec);
  host.append(inspectorButton('Convert to composable card',()=>confirmDialog(
   'Convert this older element to ordered parts? Its original feature configuration will be retained, and you can edit the new parts afterward.',
   ()=>mutate({kind:'element.update',element:upgradeLegacyElement(spec)})),'accent'));

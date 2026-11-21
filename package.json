@@ -22,9 +22,12 @@
     "benchmark:heap": "npm run build && node dist/examples/benchmark-heap.js",
     "benchmark:editor": "npm run build && node dist/examples/benchmark-editor.js",
     "benchmark:containers": "npm run build && node dist/examples/benchmark-containers.js",
-    "benchmark:conditions": "npm run build && node dist/examples/benchmark-condition-reapplication.js"
+    "benchmark:conditions": "npm run build && node dist/examples/benchmark-condition-reapplication.js",
+    "format": "prettier --write 'src/**/*.ts' 'test/**/*.ts' 'examples/**/*.{ts,json}' 'web/**/*.{mjs,html,css}' 'scripts/**/*.mjs' '.github/workflows/*.yml' 'package.json' 'tsconfig.json'",
+    "format:check": "prettier --check 'src/**/*.ts' 'test/**/*.ts' 'examples/**/*.{ts,json}' 'web/**/*.{mjs,html,css}' 'scripts/**/*.mjs' '.github/workflows/*.yml' 'package.json' 'tsconfig.json'"
   },
   "devDependencies": {
-    "typescript": "5.8.3"
+    "typescript": "5.8.3",
+    "prettier": "3.6.2"
   }
 }

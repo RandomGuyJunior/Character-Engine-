@@ -241,8 +241,38 @@ export class Presentation {
     const target=this.tabs.get(tabId);if(!target)throw Error(`Unknown UI tab ${tabId}`);
     if(!Number.isSafeInteger(index))throw Error('Invalid UI position');
     for(const tab of this.tabs.values())tab.elements=tab.elements.filter(element=>element!==id);
+    for(const element of this.elements.values())
+      if(element.children?.includes(id))element.children=element.children.filter(child=>child!==id);
+    this.validate();
     target.elements.splice(Math.max(0,Math.min(index,target.elements.length)),0,id);
+    this.validate();this.indexElement(id);
     this.notify(id,'layout');this.layoutChanged();
+  }
+  /** Nest a UI element inside a configured drop target. Sheet hierarchy remains
+   * presentation-only: no character property is moved or recalculated. */
+  nestElement(id:string,parentId:string,index?:number):void{
+    if(!this.elements.has(id)||!this.elements.has(parentId))throw Error('Unknown UI element');
+    if(id===parentId||this.descendants(id).has(parentId))throw Error('UI nesting cycle');
+    const target=this.elements.get(parentId)!;
+    if(target.props?.dropTargetEnabled!==true)throw Error('This UI element is not a drop container');
+    const accepted=target.props?.acceptedElementTypes;
+    if(Array.isArray(accepted)&&accepted.length&&
+       !accepted.includes(this.elements.get(id)!.type))throw Error('This UI container rejects that element type');
+    const previousTabs=new Map([...this.tabs].map(([key,tab])=>[key,[...tab.elements]]));
+    const previousChildren=new Map([...this.elements].map(([key,element])=>[key,[...element.children??[]]]));
+    try{
+      for(const tab of this.tabs.values())tab.elements=tab.elements.filter(x=>x!==id);
+      for(const element of this.elements.values())if(element.children)element.children=element.children.filter(x=>x!==id);
+      const children=target.children??(target.children=[]);
+      children.splice(Math.max(0,Math.min(index??children.length,children.length)),0,id);
+      this.validate();
+    }catch(error){
+      for(const [key,ids] of previousTabs)this.tabs.get(key)!.elements=ids;
+      for(const [key,ids] of previousChildren)this.elements.get(key)!.children=ids;
+      this.validate();throw error;
+    }
+    this.indexElement(id);this.notify(id,'layout');this.notify(parentId,'layout');
+    this.layoutChanged();
   }
   /** Remove a visual element without deleting the underlying character property. */
   removeElement(id:string):void{

@@ -86,6 +86,7 @@ export function renderComposedCard(spec,engine,{
  card.dataset.span=String(width);card.tabIndex=0;
  if(Number.isInteger(col)&&col>=1&&col+width<=4)card.style.gridColumn=col+' / span '+width;
  colors(card,props.appearance??{});
+ if(props.tooltip)card.title=interpolate(props.tooltip,engine,linked);
  const mode=effectiveDetailMode(spec,engine,linked),appearance=props.appearance??{};
  if(appearance.header!==false){
   const header=node('div',undefined,'composed-header');
@@ -98,6 +99,11 @@ export function renderComposedCard(spec,engine,{
   if(!editing&&mode!=='none')
    header.append(node('span',mode==='expand'?(expanded?'⌃':'⌄'):'⤢','composed-detail-flag'));
   card.append(header);
+ }
+ if(appearance.header===false&&!editing&&mode!=='none'){
+  const flag=node('span',mode==='expand'?(expanded?'⌃':'⌄'):'⤢','composed-detail-flag');
+  flag.style.alignSelf='flex-end';flag.style.margin='8px';
+  card.append(flag);
  }
  const handlers={onCommand,onOpenDetails:()=>mode==='expand'?onExpand?.():mode==='focus'?onFocus?.():undefined};
  const body=node('div',undefined,'composed-body');

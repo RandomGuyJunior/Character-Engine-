@@ -68,7 +68,17 @@ export function removeFeature(spec,feature){
  result.props={...props,features:elementFeatures(result).filter(x=>x!==feature)};
  return result;
 }
+/** Display comparison is precise for structured JSON, but O(1) for scalars. */
+export function sameDisplayValue(a,b){
+ if(Object.is(a,b))return true;
+ if(a===null||b===null||typeof a!=='object'||typeof b!=='object')return false;
+ if(Array.isArray(a)!==Array.isArray(b))return false;
+ if(Array.isArray(a))return a.length===b.length&&a.every((v,i)=>sameDisplayValue(v,b[i]));
+ const keys=Object.keys(a),otherKeys=Object.keys(b);
+ return keys.length===otherKeys.length&&keys.every(key=>
+  Object.hasOwn(b,key)&&sameDisplayValue(a[key],b[key]));
+}
 /** Return only actual value transitions, not recalculations or redundant writes. */
 export function isChangedValue(change){
- return change?.kind==='value'&&!Object.is(change.old,change.value);
+ return change?.kind==='value'&&!sameDisplayValue(change.old,change.value);
 }

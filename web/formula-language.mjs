@@ -9,10 +9,11 @@ const binary=Object.freeze({'+':['add',5],'-':['sub',5],'*':['mul',6],'/':['div'
   '==':['eq',3],'!=':['ne',3],'&&':['and',2],'||':['or',1]});
 const ident=/^[A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*$/;
 export function resolveFormulaReference(reference,engine){
- if(!ident.test(reference))throw Error('Invalid property reference: '+reference);
+ const quoted=/^`([^`]{1,100})`(?:\.([A-Za-z_][A-Za-z_0-9]*))?$/.exec(reference);
+ if(!quoted&&!ident.test(reference))throw Error('Invalid property reference: '+reference);
  const dot=reference.indexOf('.');
- const name=dot<0?reference:reference.slice(0,dot);
- const field=dot<0?'value':reference.slice(dot+1);
+ const name=quoted?quoted[1]:dot<0?reference:reference.slice(0,dot);
+ const field=quoted?(quoted[2]??'value'):dot<0?'value':reference.slice(dot+1);
  const candidates=[];
  for(const id of engine.propertyIds()){
   const title=engine.getPropertyName(id);
@@ -29,14 +30,15 @@ export function compileFormula(input,engine,{maxTokens=256,maxDepth=32,resolveRe
  if(!source)throw Error('Formula cannot be empty');
  if(source.length>2048)throw Error('Formula is too long (max 2048 characters)');
  const tokens=[];
- const tokenizer=/\s*(?:(\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)|([A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|(==|!=|<=|>=|&&|\|\||[()+*\/!,<>-]))/gy;
+ const tokenizer=/\s*(?:(\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)|([A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)*)|(`[^`]+`(?:\.[A-Za-z_][A-Za-z_0-9]*)?)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|(==|!=|<=|>=|&&|\|\||[()+*\/!,<>-]))/gy;
  let index=0;
  while(index<source.length){
   tokenizer.lastIndex=index;
   const match=tokenizer.exec(source);
   if(!match)throw Error('Unexpected character at position '+(index+1));
   index=tokenizer.lastIndex;
-  tokens.push({kind:match[1]?'number':match[2]?'identifier':match[3]?'string':'symbol',value:match[1]??match[2]??match[3]??match[4]});
+  tokens.push({kind:match[1]?'number':(match[2]||match[3])?'identifier':match[4]?'string':'symbol',
+   value:match[1]??match[2]??match[3]??match[4]??match[5]});
   if(tokens.length>maxTokens)throw Error('Formula has too many tokens');
  }
  let at=0;const peek=()=>tokens[at]?.value;const take=()=>tokens[at++];

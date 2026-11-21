@@ -35,5 +35,5 @@ test('ambiguous and unknown references are rejected',()=>{
  assert.throws(()=>compileFormula('missing + 1',engine),/Unknown/);
  assert.throws(()=>compileFormula('process.exit()',engine));
  assert.throws(()=>compileFormula('HP + (',engine));
- assert.throws(()=>compileFormula('HP + 1'.repeat(200),engine),/too long/);
+ assert.throws(()=>compileFormula('HP + 1'.repeat(200),engine),/too many tokens|too long/);
 });

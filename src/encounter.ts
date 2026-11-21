@@ -444,17 +444,17 @@ export class Encounter {
     for(const pending of skipped)this.queue.push(pending);
     return {op:chosen,blocked:skipped.length>0,failed,error};
   }
-  private higherEligible(op:EncounterOperation):boolean{
+  private higherEligible(op:EncounterOperation):{preempt:boolean;blocked:boolean}{
     // Heap peek is O(1). If the best queued priority cannot preempt the
     // running operation, no lower entry can, even when some are blocked.
     const highest=this.queue.peek();
-    if(!highest||!this.above(highest,op))return false;
-    // Eligibility is deliberately evaluated only when new work arrives or
-    // committed character state can change the result of a blocked predicate.
+    if(!highest||!this.above(highest,op))return {preempt:false,blocked:false};
+    // Preserve knowledge of blocked higher-priority operations across handler
+    // boundaries; later character changes can make them runnable.
     const next=this.takeEligible();
     if(next.failed)throw Error('Eligibility failed for '+next.failed.id+': '+next.error);
     if(next.op)this.queue.push(next.op);
-    return Boolean(next.op&&this.above(next.op,op));
+    return {preempt:Boolean(next.op&&this.above(next.op,op)),blocked:next.blocked};
   }
   private plan(op:EncounterOperation,stage:EncounterStage,targetId:string):readonly string[]{const engine=this.actor(targetId);
     if(stage.group)return engine.handlerPlan(stage.targetKey??actorKey,{group:stage.group});
@@ -521,7 +521,11 @@ export class Encounter {
           if((op.state as EncounterOperation['state'])==='cancelled'){if(!this.keepCompleted)this.#operationStore.delete(op.id);break;}
           const eligibilityChanged=blockedObserved&&this.eligibilityRevision!==seenEligibilityRevision;
           seenEligibilityRevision=this.eligibilityRevision;
-          if((this.sequence!==checkpoint.sequence||eligibilityChanged)&&this.higherEligible(op))preempt=true;
+          if(this.sequence!==checkpoint.sequence||eligibilityChanged){
+            const priority=this.higherEligible(op);
+            blockedObserved=blockedObserved||priority.blocked;
+            if(priority.preempt)preempt=true;
+          }
         }
         if(op.state==='executing'){op.state='suspended';this.queue.push(op);}
       }

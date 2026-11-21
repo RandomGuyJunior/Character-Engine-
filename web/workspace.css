@@ -23,3 +23,39 @@ a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
 @media(max-width:660px){.topbar{flex-wrap:wrap}.subbrand{display:none}.auth-shell{display:block;margin:36px auto}.auth-copy{margin-bottom:35px}.auth-copy h1{font-size:34px}.character-heading{padding:20px 14px;flex-wrap:wrap}.character-heading h1{font-size:28px}.character-workspace:has(.property-panel:not([hidden])){display:flex;flex-direction:column}.property-panel,.inspector{max-height:none;border-left:0;border-right:0}.sheet-elements{grid-template-columns:1fr}.sheet-card[data-span="2"]{grid-column:span 1}.sheet-pane{padding:10px 14px}.editing-banner{padding:10px 14px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
 .sheet-controls{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:6px 0}.sheet-controls button{font-size:11px;padding:7px 9px}.sheet-controls #add-tab,.sheet-controls #add-element{color:var(--accent);border-color:var(--glow)}
+
+/* Modular element editor: new controls use the existing Visual Composer palette. */
+.dialog.editor-dialog{width:min(95vw,520px);max-height:min(88vh,860px);overflow:auto}
+.dialog-form-fields{display:grid;gap:5px;margin-top:18px}
+.dialog-form-fields label{font-size:12px;color:var(--muted);margin:6px 0}
+.dialog-form-fields input,.dialog-form-fields select,.dialog-form-fields textarea{width:100%;border:1px solid var(--border);border-radius:8px;padding:11px;background:var(--canvas);color:var(--text);margin-top:7px}
+.dialog-form-fields textarea{min-height:100px;resize:vertical}
+.dialog-heading h2{margin:7px 0;font:normal 27px Georgia,serif}
+.sheet-label,.inspector .section-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.label-with-help{display:inline-flex;align-items:center;gap:6px}
+.help-icon{display:inline-grid;place-items:center;color:var(--accent);border:1px solid var(--glow);font-size:10px;line-height:1;border-radius:100%;width:17px;height:17px;cursor:help;user-select:none}
+.help-icon:focus-visible{outline:2px solid var(--accent)}
+.feature-section{padding:13px 0;border-top:1px solid var(--border)}
+.feature-section .feature-head{display:flex;gap:7px;align-items:center;justify-content:space-between}
+.feature-section .feature-head strong{font-size:12px}
+.feature-section .feature-head button{font-size:11px;padding:6px 9px}
+.feature-controls{display:flex;gap:4px;flex-wrap:wrap}
+.feature-add-row{display:flex;align-items:center;gap:7px;margin:12px 0}
+.feature-add-row select{width:auto;flex:1;min-width:0}
+.linked-list{display:grid;gap:4px;max-height:190px;overflow:auto;padding:8px;background:var(--canvas);border:1px solid var(--border);border-radius:8px;margin:9px 0}
+.linked-list label{display:flex;align-items:center;gap:8px;margin:0;padding:5px;cursor:pointer;font-size:12px;color:var(--text)}
+.linked-list input{width:auto!important;margin:0!important;accent-color:var(--accent)}
+.linked-fields{margin:10px 0;display:grid;gap:6px}
+.linked-fields code{font-size:11px;color:var(--accent);overflow-wrap:anywhere}
+.template-field{position:relative}
+.template-suggestions{position:relative;background:var(--panel2);border:1px solid var(--glow);border-radius:8px;padding:5px;max-height:180px;overflow:auto;z-index:5}
+.template-suggestions button{display:block;width:100%;background:none;border:0;text-align:left;padding:7px 8px;font-size:11px}
+.template-suggestions button:hover,.template-suggestions button:focus-visible{background:var(--highlight)}
+.template-suggestions small{display:block;color:var(--muted)}
+.sheet-card .feature-text{font-size:14px;white-space:pre-wrap}
+.sheet-card .feature-button{align-self:flex-start;margin-top:7px;border-color:var(--glow);color:var(--accent)}
+.sheet-card .feature-tooltip-icon{color:var(--accent)}
+.sheet-card .feature-expand{border-top:1px solid var(--border);padding:9px 0;font-size:12px;white-space:pre-wrap}
+.empty-subvalues{padding:12px;border:1px dashed var(--border);border-radius:8px;font-size:12px;color:var(--muted)}
+.inspector .feature-add-row label{margin:0}
+@media(max-width:660px){.dialog.editor-dialog{padding:16px}}

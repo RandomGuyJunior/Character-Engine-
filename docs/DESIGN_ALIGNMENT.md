@@ -1,4 +1,4 @@
-# Ajourney Character Engine — design alignment (v0.22)
+# Ajourney Character Engine — design alignment (v0.23)
 
 This is the current implementation-to-design map. The design is based on our character-engine discussions and checked against the repository source and tests. **Do not treat a planned capability as implemented.** Ajourney's game rules are one consumer of a game-agnostic engine, not its hardcoded schema.
 
@@ -34,6 +34,10 @@ The generic core's indexed state is now held in private runtime collections. Ins
 ## Character ownership and editable presentation (v0.22)
 
 The local Character Studio adds stable per-account character IDs, an account-first library, and an editor that changes Engine properties/fields and Presentation elements separately, preserving one Engine per character. Sheet cards support tooltip text, expandable details, configurable values, ordering and a light/dark composer-derived theme. This is a local-only functional prototype, not a security-certified service; the complete rule editor and production multiplayer/account infrastructure remain open.
+
+## Display-only UI links and on-demand features (v0.23)
+
+UI elements do not form part of the mathematical formula dependency graph: they have a list of linked property IDs for display, allow only those properties' subvalue variables in text, and refresh only when an actual linked value changes. New properties require no default subvalue. A UI element starts with no arbitrary tooltip, text-template, HP-bar or detail fields; features are added explicitly in the inspector, with their own configuration. The Visual Composer palette and dark/light UI persist, and creation uses styled dialogs rather than browser-native prompts.
 
 ## Explicitly not yet complete
 

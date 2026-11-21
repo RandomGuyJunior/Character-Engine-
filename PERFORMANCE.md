@@ -1,4 +1,4 @@
-# Ajourney Engine — performance and reproducibility (v0.22)
+# Ajourney Engine — performance and reproducibility (v0.23)
 
 **Scope:** benchmark-backed engineering baseline, not a claim of production performance. Historical results below were measured on earlier builds; only the commands below describe the current repository. Node.js benchmarks do **not** measure browser animation frame times, GPU workload, accessibility or low-end device responsiveness.
 
@@ -87,6 +87,12 @@ A v0.21 implementation-branch Node 22 CI run measured about **29.5 ms** to const
 ## Character Studio local service (v0.22)
 
 The localhost development API serializes writes to a JSON file and reconstructs an Engine from its saved snapshot for each edit. This is intentionally **not** the future scale architecture. Production must use a per-character state manager with active caching, transactional revisions and measured idle eviction, plus dedicated network and account-store latency benchmarks. No current test measures 100 concurrent authenticated browser clients.
+
+## Character UI refresh indexing (v0.23)
+
+The Character Studio now maintains a property-ID → displayed UI element index. When an Engine change batch arrives, it discards non-value changes and redundant value notifications; for each changed property it looks up only relevant visible cards and replaces those DOM nodes. A UI element's linked properties do not become Engine formula dependencies. The index is rebuilt on sheet edits/tab changes, not on every calculation tick.
+
+This is an architectural optimization, not a measured browser render speed claim. Benchmark card counts, DOM allocation, p95/p99 update times and expansion under realistic characters before asserting production capacity.
 
 ## Profiling priorities
 

@@ -1,9 +1,11 @@
 import {Engine} from '../dist/src/engine.js';
 import {Presentation} from '../dist/src/presentation.js';
+import {FEATURES,linkedProperties,elementFeatures,fieldSuggestions,interpolate,valueForLinkedPath,isChangedValue,addFeature,removeFeature} from './sheet-features.mjs';
 
 const $=id=>document.getElementById(id);
 const state={user:null,characters:[],current:null,engine:null,presentation:null,
- edit:false,tab:'overview',selected:null,expanded:new Set(),authMode:'login',theme:'dark'};
+ edit:false,tab:'overview',selected:null,expanded:new Set(),authMode:'login',theme:'dark',
+ uiLinks:new Map(),cardNodes:new Map()};
 const el=(tag,text,cls)=>{
  const node=document.createElement(tag);
  if(text!==undefined&&text!==null)node.textContent=String(text);
@@ -14,7 +16,8 @@ const notify=(message,isError=false)=>{
  toast.classList.toggle('error',isError);
 };
 const field=(label,value,handler,opts={})=>{
- const wrap=el('label',label),input=el(opts.multiline?'textarea':'input');
+ const wrap=el('label'),input=el(opts.multiline?'textarea':'input');
+ wrap.append(helpLabel(label,opts.help));
  if(!opts.multiline)input.type=opts.type??'text';
  input.value=value===undefined?'':String(value);
  input.disabled=Boolean(opts.disabled);
@@ -38,13 +41,118 @@ function button(label,handler,cls=''){
   catch(e){notify(e.message,true);}
  });return b;
 }
-function selectField(label,values,selected,onChange){
- const wrap=el('label',label),select=el('select');
+function selectField(label,values,selected,onChange,help){
+ const wrap=el('label'),select=el('select');wrap.append(helpLabel(label,help));
  for(const [value,caption] of values){
   const o=el('option',caption);o.value=value;o.selected=value===String(selected??'');select.append(o);
  }
  select.addEventListener('change',()=>{const x=onChange(select.value);if(x?.catch)x.catch(e=>notify(e.message,true));});
  wrap.append(select);return wrap;
+}
+function helpLabel(text,description){
+ const container=el('span',null,'label-with-help');
+ container.append(el('span',text));
+ if(description){
+  container.title=description;
+  const icon=el('span','?','help-icon');
+  icon.title=description;icon.tabIndex=0;icon.setAttribute('role','note');
+  icon.setAttribute('aria-label',text+': '+description);
+  container.append(icon);
+ }
+ return container;
+}
+/** One native, themed dialog; field values are collected and committed together. */
+function editDialog({title,description='',fields=[],submit='Save',onSave}){
+ const dialog=$('editor-dialog'),form=$('editor-form'),host=$('editor-dialog-fields');
+ $('editor-dialog-title').textContent=title;
+ $('editor-dialog-description').textContent=description;
+ $('editor-submit').textContent=submit;
+ host.replaceChildren();
+ const controls=new Map();
+ for(const spec of fields){
+  const wrap=el('label');wrap.append(helpLabel(spec.label,spec.help));
+  let control;
+  if(spec.type==='select'){
+   control=el('select');
+   for(const [value,label] of spec.options??[]){
+    const o=el('option',label);o.value=value;control.append(o);
+   }
+   control.value=String(spec.value??'');
+  }else{
+   control=el(spec.type==='textarea'?'textarea':'input');
+   if(spec.type!=='textarea')control.type=spec.type??'text';
+   control.value=String(spec.value??'');
+   if(spec.type==='textarea')control.rows=spec.rows??4;
+  }
+  control.name=spec.key;control.required=!!spec.required;
+  if(spec.placeholder)control.placeholder=spec.placeholder;
+  if(spec.maxLength)control.maxLength=spec.maxLength;
+  wrap.append(control);host.append(wrap);controls.set(spec.key,control);
+  if(spec.variables)attachVariableCompletion(wrap,control,spec.variables);
+ }
+ const oldSubmit=form.onsubmit,oldCancel=$('editor-cancel').onclick;
+ const close=()=>{dialog.close();form.onsubmit=oldSubmit;$('editor-cancel').onclick=oldCancel;};
+ $('editor-cancel').onclick=close;
+ form.onsubmit=async event=>{
+  event.preventDefault();
+  const values=Object.fromEntries([...controls].map(([k,v])=>[k,v.value]));
+  const submitButton=$('editor-submit');submitButton.disabled=true;
+  try{await onSave(values);close();}
+  catch(e){notify(e.message,true);}
+  finally{submitButton.disabled=false;}
+ };
+ dialog.showModal();
+ controls.values().next().value?.focus();
+}
+function confirmDialog(message,onYes){
+ editDialog({title:'Confirm action',description:message,
+  submit:'Confirm',fields:[],onSave:onYes});
+}
+/** VS Code-like variable completion after '{{' with only linked subvalues. */
+function attachVariableCompletion(wrap,input,properties){
+ if(!properties?.length)return;
+ const surface=el('div',null,'template-suggestions');
+ surface.hidden=true;wrap.classList.add('template-field');wrap.append(surface);
+ let choices=[],active=0,start=0,end=0;
+ const dismiss=()=>{surface.hidden=true;surface.replaceChildren();};
+ const update=()=>{
+  const pos=input.selectionStart??input.value.length;
+  const prefix=input.value.slice(0,pos);
+  const match=/\{\{([^{}\n]*)$/.exec(prefix);
+  if(!match){dismiss();return;}
+  start=pos-match[0].length;end=pos;
+  const query=match[1].toLowerCase().trim();
+  choices=fieldSuggestions(state.engine,properties)
+   .filter(x=>(x.path+' '+x.label).toLowerCase().includes(query)).slice(0,12);
+  if(!choices.length){dismiss();return;}
+  active=0;surface.replaceChildren();surface.hidden=false;
+  for(const entry of choices){
+   const option=el('button',entry.path);
+   option.type='button';
+   option.append(el('small',entry.label+' · '+pretty(entry.value)));
+   option.addEventListener('mousedown',e=>e.preventDefault());
+   option.addEventListener('click',()=>choose(entry.path));
+   surface.append(option);
+  }
+ };
+ const choose=path=>{
+  input.value=input.value.slice(0,start)+'{{'+path+'}}'+input.value.slice(end);
+  const pos=start+path.length+4;
+  input.focus();input.setSelectionRange(pos,pos);
+  input.dispatchEvent(new Event('input',{bubbles:true}));dismiss();
+ };
+ input.addEventListener('input',update);
+ input.addEventListener('click',update);
+ input.addEventListener('keydown',e=>{
+  if(surface.hidden)return;
+  if(e.key==='Escape'){dismiss();e.preventDefault();}
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+   e.preventDefault();active=(active+(e.key==='ArrowDown'?1:-1)+choices.length)%choices.length;
+   [...surface.children].forEach((x,i)=>x.classList.toggle('selected',i===active));
+  }
+  if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();choose(choices[active].path);}
+ });
+ input.addEventListener('blur',()=>{if(!surface.contains(document.activeElement))dismiss();});
 }
 const pretty=v=>v===undefined?'—':typeof v==='object'?JSON.stringify(v):String(v);
 async function api(path,method='GET',body){
@@ -113,7 +221,18 @@ function hydrate(record){
  state.engine=Engine.fromGame(record.game);
  state.presentation=new Presentation(state.engine,record.sheet,{id:'studio',tokens:{}});
  if(!record.sheet.tabs.some(t=>t.id===state.tab))state.tab=record.sheet.tabs[0]?.id??'overview';
- state.engine.subscribeChanges(()=>renderSheet());
+ // UI cards are read-only projections; recompute only when a *linked*
+ // property's field value changes. No UI-element dependency nodes are added
+ // to the character's mathematical graph.
+ state.engine.subscribeChanges(changes=>{
+  const changed=new Set();
+  for(const change of changes)if(isChangedValue(change)){
+   const sep=change.path.lastIndexOf('.');
+   if(sep<0)continue;
+   for(const id of state.uiLinks.get(change.path.slice(0,sep))??[])changed.add(id);
+  }
+  for(const id of changed)refreshCard(id);
+ });
 }
 async function selectCharacter(id){
  try{
@@ -147,11 +266,11 @@ $('create-form').addEventListener('submit',async event=>{
   notify('Character created');
  }catch(e){notify(e.message,true);}
 });
-$('rename-character').addEventListener('click',async()=>{
- const name=prompt('Character name',state.current?.name);
- if(name===null)return;
- try{await edit([],{name});notify('Character renamed');}catch(e){notify(e.message,true);}
-});
+$('rename-character').addEventListener('click',()=>editDialog({
+ title:'Rename character',description:'The character ID and all its properties remain unchanged.',
+ fields:[{key:'name',label:'Character name',required:true,value:state.current?.name??'',maxLength:100}],
+ onSave:async({name})=>{await edit([],{name});notify('Character renamed');}
+}));
 $('edit-mode').addEventListener('click',()=>{
  state.edit=!state.edit;state.selected=null;render();
 });
@@ -215,11 +334,98 @@ function infoForProperty(id){
  const prop=state.engine.require(id);
  return Object.entries(prop.fields).map(([field])=>field+': '+pretty(state.engine.read(id+'.'+field)));
 }
+function refreshCard(id){
+ const old=state.cardNodes.get(id);
+ const spec=state.presentation.elements.get(id);
+ if(!old||!spec)return;
+ const card=makeCard(spec);
+ old.replaceWith(card);
+ state.cardNodes.set(id,card);
+}
+function renderModularCard(spec,card){
+ const props=spec.props??{},linked=linkedProperties(spec);
+ const features=elementFeatures(spec);
+ const render=value=>interpolate(value,state.engine,linked);
+ if(!features.length){
+  card.append(el('div','No display features. Enter Edit Mode and use + Add feature.','sheet-description'));
+  if(state.edit){
+   card.setAttribute('role','button');
+   card.setAttribute('aria-label','Edit '+(spec.text??spec.id));
+   card.addEventListener('click',()=>selectElement(spec.id));
+   card.addEventListener('keydown',e=>{
+    if(e.key==='Enter'||e.key===' '){e.preventDefault();selectElement(spec.id);}
+   });
+  }
+  return card;
+ }
+ if(features.includes('tooltip')){
+  const tooltip=render(props.tooltip??'');
+  if(tooltip)card.title=tooltip;
+  card.setAttribute('aria-label',((spec.text??spec.id)+' — '+tooltip).trim());
+ }
+ for(const feature of features){
+  if(feature==='text'){
+   card.append(el('div',render(props.textContent??spec.text??''),'feature-text'));
+  }
+  if(feature==='bar'){
+   const current=valueForLinkedPath(props.barCurrent,state.engine,linked);
+   const max=valueForLinkedPath(props.barMaximum,state.engine,linked);
+   const track=el('div',null,'meter'),fill=el('span');
+   const ratio=typeof current==='number'&&typeof max==='number'&&max>0
+    ?Math.max(0,Math.min(100,100*current/max)):0;
+   fill.style.width=ratio+'%';track.append(fill);card.append(track);
+   const caption=render(props.barLabel??'');
+   card.append(el('small',caption||pretty(current)+' / '+pretty(max),'sheet-description'));
+  }
+  if(feature==='tooltip'&&props.tooltip){
+   const hint=el('span','ⓘ','feature-tooltip-icon');hint.title=render(props.tooltip);
+   hint.tabIndex=0;hint.setAttribute('aria-label',render(props.tooltip));card.append(hint);
+  }
+  if(feature==='expand'){
+   const open=state.expanded.has(spec.id);
+   if(open){
+    const details=el('div',render(props.expandText??''),'feature-expand');
+    card.append(details);
+    if(props.expandAllFields)for(const id of linked){
+     if(!state.engine.hasProperty(id))continue;
+     for(const detail of infoForProperty(id))card.append(el('div',detail,'detail-line'));
+    }
+   }
+   if(!state.edit)card.append(button(open?'⌃ Collapse':'⌄ More information',()=>{
+    if(open)state.expanded.delete(spec.id);else state.expanded.add(spec.id);
+    refreshCard(spec.id);
+   },'card-toggle'));
+  }
+  if(feature==='button'&&!state.edit){
+   card.append(button(render(props.buttonLabel??'Action'),()=>{
+    if(props.buttonAction==='expand'){
+     if(state.expanded.has(spec.id))state.expanded.delete(spec.id);
+     else state.expanded.add(spec.id);
+     refreshCard(spec.id);
+    }else if(props.buttonAction==='command'){
+     if(!state.presentation.dispatch(spec.id,'click'))
+      notify('No action has been configured for this button.',true);
+    }
+   },'feature-button'));
+  }
+ }
+ if(state.edit){
+  card.setAttribute('role','button');card.setAttribute('aria-label','Edit '+(spec.text??spec.id));
+  card.addEventListener('click',()=>selectElement(spec.id));
+  card.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){
+   e.preventDefault();selectElement(spec.id);
+  }});
+ }
+ return card;
+}
 function makeCard(spec){
  const view=state.presentation.view(spec.id);
  const card=el('article',null,'sheet-card'+(state.selected?.kind==='element'&&state.selected.id===spec.id?' selected':''));
+ card.dataset.elementId=spec.id;
  card.tabIndex=0;
  card.dataset.span=String(Math.max(1,Math.min(2,view.grid?.span??1)));
+ if(!view.visible){card.hidden=true;return card;}
+ if(Array.isArray(spec.props?.features))return renderModularCard(spec,card);
  if(spec.props?.tooltip)card.title=String(spec.props.tooltip);
  if(!view.visible){card.hidden=true;return card;}
  const primaryPath=dataPath(spec.bind);
@@ -292,11 +498,21 @@ function makeCard(spec){
 function renderSheet(){
  if(!state.presentation)return;
  const host=$('sheet-elements');host.replaceChildren();
+ state.uiLinks=new Map();state.cardNodes=new Map();
  const tab=state.presentation.tabs.get(state.tab);
  if(!tab)return;
  const ordered=tab.elements.map((id,index)=>({id,index,spec:state.presentation.elements.get(id)}))
   .filter(x=>x.spec).sort((a,b)=>(a.spec.order??a.index)-(b.spec.order??b.index)||a.index-b.index);
- for(const {spec} of ordered)host.append(makeCard(spec));
+ for(const {spec} of ordered){
+  const card=makeCard(spec);host.append(card);state.cardNodes.set(spec.id,card);
+  const linked=Array.isArray(spec.props?.features)?linkedProperties(spec):
+   spec.bind&&'property'in spec.bind?[spec.bind.property]:[];
+  for(const propertyId of linked){
+   let set=state.uiLinks.get(propertyId);
+   if(!set)state.uiLinks.set(propertyId,set=new Set());
+   set.add(spec.id);
+  }
+ }
  if(!ordered.length){
   const empty=el('div',state.edit?'No UI elements yet. Click + UI Element to add one.':'This character sheet is empty. Enter Edit Mode to add its first element.','sheet-empty');
   host.append(empty);
@@ -336,50 +552,73 @@ function jsonValue(type,value){
 function renderPropertyInspector(host,id){
  const prop=state.engine.require(id);
  host.append(el('div','PROPERTY · '+id,'eyebrow'),el('h3',prop.name??id));
- appendErrorSafe(host,'Property name',prop.name??id,name=>mutate({kind:'property.rename',id,name}));
- host.append(selectField('Parent property',[['','None (root)'],...state.engine.propertyIds().filter(x=>x!==id).map(x=>[x,x])],
-  prop.parent??'',parent=>mutate({kind:'property.move',id,parent:parent||undefined})));
- host.append(el('h3','Fields & subvalues'));
+ appendErrorSafe(host,'Property name',prop.name??id,name=>mutate({kind:'property.rename',id,name}),
+  {help:'The name people see. The stable property ID stays the same.'});
+ host.append(selectField('Parent property',
+  [['','None (root)'],...state.engine.propertyIds().filter(x=>x!==id).map(x=>[x,x])],
+  prop.parent??'',parent=>mutate({kind:'property.move',id,parent:parent||undefined}),
+  'Optional organizational hierarchy. A child property still belongs only to this character.'));
+ host.append(el('h3','Subvalues'));
+ host.append(el('p','Subvalues are optional typed fields. A property can exist without any.','hint'));
+ if(!Object.keys(prop.fields).length)
+  host.append(el('div','This property has no subvalues yet.','empty-subvalues'));
  for(const [key,spec] of Object.entries(prop.fields)){
   const section=el('section',null,'field-row');
-  section.append(el('strong',key+' · '+spec.type));
+  section.append(helpLabel(key+' · '+spec.type,
+   'One typed value belonging to this property. Formulas are calculated by the Engine, not by UI elements.'));
   if(spec.formula!==undefined){
-   appendErrorSafe(section,'Calculation expression (JSON)',JSON.stringify(spec.formula,null,2),
-    x=>mutate({kind:'property.formula.set',id,field:key,formula:JSON.parse(x)}),{multiline:true,rows:5});
-   section.append(inspectorButton('Remove formula',()=>mutate({kind:'property.formula.set',id,field:key,formula:null})));
+   appendErrorSafe(section,'Calculation expression',JSON.stringify(spec.formula,null,2),
+    x=>mutate({kind:'property.formula.set',id,field:key,formula:JSON.parse(x)}),
+    {multiline:true,rows:4,help:'An optional calculation expression, represented as a typed JSON tree.'});
+   section.append(inspectorButton('Remove calculation',()=>mutate({
+    kind:'property.formula.set',id,field:key,formula:null})));
   }else{
-   const value=state.engine.read(id+'.'+key)??spec.value??'';
-   const display=spec.type==='json'?JSON.stringify(value,null,2):String(value);
-   appendErrorSafe(section,'Value',display,x=>mutate({kind:'property.value.set',id,field:key,value:jsonValue(spec.type,x)}),
-    {multiline:spec.type==='json'});
-   appendErrorSafe(section,'Add formula (expression JSON)','',x=>mutate({
-    kind:'property.formula.set',id,field:key,formula:JSON.parse(x)}),{multiline:true,rows:2,placeholder:'{"ref":"other.value"}'});
+   const value=state.engine.read(id+'.'+key)??spec.value;
+   appendErrorSafe(section,'Value',value===undefined?'':spec.type==='json'?JSON.stringify(value,null,2):String(value),
+    x=>mutate({kind:'property.value.set',id,field:key,value:jsonValue(spec.type,x)}),
+    {multiline:spec.type==='json',help:'Changes this character property. Linked sheet elements update when its value changes.'});
+   section.append(inspectorButton('+ Calculation',()=>editDialog({
+    title:'Add calculation',description:'Define an optional Engine formula. This is a calculation, unlike UI display text.',
+    fields:[{key:'formula',label:'Expression (JSON)',type:'textarea',required:true,rows:5,
+     value:'{"ref":"otherProperty.subvalue"}',
+     help:'Use the Engine expression AST, e.g. {"ref":"might.score"} or {"op":"add","args":[...]}.'}],
+    onSave:({formula})=>mutate({kind:'property.formula.set',id,field:key,formula:JSON.parse(formula)})
+   })));
   }
-  section.append(inspectorButton('Remove field',()=>{
-   if(confirm('Remove field '+key+'?'))return mutate({kind:'property.field.remove',id,field:key});
-  },'danger'));
+  section.append(inspectorButton('Remove subvalue',()=>confirmDialog(
+   'Remove '+key+' from '+(prop.name??id)+'? This can affect formulas that use it.',
+   ()=>mutate({kind:'property.field.remove',id,field:key})),'danger'));
   host.append(section);
  }
- const addField=inspectorButton('+ Field / subvalue',()=>{
-  const field=prompt('New field name (e.g. value, current, maximum)');if(field===null)return;
-  const type=prompt('Field type: number, string, boolean or json','number');if(type===null)return;
-  if(!['number','string','boolean','json'].includes(type))throw Error('Invalid field type');
-  return mutate({kind:'property.field.add',id,field,config:{type,value:type==='number'?0:type==='boolean'?false:type==='json'?{}:''}});
- },'accent');
- host.append(addField,el('h3','Metadata'));
+ host.append(inspectorButton('+ Add subvalue',()=>editDialog({
+  title:'Add subvalue',description:'Choose the field name, its type and an optional starting value.',
+  submit:'Add subvalue',
+  fields:[
+   {key:'name',label:'Subvalue ID',required:true,placeholder:'e.g. current, maximum, score',
+    help:'A stable field identifier. Its variable name will be propertyId.subvalueId.'},
+   {key:'type',label:'Value type',type:'select',value:'number',options:[
+    ['number','Number'],['string','Text'],['boolean','True / false'],['json','Structured JSON']]},
+   {key:'value',label:'Initial value (optional)',placeholder:'Leave blank for no initial value',
+    help:'Nothing is created automatically. A starting value is assigned only if you supply one.'}
+  ],
+  onSave:({name,type,value})=>mutate({kind:'property.field.add',id,field:name,
+   config:{type,...(value.trim()?{value:jsonValue(type,value)}:{})}})
+ }),'accent'));
+ host.append(el('h3','Metadata'));
+ host.append(el('p','Optional tags and attributes for organizing, selecting and describing properties.','hint'));
  for(const [key,value] of Object.entries(prop.metadata??{}))
-  appendErrorSafe(host,key,String(value),v=>mutate({kind:'property.metadata.set',id,key,value:jsonValue(typeof value==='object'?'string':typeof value,v)}));
- host.append(inspectorButton('+ Metadata',()=>{
-  const key=prompt('Metadata key');if(key===null)return;
-  const value=prompt('Metadata value (text)');if(value===null)return;
-  return mutate({kind:'property.metadata.set',id,key,value});
- }));
- host.append(el('div','Property actions','eyebrow'));
- host.append(inspectorButton('Delete property',async()=>{
-  if(confirm('Delete property '+id+'? This requires removing children first.')){
-   await mutate({kind:'property.remove',id});state.selected=null;render();
-  }
- },'danger'));
+  appendErrorSafe(host,key,String(value),v=>mutate({kind:'property.metadata.set',id,key,
+   value:jsonValue(typeof value,v)}));
+ host.append(inspectorButton('+ Add metadata',()=>editDialog({
+  title:'Add metadata',description:'Metadata is optional and does not create a calculated subvalue.',
+  fields:[
+   {key:'key',label:'Metadata key',required:true,placeholder:'e.g. category'},
+   {key:'value',label:'Text value',required:true,placeholder:'e.g. attribute'}],
+  onSave:({key,value})=>mutate({kind:'property.metadata.set',id,key,value})
+ })));
+ host.append(inspectorButton('Delete property',()=>confirmDialog(
+  'Delete property '+id+'? Remove its children first. Existing sheet links may become unavailable.',
+  async()=>{await mutate({kind:'property.remove',id});state.selected=null;render();}),'danger'));
 }
 function elementFieldOptions(){
  const out=[['','No binding']];
@@ -396,92 +635,197 @@ function splitPath(path){
 function updateElement(spec,patch){return mutate({kind:'element.update',element:{...structuredClone(spec),...patch}});}
 function updateProps(spec,partial){return updateElement(spec,{props:{...spec.props,...partial}});}
 function renderElementInspector(host,spec){
+ const props=spec.props??{},linked=linkedProperties(spec),features=elementFeatures(spec);
  host.append(el('div','UI ELEMENT · '+spec.id,'eyebrow'),el('h3',spec.text??spec.id));
- appendErrorSafe(host,'Text / label',spec.text??'',text=>updateElement(spec,{text}));
- host.append(selectField('Element type',
-  ['stat','resource','section','text','collection'].map(x=>[x,x]),
-  spec.type, type=>updateElement(spec,{type})));
- host.append(selectField('Main property and subvalue',elementFieldOptions(),dataPath(spec.bind)??'',v=>updateElement(spec,{bind:v?splitPath(v):undefined})));
- host.append(selectField('Maximum / comparison value',elementFieldOptions(),
-  dataPath(spec.bindings?.maximum)??'',v=>updateElement(spec,{
-   bindings:{...spec.bindings,...(v?{maximum:splitPath(v)}:{maximum:undefined})}
-  })));
- appendErrorSafe(host,'Tooltip (hover/focus)',spec.props?.tooltip??'',tooltip=>updateProps(spec,{tooltip}));
- appendErrorSafe(host,'Description',spec.props?.description??'',description=>updateProps(spec,{description}),{multiline:true,rows:2});
- appendErrorSafe(host,'Expanded details',spec.props?.details??'',details=>updateProps(spec,{details}),{multiline:true,rows:2});
- appendErrorSafe(host,'Display order (comma-separated)',(spec.props?.displayOrder??['label','value','bar','description','details']).join(', '),
-  value=>updateProps(spec,{displayOrder:value.split(',').map(x=>x.trim()).filter(Boolean)}));
- host.append(selectField('Click to expand details',[['false','No'],['true','Yes']],
-  String(Boolean(spec.props?.expandable)),v=>updateProps(spec,{expandable:v==='true'})));
- host.append(selectField('Width',[['1','One column'],['2','Two columns']],
-  String(spec.grid?.span??1),v=>updateElement(spec,{grid:{...spec.grid,span:Number(v)}})));
- appendErrorSafe(host,'Icon',spec.icon??'',icon=>updateElement(spec,{icon}));
- appendErrorSafe(host,'Text template',spec.textTemplate??'',textTemplate=>updateElement(spec,{textTemplate}));
- appendErrorSafe(host,'Display priority',String(spec.order??0),v=>updateElement(spec,{order:jsonValue('number',v)}));
- host.append(el('h3','Position & actions'));
- const controls=el('div',null,'button-row');
- const tab=state.presentation.tabs.get(state.tab);
- const index=tab?.elements.indexOf(spec.id)??-1;
- controls.append(inspectorButton('↑ Up',()=>mutate({kind:'element.move',id:spec.id,tab:state.tab,index:Math.max(0,index-1)})));
- controls.append(inspectorButton('↓ Down',()=>mutate({kind:'element.move',id:spec.id,tab:state.tab,index:index+1})));
- controls.append(inspectorButton('Delete',async()=>{
-  if(confirm('Remove UI element '+spec.id+'? Its underlying character property will remain.')){
-   await mutate({kind:'element.remove',id:spec.id});state.selected=null;render();
+ host.append(el('p','This element displays linked character properties. Its display features do not change the Engine calculation graph.','hint'));
+ appendErrorSafe(host,'Element name',spec.text??'',text=>updateElement(spec,{text}),
+  {help:'A display label that identifies this UI element. It is not a character property.'});
+ const linkedHeading=el('div',null,'section-heading');
+ linkedHeading.append(helpLabel('Linked properties',
+  'Select one or more character properties. Their subvalues become available in the variable suggestions below. A UI link only reads their values; it does not create a calculation dependency.'));
+ host.append(linkedHeading);
+ const list=el('div',null,'linked-list');
+ const selected=new Set(linked);
+ const propertyIds=state.engine.propertyIds();
+ for(const id of propertyIds){
+  const property=state.engine.require(id);
+  const label=el('label'),check=el('input');
+  check.type='checkbox';check.checked=selected.has(id);check.value=id;
+  check.addEventListener('change',()=>{if(check.checked)selected.add(id);else selected.delete(id);});
+  label.append(check,el('span',(property.name??id)+' ('+id+')'));list.append(label);
+ }
+ if(!propertyIds.length)list.append(el('p','No properties yet. Create one using + Add in the left panel.','hint'));
+ host.append(list,inspectorButton('Save linked properties',()=>updateElement(spec,{
+  bind:undefined,bindings:undefined,
+  props:{...props,linkedProperties:[...selected]}
+ }),'accent'));
+ const suggestions=fieldSuggestions(state.engine,linked);
+ if(suggestions.length){
+  const details=el('details'),summary=el('summary','Available variables ('+suggestions.length+')');
+  summary.title='Insert these into feature text as {{propertyId.subvalueId}}, or type {{ to get suggestions.';
+  details.append(summary);
+  const variableList=el('div',null,'linked-fields');
+  for(const x of suggestions.slice(0,150)){
+   const line=el('div');
+   const code=el('code','{{'+x.path+'}}');
+   code.title=x.label+' = '+pretty(x.value);
+   line.append(code,el('small','  '+pretty(x.value)));
+   variableList.append(line);
   }
- },'danger'));host.append(controls);
- host.append(el('h3','Advanced configuration'));
- host.append(el('p','Edit any supported layout option here: visibility rules, collections, child elements, commands, styles and other bindings.','hint'));
- appendErrorSafe(host,'Complete element JSON',JSON.stringify(spec,null,2),
-  value=>{
-   const element=JSON.parse(value);
-   if(element.id!==spec.id)throw Error('The UI element ID cannot be changed here');
-   return mutate({kind:'element.update',element});
-  },{multiline:true,rows:12});
+  details.append(variableList);host.append(details);
+ }
+ host.append(el('h3','Display features'));
+ host.append(el('p','Only added features appear on this element. Add, remove, and reorder them to control what is displayed and where.','hint'));
+ const missing=Object.entries(FEATURES).filter(([key])=>!features.includes(key));
+ if(missing.length){
+  const addRow=el('div',null,'feature-add-row'),dropdown=el('select');
+  for(const [key,entry] of missing){const o=el('option',entry.label);o.value=key;dropdown.append(o);}
+  addRow.append(dropdown,inspectorButton('+ Add feature',()=>mutate({
+   kind:'element.update',element:addFeature(spec,dropdown.value)
+  }),'accent'));
+  host.append(addRow);
+ }else host.append(el('p','All available features have been added.','hint'));
+ if(!features.length)host.append(el('div','No features yet. Use + Add feature above.','empty-subvalues'));
+ const options=suggestions.map(x=>[x.path,x.path+' · '+pretty(x.value)]);
+ for(const [index,feature] of features.entries()){
+  const entry=FEATURES[feature],section=el('section',null,'feature-section'),head=el('div',null,'feature-head');
+  head.append(helpLabel(entry.label,entry.help));
+  const controls=el('div',null,'feature-controls');
+  const reorder=(delta)=>{
+   const moved=[...features],next=index+delta;
+   if(next<0||next>=moved.length)return;
+   [moved[index],moved[next]]=[moved[next],moved[index]];
+   return updateProps(spec,{features:moved});
+  };
+  controls.append(inspectorButton('↑',()=>reorder(-1)),inspectorButton('↓',()=>reorder(1)),
+   inspectorButton('×',()=>mutate({kind:'element.update',element:removeFeature(spec,feature)}),'danger'));
+  head.append(controls);section.append(head);
+  if(feature==='text'){
+   appendErrorSafe(section,'Text content',props.textContent??'',textContent=>updateProps(spec,{textContent}),
+    {multiline:true,rows:3,variables:linked,
+     help:'Type ordinary text. Insert subvalues with {{propertyId.subvalueId}}; type {{ for variable suggestions.'});
+  }
+  if(feature==='bar'){
+   section.append(selectField('Current value',[['','Select value'],...options],props.barCurrent??'',
+    barCurrent=>updateProps(spec,{barCurrent}),
+    'The numeric linked subvalue shown by the bar, such as HP current.'));
+   section.append(selectField('Maximum value',[['','Select maximum'],...options],props.barMaximum??'',
+    barMaximum=>updateProps(spec,{barMaximum}),
+    'The linked numeric subvalue representing the full bar, such as maximum HP.'));
+   appendErrorSafe(section,'Bar caption',props.barLabel??'',barLabel=>updateProps(spec,{barLabel}),
+    {variables:linked,help:'Optional text beneath the bar. Insert linked values using {{...}}.'});
+  }
+  if(feature==='tooltip'){
+   appendErrorSafe(section,'Tooltip text',props.tooltip??'',tooltip=>updateProps(spec,{tooltip}),
+    {multiline:true,rows:2,variables:linked,
+     help:'Information shown on hover or keyboard focus. You may insert linked subvalues.'});
+  }
+  if(feature==='expand'){
+   appendErrorSafe(section,'Expanded information',props.expandText??'',expandText=>updateProps(spec,{expandText}),
+    {multiline:true,rows:4,variables:linked,
+     help:'Hidden until the viewer clicks More information. Supports linked variables.'});
+   section.append(selectField('Show all linked subvalues',
+    [['false','No'],['true','Yes']],String(!!props.expandAllFields),
+    value=>updateProps(spec,{expandAllFields:value==='true'}),
+    'Include a list of all current subvalue names and values from the linked properties.'));
+  }
+  if(feature==='button'){
+   appendErrorSafe(section,'Button text',props.buttonLabel??'Action',buttonLabel=>updateProps(spec,{buttonLabel}),
+    {variables:linked,help:'Visible caption on the button; may include linked variables.'});
+   section.append(selectField('On click',
+    [['expand','Toggle expanded information'],['command','Run configured action']],
+    props.buttonAction??'expand',buttonAction=>updateProps(spec,{buttonAction}),
+    'Toggle the details on this card or execute the click action specified in Advanced configuration.'));
+   if(props.buttonAction==='command')
+    section.append(el('p','To run an Engine command, define its commands.click in Advanced configuration. No unconfigured command will run.','hint'));
+  }
+  host.append(section);
+ }
+ host.append(el('h3','Placement'));
+ host.append(selectField('Card width',[['1','One column'],['2','Two columns']],String(spec.grid?.span??1),
+  value=>updateElement(spec,{grid:{...spec.grid,span:Number(value)}}),
+  'How many columns this element occupies in its sheet tab.'));
+ const controls=el('div',null,'button-row'),tab=state.presentation.tabs.get(state.tab);
+ const index=tab?.elements.indexOf(spec.id)??-1;
+ controls.append(inspectorButton('↑ Move up',()=>mutate({kind:'element.move',id:spec.id,tab:state.tab,index:Math.max(0,index-1)})));
+ controls.append(inspectorButton('↓ Move down',()=>mutate({kind:'element.move',id:spec.id,tab:state.tab,index:index+1})));
+ controls.append(inspectorButton('Delete',()=>confirmDialog(
+  'Remove this UI element? Its linked character properties will remain.',
+  async()=>{await mutate({kind:'element.remove',id:spec.id});state.selected=null;render();}),'danger'));
+ host.append(controls);
+ const advanced=el('details'),summary=el('summary','Advanced element configuration');
+ summary.title='Optional raw JSON settings for advanced visibility, child elements, selectors and supported commands.';
+ advanced.append(summary,el('p',
+  'Optional specialist options, such as visibility rules, selectors and commands. Most elements do not need these.','hint'));
+ appendErrorSafe(advanced,'Complete UI element JSON',JSON.stringify(spec,null,2),value=>{
+  const element=JSON.parse(value);
+  if(element.id!==spec.id)throw Error('The element identifier cannot be changed here');
+  return mutate({kind:'element.update',element});
+ },{multiline:true,rows:10,help:'Advanced JSON for developers. Use the normal feature controls whenever possible.'});
+ host.append(advanced);
 }
-$('add-tab').addEventListener('click',async()=>{
- const title=prompt('New tab title','New tab');
- if(title===null)return;
- try{
-  const id='tab_'+crypto.randomUUID().slice(0,8);
-  await mutate({kind:'tab.add',id,title});
-  state.tab=id;render();
- }catch(e){notify(e.message,true);}
+$('add-tab').addEventListener('click',()=>editDialog({
+ title:'Create sheet tab',description:'Add an empty tab. You can place UI elements inside it afterward.',
+ submit:'Create tab',fields:[
+  {key:'id',label:'Tab ID',required:true,value:'tab_'+crypto.randomUUID().slice(0,8),
+   help:'A stable identifier for the tab. It is different from its displayed title.'},
+  {key:'title',label:'Tab title',required:true,value:'New tab',maxLength:100}],
+ onSave:async({id,title})=>{await mutate({kind:'tab.add',id,title});state.tab=id;render();}
+}));
+$('rename-tab').addEventListener('click',()=>{
+ const current=state.presentation.tabs.get(state.tab);if(!current)return;
+ editDialog({title:'Rename sheet tab',description:'Only its display title changes.',
+  fields:[{key:'title',label:'New tab title',required:true,value:current.title,maxLength:100}],
+  onSave:({title})=>mutate({kind:'tab.rename',id:state.tab,title})});
 });
-$('rename-tab').addEventListener('click',async()=>{
- const current=state.presentation.tabs.get(state.tab);
- if(!current)return;
- const title=prompt('Rename tab',current.title);if(title===null)return;
- try{await mutate({kind:'tab.rename',id:state.tab,title});}catch(e){notify(e.message,true);}
+$('remove-tab').addEventListener('click',()=>{
+ const current=state.presentation.tabs.get(state.tab);if(!current)return;
+ confirmDialog('Remove '+current.title+'? Only empty tabs may be removed.',async()=>{
+  await mutate({kind:'tab.remove',id:state.tab});
+  state.tab=state.presentation.tabs.keys().next().value;render();
+ });
 });
-$('remove-tab').addEventListener('click',async()=>{
- const current=state.presentation.tabs.get(state.tab);
- if(!current)return;
- if(!confirm('Remove tab "'+current.title+'"? It must be empty first.'))return;
- try{await mutate({kind:'tab.remove',id:state.tab});state.tab='overview';render();}
- catch(e){notify(e.message,true);}
+$('add-property').addEventListener('click',()=>{
+ const currentParent=state.selected?.kind==='property'?state.selected.id:'';
+ editDialog({
+  title:'Create property',description:'Properties start empty. Add subvalues only when you need them.',
+  submit:'Create property',fields:[
+   {key:'id',label:'Unique property ID',required:true,placeholder:'e.g. strength or equipment.sword',
+    help:'A unique identifier inside this character. It is used to link UI elements and formulas.'},
+   {key:'name',label:'Display name',required:true,placeholder:'e.g. Strength',
+    help:'Friendly name shown in the character property explorer.'},
+   {key:'parent',label:'Parent (optional)',type:'select',value:currentParent,
+    options:[['','None (root)'],...state.engine.propertyIds().map(x=>[x,state.engine.getPropertyName(x)??x])],
+    help:'Optional grouping under another property. It does not change computational dependencies.'}
+  ],
+  onSave:async({id,name,parent})=>{
+   await mutate({kind:'property.add',property:{id,name,...(parent?{parent}:{}),fields:{}}});
+   state.selected={kind:'property',id};render();
+  }
+ });
 });
-$('add-property').addEventListener('click',async()=>{
- try{
-  const id=prompt('Unique property ID, e.g. might or inventory.sword');
-  if(id===null)return;
-  const name=prompt('Property name',id);
-  if(name===null)return;
-  const parent=state.selected?.kind==='property'?state.selected.id:undefined;
-  await mutate({kind:'property.add',property:{id,name,parent,fields:{value:{type:'number',value:0}}}});
-  state.selected={kind:'property',id};render();
- }catch(e){notify(e.message,true);}
-});
-$('add-element').addEventListener('click',async()=>{
- try{
-  const id='ui_'+crypto.randomUUID().slice(0,8);
-  const prop=state.selected?.kind==='property'?state.engine.require(state.selected.id):undefined;
-  const field=prop?Object.keys(prop.fields)[0]:undefined;
-  const spec={id,type:field?'stat':'text',text:prop?.name??'New UI element',
-   ...(field?{bind:{property:prop.id,field}}:{}),
-   grid:{span:1},props:{tooltip:'',description:'',details:'',expandable:true,displayOrder:['label','value','description','bar','details']}};
-  await mutate({kind:'element.add',tab:state.tab,element:spec});
-  state.selected={kind:'element',id};render();
- }catch(e){notify(e.message,true);}
+$('add-element').addEventListener('click',()=>{
+ const selectedProp=state.selected?.kind==='property'?state.selected.id:'';
+ editDialog({
+  title:'Create UI element',
+  description:'An element displays data from linked character properties. Choose its features afterward.',
+  submit:'Create UI element',fields:[
+   {key:'id',label:'UI element ID',required:true,value:'ui_'+crypto.randomUUID().slice(0,8),
+    help:'Stable identifier for this display element. It does not create a character property.'},
+   {key:'name',label:'Name',required:true,value:'New element',
+    help:'The name of this UI element in Edit Mode. Add a Text feature to display text on the sheet.'},
+   {key:'property',label:'Start linked to (optional)',type:'select',value:selectedProp,
+    options:[['','No initial link'],...state.engine.propertyIds().map(id=>
+     [id,state.engine.getPropertyName(id)??id])],
+    help:'You can select several linked properties in the inspector after creating this element.'}
+  ],
+  onSave:async({id,name,property})=>{
+   const element={id,type:'text',text:name,grid:{span:1},
+    props:{linkedProperties:property?[property]:[],features:[]}};
+   await mutate({kind:'element.add',tab:state.tab,element});
+   state.selected={kind:'element',id};render();
+  }
+ });
 });
 $('export-character').addEventListener('click',()=>{
  if(!state.current)return;

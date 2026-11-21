@@ -1,4 +1,4 @@
-# Character Studio and local account prototype (v0.22)
+# Character Studio and local account prototype (v0.23)
 
 ## What starts now
 
@@ -41,6 +41,18 @@ character's last-known revision. The service validates ownership and
 rejects outdated revisions with HTTP 409 instead of overwriting another edit.
 A failed batch is never written to disk. Sheets are persisted separately
 from a character's game data.
+
+## Simplified Edit Mode in v0.23
+
+**A property has no required subvalues.** New properties start with an empty `fields` dictionary; the Subvalues inspector shows `+ Add subvalue` if you want to add typed data. Formula editing, metadata and deletion remain optional.
+
+**A UI element can link several properties.** Select the UI element, check the character properties to expose, then click **Save linked properties**. All of their subvalues are listed below as usable tokens. In text, tooltip, expanded-info or bar caption input, type `{{` to see an autocomplete menu; selecting `{{health.current}}` inserts the reference. The linked property name is not a mandatory “main” property, and an element can exist with no linked property.
+
+**Display features must be added explicitly.** New UI elements have no HP bar, tooltip, extra description or comparison field. Use **+ Add feature** to add a Text block, Progress bar, Tooltip, Expandable information or Button. Each feature reveals only its own fields. Reorder features with arrows or remove them with ×. A progress bar asks for *Current value* and *Maximum value* only because it needs both for a ratio. Linked properties may be reused in different features.
+
+**No calculation dependencies are created by UI links.** The UI keeps a property-ID → displayed-cards reverse index, and only refreshes cards when linked property values actually change. Merely evaluating, invalidating or reading values does not cause a UI redraw. Sheet layout editing continues to be separate from Engine state mutations.
+
+Property creation, UI-element creation, tab creation/renaming, subvalue creation, metadata, deletion confirmation and character renaming now use styled forms/dialogs rather than browser prompts. Inspector labels have contextual help via hover/focus ? icons. Legacy elements saved in earlier versions still render, while new elements use the modular feature interface.
 
 ## Local account and password storage — not public production auth
 

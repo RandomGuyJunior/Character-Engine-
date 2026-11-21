@@ -1,4 +1,4 @@
-# Developer API reference (v0.22)
+# Developer API reference (v0.23)
 
 This guide documents the **current repository source**, not the older v0.3 release ZIP. The character, hierarchy and Encounter APIs live in `src/engine.ts`, `src/containers.ts`, `src/encounter.ts`, `src/presentation.ts`, and `src/library.ts`. The generic composition/editor APIs live in `src/visual-composition.ts`, `src/visual-dom.ts`, and `src/visual-editor.ts`. Core game contracts are in [`src/types.ts`](../src/types.ts); visual contracts are defined in their respective visual modules. Generic composition, DOM and editor modules are also re-exported by `src/index.ts`; the legacy shape-specific `VisualRuntime` remains importable by its own module path.
 
@@ -363,6 +363,16 @@ The server accepts bounded declarative mutation commands, including `property.ad
 The Presentation runtime now implements `addTab({id,title,elements:[]})`, `renameTab(id,title)` and `removeTab(id)` (only empty tabs; at least one remains) alongside existing element authoring. The browser editor can author arbitrary field names/subvalues, typed JSON values and formula ASTs; element properties include optional tooltips and expanded details. Untrusted raw HTML/CSS/SVG and arbitrary code are not accepted by this editor.
 
 **Do not deploy the local login/data service publicly.** Missing: hardened production identity integration, a transactional database, backup/recovery, distributed sessions/concurrency, browser E2E and accessibility certification. The local workflow is a functionality preview.
+
+## Linked UI projections and modular display features (v0.23)
+
+The account Character Studio stores a `props.linkedProperties:string[]` list on new presentation elements. A UI element can link zero, one or many *property IDs*; this is a display-only reference mechanism, not a formula dependency. The optional `props.features` list determines which controls are shown and in which order: `text`, `bar`, `tooltip`, `expand`, `button`.
+
+`web/sheet-features.mjs` provides `linkedProperties`, `elementFeatures`, `fieldSuggestions`, `interpolate`, `valueForLinkedPath`, `addFeature`, `removeFeature` and `isChangedValue`. It resolves `{{propertyId.fieldId}}` **only if the property ID is linked**; otherwise it displays an unavailable marker. Progress bars require two explicitly chosen linked numeric fields. Tooltips, expanded information, text and buttons are configured independently and are absent until added.
+
+The browser builds a reverse index of linked property IDs for visible cards. On Engine notifications it filters for `kind==='value'` and a different `old` and `value`; it then refreshes only the affected cards. `Presentation.engineChanged` likewise skips unchanged value notifications. **No UI element enters the Engine's computational dependency graph.** Adding/removing a UI element and changing the layout does not alter a character's formulas or property ownership.
+
+Properties created in the v0.23 editor have `fields:{}`; subvalues are added through `Engine.addField`. The creation, rename and confirmation dialogs collect related inputs together without relying on `prompt()` or `confirm()` for the new workflow. Existing legacy `ElementSpec.bind` and `bindings` remain supported.
 
 ## Documentation maintenance
 

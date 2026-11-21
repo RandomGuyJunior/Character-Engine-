@@ -329,6 +329,7 @@ export class Encounter {
     }
     return a.sequence < b.sequence;
   }
+  // -- Actor and character-group ownership --
   addCharacter(id: string, engine: Engine) {
     name(id, 'character ID');
     if (this.#characterStore.has(id)) {
@@ -409,6 +410,7 @@ export class Encounter {
     }
     return false;
   }
+  // -- Declarative action definitions and target eligibility --
   registerAction(input: EncounterAction) {
     validateAction(input);
     if (this.#actionStore.has(input.id)) {
@@ -492,6 +494,7 @@ export class Encounter {
     }
     return action;
   }
+  // -- Operation setup, revisions and queue admission --
   begin(input: EncounterInput): EncounterOperation {
     this.action(input.definition);
     this.actor(input.source);
@@ -834,6 +837,7 @@ export class Encounter {
    * The initial scan prevents known incompatible handlers from running after
    * earlier stage effects. New handlers are checked at execution as well.
    */
+  // -- Synchronous whole-action coordination (no player decisions) --
   private executeAtomic(op: EncounterOperation, action: EncounterAction): void {
     const sequenceBefore = this.sequence,
       originalPayload = structuredClone(op.payload);
@@ -913,6 +917,7 @@ export class Encounter {
     op.applied = false;
   }
   /** An action-specific scheduler filter. A false filter keeps the operation queued. */
+  // -- Priority, eligibility and reaction boundaries --
   private queueEligible(op: EncounterOperation): boolean {
     const def = this.action(op.definition);
     if (!def.queueWhen && !this.queueFilters.size) {
@@ -998,6 +1003,7 @@ export class Encounter {
     }
     return [];
   }
+  // -- Resumable operation execution and decisions --
   run(maxSteps = 10000): EncounterResult {
     if (this.running) {
       throw Error('Encounter scheduler reentry');
@@ -1195,6 +1201,7 @@ export class Encounter {
     op.state = 'suspended';
     this.queue.push(op);
   }
+  // -- Encounter snapshot export and restore --
   exportSession(): EncounterSnapshot {
     if (this.running) {
       throw Error('Cannot save an executing encounter');

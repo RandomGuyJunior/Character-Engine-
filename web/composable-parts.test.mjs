@@ -118,3 +118,16 @@ test('existing feature-list element upgrades without dropping original data',()=
  assert.doesNotThrow(()=>validateParts(updated));
  assert.equal(old.props.parts,undefined,'source remains untouched');
 });
+
+test('validate UI drop policy only accepts safe presentation references',()=>{
+ const x=spec();x.props.dropTargetEnabled=true;
+ x.props.dropWhen={op:'and',args:[
+  {op:'eq',args:[{ref:'drag.type'},{const:'text'}]},
+  {op:'lte',args:[{ref:'container.nextCount'},{const:2}]}
+ ]};
+ assert.doesNotThrow(()=>validateParts(x));
+ x.props.dropWhen={ref:'health.current'};
+ assert.throws(()=>validateParts(x),/Unsupported UI drop reference/);
+ x.props.dropWhen={source:'health.current'};
+ assert.throws(()=>validateParts(x),/only use references, constants and operators/);
+});

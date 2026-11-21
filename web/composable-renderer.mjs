@@ -52,7 +52,9 @@ export function renderPart(part,engine,linked,{onCommand,onOpenDetails}={}){
    const outer=node('div',undefined,'meter'),fill=node('span');
    const percent=typeof current==='number'&&typeof maximum==='number'&&maximum>0?
     Math.max(0,Math.min(100,100*current/maximum)):0;
-   fill.style.width=percent+'%';outer.append(fill);
+   fill.style.width=percent+'%';
+   if(hexColor(part.barColor))fill.style.background=part.barColor;
+   outer.append(fill);
    outer.setAttribute('role','progressbar');
    outer.setAttribute('aria-valuemin','0');outer.setAttribute('aria-valuemax','100');
    outer.setAttribute('aria-valuenow',String(Math.round(percent)));
@@ -109,7 +111,7 @@ export function renderComposedCard(spec,engine,{
  const visibleDisplay=visibleParts(spec,engine,linked,'display');
  const body=node('div',undefined,'composed-body');
  group(visibleDisplay,body,engine,linked,handlers);
- if(!body.children.length&&editing)body.append(node('div','+ Add text, icon, bar, or button','composed-hint'));
+ // Empty display content has no placeholder: expandable-only cards show just the header.
  // A false condition occupies absolutely no row, padding or placeholder.
  if(body.children.length)card.append(body);
  if(!editing&&appearance.header===false&&mode==='none'&&!body.children.length)card.hidden=true;

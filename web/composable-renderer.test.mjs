@@ -6,6 +6,7 @@ class FakeNode{
  constructor(tag,text=''){
   this.tag=tag;this._text=text;this.children=[];this.style={};
   this.dataset={};this.attributes={};this.handlers={};this.className='';
+  this.classList={add:(...names)=>{this.className+=' '+names.join(' ');}};
  }
  set textContent(value){this._text=String(value);this.children=[];}
  get textContent(){return this._text+this.children.map(x=>x.textContent??'').join('');}

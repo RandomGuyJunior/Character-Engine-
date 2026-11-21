@@ -943,14 +943,19 @@ export class Engine {
     validatePayload(payload,op.state==='setup'?undefined:this.#definitionsStore.get(op.definition)?.payloadSchema);
     const priorSpeed=op.speed,priorPayload=op.payload;
     const queued=op.state==='ready'||op.state==='suspended';
+    // Payload edits do not disturb the queue unless a configured ordering
+    // field changes. Default Speed/sequence ordering only repairs on Speed.
+    const priorityChanged=this.queueOrder.some(rule=>rule.key==='speed'?
+      !Object.is(priorSpeed,speed):rule.key==='payload'?
+      !Object.is(priorPayload[rule.field!],payload[rule.field!]):false);
     this.recordUndo(()=>{
-      if(queued)this.ready.remove(op);
+      if(queued&&priorityChanged)this.ready.remove(op);
       op.speed=priorSpeed;op.payload=priorPayload;
-      if(queued)this.ready.push(op);
+      if(queued&&priorityChanged)this.ready.push(op);
     });
-    if(queued)this.ready.remove(op);
+    if(queued&&priorityChanged)this.ready.remove(op);
     op.speed=speed;op.payload=payload;
-    if(queued)this.ready.push(op);
+    if(queued&&priorityChanged)this.ready.push(op);
   }
   /** Evaluate one data-defined effect (no user code execution or eval). */
   private effects(op:Operation,owner:string,effects:readonly Effect[]):void{

@@ -745,50 +745,68 @@ function renderElementInspector(host,spec){
  },{multiline:true,rows:10,help:'Advanced JSON for developers. Use the normal feature controls whenever possible.'});
  host.append(advanced);
 }
-$('add-tab').addEventListener('click',async()=>{
- const title=prompt('New tab title','New tab');
- if(title===null)return;
- try{
-  const id='tab_'+crypto.randomUUID().slice(0,8);
-  await mutate({kind:'tab.add',id,title});
-  state.tab=id;render();
- }catch(e){notify(e.message,true);}
+$('add-tab').addEventListener('click',()=>editDialog({
+ title:'Create sheet tab',description:'Add an empty tab. You can place UI elements inside it afterward.',
+ submit:'Create tab',fields:[
+  {key:'id',label:'Tab ID',required:true,value:'tab_'+crypto.randomUUID().slice(0,8),
+   help:'A stable identifier for the tab. It is different from its displayed title.'},
+  {key:'title',label:'Tab title',required:true,value:'New tab',maxLength:100}],
+ onSave:async({id,title})=>{await mutate({kind:'tab.add',id,title});state.tab=id;render();}
+}));
+$('rename-tab').addEventListener('click',()=>{
+ const current=state.presentation.tabs.get(state.tab);if(!current)return;
+ editDialog({title:'Rename sheet tab',description:'Only its display title changes.',
+  fields:[{key:'title',label:'New tab title',required:true,value:current.title,maxLength:100}],
+  onSave:({title})=>mutate({kind:'tab.rename',id:state.tab,title})});
 });
-$('rename-tab').addEventListener('click',async()=>{
- const current=state.presentation.tabs.get(state.tab);
- if(!current)return;
- const title=prompt('Rename tab',current.title);if(title===null)return;
- try{await mutate({kind:'tab.rename',id:state.tab,title});}catch(e){notify(e.message,true);}
+$('remove-tab').addEventListener('click',()=>{
+ const current=state.presentation.tabs.get(state.tab);if(!current)return;
+ confirmDialog('Remove '+current.title+'? Only empty tabs may be removed.',async()=>{
+  await mutate({kind:'tab.remove',id:state.tab});
+  state.tab=state.presentation.tabs.keys().next().value;render();
+ });
 });
-$('remove-tab').addEventListener('click',async()=>{
- const current=state.presentation.tabs.get(state.tab);
- if(!current)return;
- if(!confirm('Remove tab "'+current.title+'"? It must be empty first.'))return;
- try{await mutate({kind:'tab.remove',id:state.tab});state.tab='overview';render();}
- catch(e){notify(e.message,true);}
+$('add-property').addEventListener('click',()=>{
+ const currentParent=state.selected?.kind==='property'?state.selected.id:'';
+ editDialog({
+  title:'Create property',description:'Properties start empty. Add subvalues only when you need them.',
+  submit:'Create property',fields:[
+   {key:'id',label:'Unique property ID',required:true,placeholder:'e.g. strength or equipment.sword',
+    help:'A unique identifier inside this character. It is used to link UI elements and formulas.'},
+   {key:'name',label:'Display name',required:true,placeholder:'e.g. Strength',
+    help:'Friendly name shown in the character property explorer.'},
+   {key:'parent',label:'Parent (optional)',type:'select',value:currentParent,
+    options:[['','None (root)'],...state.engine.propertyIds().map(x=>[x,state.engine.getPropertyName(x)??x])],
+    help:'Optional grouping under another property. It does not change computational dependencies.'}
+  ],
+  onSave:async({id,name,parent})=>{
+   await mutate({kind:'property.add',property:{id,name,...(parent?{parent}:{}),fields:{}}});
+   state.selected={kind:'property',id};render();
+  }
+ });
 });
-$('add-property').addEventListener('click',async()=>{
- try{
-  const id=prompt('Unique property ID, e.g. might or inventory.sword');
-  if(id===null)return;
-  const name=prompt('Property name',id);
-  if(name===null)return;
-  const parent=state.selected?.kind==='property'?state.selected.id:undefined;
-  await mutate({kind:'property.add',property:{id,name,parent,fields:{value:{type:'number',value:0}}}});
-  state.selected={kind:'property',id};render();
- }catch(e){notify(e.message,true);}
-});
-$('add-element').addEventListener('click',async()=>{
- try{
-  const id='ui_'+crypto.randomUUID().slice(0,8);
-  const prop=state.selected?.kind==='property'?state.engine.require(state.selected.id):undefined;
-  const field=prop?Object.keys(prop.fields)[0]:undefined;
-  const spec={id,type:field?'stat':'text',text:prop?.name??'New UI element',
-   ...(field?{bind:{property:prop.id,field}}:{}),
-   grid:{span:1},props:{tooltip:'',description:'',details:'',expandable:true,displayOrder:['label','value','description','bar','details']}};
-  await mutate({kind:'element.add',tab:state.tab,element:spec});
-  state.selected={kind:'element',id};render();
- }catch(e){notify(e.message,true);}
+$('add-element').addEventListener('click',()=>{
+ const selectedProp=state.selected?.kind==='property'?state.selected.id:'';
+ editDialog({
+  title:'Create UI element',
+  description:'An element displays data from linked character properties. Choose its features afterward.',
+  submit:'Create UI element',fields:[
+   {key:'id',label:'UI element ID',required:true,value:'ui_'+crypto.randomUUID().slice(0,8),
+    help:'Stable identifier for this display element. It does not create a character property.'},
+   {key:'name',label:'Name',required:true,value:'New element',
+    help:'The name of this UI element in Edit Mode. Add a Text feature to display text on the sheet.'},
+   {key:'property',label:'Start linked to (optional)',type:'select',value:selectedProp,
+    options:[['','No initial link'],...state.engine.propertyIds().map(id=>
+     [id,state.engine.getPropertyName(id)??id])],
+    help:'You can select several linked properties in the inspector after creating this element.'}
+  ],
+  onSave:async({id,name,property})=>{
+   const element={id,type:'text',text:name,grid:{span:1},
+    props:{linkedProperties:property?[property]:[],features:[]}};
+   await mutate({kind:'element.add',tab:state.tab,element});
+   state.selected={kind:'element',id};render();
+  }
+ });
 });
 $('export-character').addEventListener('click',()=>{
  if(!state.current)return;

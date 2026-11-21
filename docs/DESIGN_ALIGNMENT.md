@@ -1,6 +1,11 @@
-# Ajourney Character Engine — design alignment (v0.24)
+# Ajourney Character Engine — design alignment (v0.25)
 
 This is the current implementation-to-design map. The design is based on our character-engine discussions and checked against the repository source and tests. **Do not treat a planned capability as implemented.** Ajourney's game rules are one consumer of a game-agnostic engine, not its hardcoded schema.
+
+## Editor ergonomics and identity (v0.25)
+
+New property and UI element IDs are generated rather than exposed as required creation inputs. A property is given a datatype and a primary value, with optional subvalues. Text suggestions use readable linked-property name aliases while Engine formulas use stable identifiers. Search-and-chip linking improves large character property lists; single-field edits commit on blur/change; owner-backed deletion requires deliberate confirmation and revision verification. The card palette now defaults to bronze and progress bars have a visible track.
+
 
 ## Architectural commitments
 

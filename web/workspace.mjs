@@ -5,6 +5,7 @@ import {PART_KINDS,PART_PLACEMENTS,DISPLAY_MODES,CONDITIONAL_OPERATORS,displayPa
 import {renderComposedCard,renderFocusedContent} from './composable-renderer.mjs';
 import {compileFormula,parseAuthoredValue,resolveFormulaReference} from './formula-language.mjs';
 import {FormulaSuggestionIndex} from './formula-index.mjs';
+import {formatFormula} from './formula-display.mjs';
 
 const $=id=>document.getElementById(id);
 const state={user:null,characters:[],current:null,engine:null,presentation:null,
@@ -825,24 +826,8 @@ function jsonValue(type,value){
  if(type==='json')return JSON.parse(value);
  return value;
 }
-function formulaPreview(formula,engine){
- // For existing formulas preserve the original AST; editing the visible friendly
- // expression starts a new formula. Never guess a lossy reverse conversion.
- if(!formula)return '';
- if('const' in formula)return JSON.stringify(formula.const);
- if('ref' in formula){
-  const index=formula.ref.lastIndexOf('.'),id=formula.ref.slice(0,index),field=formula.ref.slice(index+1);
-  if(engine.hasProperty(id))
-   return state.formulaIndex.formatReference(id,field);
-  return formula.ref;
- }
- const ops={add:'+',sub:'-',mul:'*',div:'/',eq:'==',ne:'!=',lt:'<',lte:'<=',gt:'>',gte:'>=',and:'&&',or:'||'};
- if(formula.op in ops&&formula.args?.length===2)
-  return '('+formulaPreview(formula.args[0],engine)+' '+ops[formula.op]+' '+formulaPreview(formula.args[1],engine)+')';
- if(formula.op==='neg')return '-('+formulaPreview(formula.args[0],engine)+')';
- if(formula.op==='not')return '!('+formulaPreview(formula.args[0],engine)+')';
- return formula.op+'('+(formula.args??[]).map(x=>formulaPreview(x,engine)).join(', ')+')';
-}
+// The editor delegates AST formatting to a pure, independently tested module.
+const formulaPreview=(formula,engine)=>formatFormula(formula,engine,state.formulaIndex);
 function containerConfiguration(){
  const saved=state.current?.containerConfig;
  return saved?structuredClone(saved):{version:1,aggregates:[],constraints:[]};

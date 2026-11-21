@@ -30,26 +30,49 @@ export type ElementView = {
   children:string[];members?:string[];grid?:ElementSpec['grid'];
 };
 export type UIChange = {id:string;reason:'data'|'theme'|'layout'|'interaction'|'structure';view:ElementView};
-const sameDisplayValue=(a:unknown,b:unknown):boolean=>{
- if(Object.is(a,b))return true;
- if(a===null||b===null||typeof a!=='object'||typeof b!=='object')return false;
- if(Array.isArray(a)!==Array.isArray(b))return false;
- if(Array.isArray(a)){
-  const lhs=a as unknown[],rhs=b as unknown[];
-  return lhs.length===rhs.length&&lhs.every((v,i)=>sameDisplayValue(v,rhs[i]));
- }
- const lhs=a as Record<string,unknown>,rhs=b as Record<string,unknown>;
- const keys=Object.keys(lhs);
- return keys.length===Object.keys(rhs).length&&
-  keys.every(k=>Object.prototype.hasOwnProperty.call(rhs,k)&&sameDisplayValue(lhs[k],rhs[k]));
+/** Compare rendered values, including JSON records, without comparing object identities. */
+const sameDisplayValue = (left: unknown, right: unknown): boolean => {
+  if (Object.is(left, right)) return true;
+  if (left === null || right === null ||
+      typeof left !== 'object' || typeof right !== 'object') return false;
+
+  if (Array.isArray(left) !== Array.isArray(right)) return false;
+  if (Array.isArray(left)) {
+    const rightArray = right as unknown[];
+    return left.length === rightArray.length &&
+      left.every((value, index) => sameDisplayValue(value, rightArray[index]));
+  }
+
+  const leftRecord = left as Record<string, unknown>;
+  const rightRecord = right as Record<string, unknown>;
+  const keys = Object.keys(leftRecord);
+  return keys.length === Object.keys(rightRecord).length &&
+    keys.every(key =>
+      Object.prototype.hasOwnProperty.call(rightRecord, key) &&
+      sameDisplayValue(leftRecord[key], rightRecord[key])
+    );
 };
-const key=(p:string,f:string)=>`${p}.${f}`;
-const compare=(a:unknown,op:string,b:unknown):boolean=>{switch(op){case'eq':return Object.is(a,b);case'ne':return !Object.is(a,b);
-  case'lt':return typeof a==='number'&&typeof b==='number'&&a<b;
-  case'lte':return typeof a==='number'&&typeof b==='number'&&a<=b;
-  case'gt':return typeof a==='number'&&typeof b==='number'&&a>b;
-  case'gte':return typeof a==='number'&&typeof b==='number'&&a>=b;
-  case'truthy':return Boolean(a);case'exists':return a!==undefined&&a!==null;default:return false;}};
+
+const key = (property: string, field: string) => `${property}.${field}`;
+
+/** Comparisons in UI conditions are distinct from arithmetic Engine formulas. */
+const compare = (left: unknown, operator: string, right: unknown): boolean => {
+  switch (operator) {
+    case 'eq': return Object.is(left, right);
+    case 'ne': return !Object.is(left, right);
+    case 'lt':
+      return typeof left === 'number' && typeof right === 'number' && left < right;
+    case 'lte':
+      return typeof left === 'number' && typeof right === 'number' && left <= right;
+    case 'gt':
+      return typeof left === 'number' && typeof right === 'number' && left > right;
+    case 'gte':
+      return typeof left === 'number' && typeof right === 'number' && left >= right;
+    case 'truthy': return Boolean(left);
+    case 'exists': return left !== undefined && left !== null;
+    default: return false;
+  }
+};
 
 /** Layout can show the same property multiple times and can reference a property via a live slot ID. */
 export class Presentation {

@@ -29,3 +29,4 @@ jobs:
       - run: npm run benchmark:containers
       - run: npm run benchmark:conditions
       - run: node scripts/check-docs.mjs
+      - run: npm run check:style

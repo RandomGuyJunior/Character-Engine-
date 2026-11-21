@@ -16,7 +16,8 @@ export function resolveFormulaReference(reference,engine){
  const field=quoted?(quoted[2]??'value'):dot<0?'value':reference.slice(dot+1);
  // An explicit stable ID must always resolve to that property even when a
  // different property's display name collides with it.
- if(engine.hasProperty(name)&&Object.hasOwn(engine.require(name).fields,field))
+ if((typeof engine.hasProperty==='function'?engine.hasProperty(name):engine.propertyIds().includes(name))&&
+    Object.hasOwn(engine.require(name).fields,field))
   return name+'.'+field;
  const candidates=[];
  for(const id of engine.propertyIds()){

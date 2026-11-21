@@ -4,7 +4,7 @@ import {Engine} from '../dist/src/engine.js';
 import {Presentation} from '../dist/src/presentation.js';
 import {PART_KINDS,PART_PLACEMENTS,DISPLAY_MODES,CONDITIONAL_OPERATORS,
  displayParts,displayMode,partConditionMatches,visibleParts,effectiveDetailMode,
- newPart,movePart,validateParts} from './composable-parts.mjs';
+ newPart,movePart,validateParts,upgradeLegacyElement} from './composable-parts.mjs';
 function example(){
  const engine=new Engine();
  engine.addMany([
@@ -99,4 +99,22 @@ test('Presentation persists per-tab columns independently of Engine values',()=>
  assert.throws(()=>ui.setTabColumns('main',4),/columns must be/);
  assert.equal(engine.revision,before);
  ui.dispose();
+});
+
+test('existing feature-list element upgrades without dropping original data',()=>{
+ const old={id:'legacy',type:'resource',text:'Hit Points',
+  bind:{property:'health',field:'current'},bindings:{maximum:{property:'health',field:'maximum'}},
+  props:{features:['text','bar','tooltip','expand','button'],
+   textContent:'HP {{health.current}}',tooltip:'Hover info',
+   expandText:'History',buttonLabel:'Use',buttonAction:'command'}
+ };
+ const updated=upgradeLegacyElement(old);
+ assert.deepEqual(updated.props.linkedProperties,['health']);
+ assert.deepEqual(updated.props.features,old.props.features,'old props remain available');
+ assert.equal(updated.props.detailMode,'expand');
+ assert.deepEqual(updated.props.parts.map(p=>p.kind),['text','bar','text','button']);
+ assert.equal(updated.props.parts[1].maximum,'health.maximum');
+ assert.equal(updated.props.tooltip,'Hover info');
+ assert.doesNotThrow(()=>validateParts(updated));
+ assert.equal(old.props.parts,undefined,'source remains untouched');
 });

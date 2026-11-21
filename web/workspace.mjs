@@ -962,7 +962,9 @@ function editPartDialog(spec,part,options){
  if(part.kind==='bar')fields.push(
   {key:'current',label:'Current / HP value',type:'select',value:part.current??'',options:[['','Choose...'],...options]},
   {key:'maximum',label:'Maximum / Max HP',type:'select',value:part.maximum??'',options:[['','Choose...'],...options]},
-  {key:'label',label:'Bar caption (optional)',value:part.label??'',variables:linked});
+  {key:'label',label:'Bar caption (optional)',value:part.label??'',variables:linked},
+   {key:'barColor',label:'Bar fill color',value:part.barColor??'',colorPicker:true,
+    colorFallback:'#c4864d',help:'Color of the filled portion of the HP bar.'});
  fields.push(
   {key:'span',label:'Component width',type:'select',value:String(part.span??3),
    options:[['1','One inner column'],['2','Two inner columns'],['3','Full width']]},
@@ -1002,6 +1004,8 @@ function editPartDialog(spec,part,options){
    if(part.kind==='icon')edited.symbol=values.symbol;
    if(part.kind==='bar'){
     edited.current=values.current;edited.maximum=values.maximum;edited.label=values.label;
+    if(values.barColor&&!hexColor(values.barColor))throw Error('Invalid bar color');
+    edited.barColor=values.barColor;
    }
    if(part.kind==='button')edited.action=values.action;
    if(values.conditionPath){

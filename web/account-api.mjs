@@ -86,6 +86,7 @@ const applyMutation=(engine,presentation,mutation)=>{
  case 'element.update':safeId(mutation.element?.id);validateParts(mutation.element);presentation.updateElement(mutation.element);break;
  case 'element.remove':presentation.removeElement(safeId(mutation.id));break;
  case 'element.move':presentation.moveElement(safeId(mutation.id),safeId(mutation.tab),mutation.index);break;
+ case 'element.nest':presentation.nestElement(safeId(mutation.id),safeId(mutation.parent),mutation.index);break;
  default:throw Error('Unsupported editing command');
  }
 };

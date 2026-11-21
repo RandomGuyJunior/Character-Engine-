@@ -24,7 +24,7 @@ export function ruleFingerprint(rule: EncounterAction): string {
   return `fnv64:${hash.toString(16).padStart(16, '0')}`;
 }
 
-function assertAtomicEffects(effects: readonly Effect[]): void {
+export function assertAtomicEffects(effects: readonly Effect[]): void {
   for (const effect of effects) {
     if (['decision', 'submit', 'submitTargets', 'cancel'].includes(effect.kind)) {
       throw Error('Atomic action cannot contain scheduler control effect: ' + effect.kind);

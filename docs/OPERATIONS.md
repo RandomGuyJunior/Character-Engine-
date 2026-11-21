@@ -8,6 +8,30 @@ A **response group** is a trigger specified by the action, not an operation type
 
 The **Encounter** owns the queue whenever several actor Engines participate. All pending operations from those actors—whether submitted manually, by another operation, or by a character event—must be scheduled by that Encounter. One actor must not maintain a second independently running queue.
 
+## Scheduler priority checks and reactive eligibility
+
+Operations remain in a binary max-heap ordered by the configured priority
+rules (Speed descending, creation order ascending by default). A new reaction
+does **not** automatically interrupt its triggering operation: at the next
+handler boundary, only a newly queued operation that ranks above the current
+one can preempt. A lower-Speed child waits until its faster parent has
+finished; equal-Speed children also wait because the parent was created first.
+
+For standalone Engine operations, the scheduler uses an O(1) heap peek
+only when another operation was submitted during a handler. A queued Speed
+revision repairs the heap; unchanged Speed and unrelated payload edits do
+not remove/reinsert queue entries. If a custom ordering rule uses a payload
+field, editing that field does repair priority.
+
+For Encounter, the same O(1) peek skips eligibility scans when the highest
+queued priority cannot outrank the active operation. Full eligibility checks
+occur after newly submitted operations or, **only when blocked operations
+were observed**, committed character changes that may unblock them. This
+exception preserves dynamic `queueWhen` and queue-filter semantics: a
+lower-Speed action can make an existing higher-Speed action eligible.
+Ordinary handler boundaries, with no new queue entry and no relevant
+committed change, do not scan or reorder the queue.
+
 ## Core execution lifecycle
 
 1. Action begins: `encounter.begin(input)` creates one named operation in `setup` state.

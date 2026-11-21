@@ -19,7 +19,7 @@ The same value input accepts a typed literal or a safe formula. Examples:
 - `21` — stored number.
 - `endurance + level * 4` — calculated number.
 - `mana.current` — another property's subvalue.
-- `\`Hit Points\` + 5` — property names containing spaces (backticks).
+- `` `Hit Points` + 5 `` — property names containing spaces (backticks).
 - `max(0, mana.current - 3)` — supported functions.
 - `=21` — force a constant expression rather than a stored value.
 

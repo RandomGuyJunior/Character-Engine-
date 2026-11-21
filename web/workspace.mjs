@@ -616,47 +616,134 @@ function splitPath(path){
 function updateElement(spec,patch){return mutate({kind:'element.update',element:{...structuredClone(spec),...patch}});}
 function updateProps(spec,partial){return updateElement(spec,{props:{...spec.props,...partial}});}
 function renderElementInspector(host,spec){
+ const props=spec.props??{},linked=linkedProperties(spec),features=elementFeatures(spec);
  host.append(el('div','UI ELEMENT · '+spec.id,'eyebrow'),el('h3',spec.text??spec.id));
- appendErrorSafe(host,'Text / label',spec.text??'',text=>updateElement(spec,{text}));
- host.append(selectField('Element type',
-  ['stat','resource','section','text','collection'].map(x=>[x,x]),
-  spec.type, type=>updateElement(spec,{type})));
- host.append(selectField('Main property and subvalue',elementFieldOptions(),dataPath(spec.bind)??'',v=>updateElement(spec,{bind:v?splitPath(v):undefined})));
- host.append(selectField('Maximum / comparison value',elementFieldOptions(),
-  dataPath(spec.bindings?.maximum)??'',v=>updateElement(spec,{
-   bindings:{...spec.bindings,...(v?{maximum:splitPath(v)}:{maximum:undefined})}
-  })));
- appendErrorSafe(host,'Tooltip (hover/focus)',spec.props?.tooltip??'',tooltip=>updateProps(spec,{tooltip}));
- appendErrorSafe(host,'Description',spec.props?.description??'',description=>updateProps(spec,{description}),{multiline:true,rows:2});
- appendErrorSafe(host,'Expanded details',spec.props?.details??'',details=>updateProps(spec,{details}),{multiline:true,rows:2});
- appendErrorSafe(host,'Display order (comma-separated)',(spec.props?.displayOrder??['label','value','bar','description','details']).join(', '),
-  value=>updateProps(spec,{displayOrder:value.split(',').map(x=>x.trim()).filter(Boolean)}));
- host.append(selectField('Click to expand details',[['false','No'],['true','Yes']],
-  String(Boolean(spec.props?.expandable)),v=>updateProps(spec,{expandable:v==='true'})));
- host.append(selectField('Width',[['1','One column'],['2','Two columns']],
-  String(spec.grid?.span??1),v=>updateElement(spec,{grid:{...spec.grid,span:Number(v)}})));
- appendErrorSafe(host,'Icon',spec.icon??'',icon=>updateElement(spec,{icon}));
- appendErrorSafe(host,'Text template',spec.textTemplate??'',textTemplate=>updateElement(spec,{textTemplate}));
- appendErrorSafe(host,'Display priority',String(spec.order??0),v=>updateElement(spec,{order:jsonValue('number',v)}));
- host.append(el('h3','Position & actions'));
- const controls=el('div',null,'button-row');
- const tab=state.presentation.tabs.get(state.tab);
- const index=tab?.elements.indexOf(spec.id)??-1;
- controls.append(inspectorButton('↑ Up',()=>mutate({kind:'element.move',id:spec.id,tab:state.tab,index:Math.max(0,index-1)})));
- controls.append(inspectorButton('↓ Down',()=>mutate({kind:'element.move',id:spec.id,tab:state.tab,index:index+1})));
- controls.append(inspectorButton('Delete',async()=>{
-  if(confirm('Remove UI element '+spec.id+'? Its underlying character property will remain.')){
-   await mutate({kind:'element.remove',id:spec.id});state.selected=null;render();
+ host.append(el('p','This element displays linked character properties. Its display features do not change the Engine calculation graph.','hint'));
+ appendErrorSafe(host,'Element name',spec.text??'',text=>updateElement(spec,{text}),
+  {help:'A display label that identifies this UI element. It is not a character property.'});
+ const linkedHeading=el('div',null,'section-heading');
+ linkedHeading.append(helpLabel('Linked properties',
+  'Select one or more character properties. Their subvalues become available in the variable suggestions below. A UI link only reads their values; it does not create a calculation dependency.'));
+ host.append(linkedHeading);
+ const list=el('div',null,'linked-list');
+ const selected=new Set(linked);
+ const propertyIds=state.engine.propertyIds();
+ for(const id of propertyIds){
+  const property=state.engine.require(id);
+  const label=el('label'),check=el('input');
+  check.type='checkbox';check.checked=selected.has(id);check.value=id;
+  check.addEventListener('change',()=>{if(check.checked)selected.add(id);else selected.delete(id);});
+  label.append(check,el('span',(property.name??id)+' ('+id+')'));list.append(label);
+ }
+ if(!propertyIds.length)list.append(el('p','No properties yet. Create one using + Add in the left panel.','hint'));
+ host.append(list,inspectorButton('Save linked properties',()=>updateElement(spec,{
+  bind:undefined,bindings:undefined,
+  props:{...props,linkedProperties:[...selected]}
+ }),'accent'));
+ const suggestions=fieldSuggestions(state.engine,linked);
+ if(suggestions.length){
+  const details=el('details'),summary=el('summary','Available variables ('+suggestions.length+')');
+  summary.title='Insert these into feature text as {{propertyId.subvalueId}}, or type {{ to get suggestions.';
+  details.append(summary);
+  const variableList=el('div',null,'linked-fields');
+  for(const x of suggestions.slice(0,150)){
+   const line=el('div');
+   const code=el('code','{{'+x.path+'}}');
+   code.title=x.label+' = '+pretty(x.value);
+   line.append(code,el('small','  '+pretty(x.value)));
+   variableList.append(line);
   }
- },'danger'));host.append(controls);
- host.append(el('h3','Advanced configuration'));
- host.append(el('p','Edit any supported layout option here: visibility rules, collections, child elements, commands, styles and other bindings.','hint'));
- appendErrorSafe(host,'Complete element JSON',JSON.stringify(spec,null,2),
-  value=>{
-   const element=JSON.parse(value);
-   if(element.id!==spec.id)throw Error('The UI element ID cannot be changed here');
-   return mutate({kind:'element.update',element});
-  },{multiline:true,rows:12});
+  details.append(variableList);host.append(details);
+ }
+ host.append(el('h3','Display features'));
+ host.append(el('p','Only added features appear on this element. Add, remove, and reorder them to control what is displayed and where.','hint'));
+ const missing=Object.entries(FEATURES).filter(([key])=>!features.includes(key));
+ if(missing.length){
+  const addRow=el('div',null,'feature-add-row'),dropdown=el('select');
+  for(const [key,entry] of missing){const o=el('option',entry.label);o.value=key;dropdown.append(o);}
+  addRow.append(dropdown,inspectorButton('+ Add feature',()=>mutate({
+   kind:'element.update',element:addFeature(spec,dropdown.value)
+  }),'accent'));
+  host.append(addRow);
+ }else host.append(el('p','All available features have been added.','hint'));
+ if(!features.length)host.append(el('div','No features yet. Use + Add feature above.','empty-subvalues'));
+ const options=suggestions.map(x=>[x.path,x.path+' · '+pretty(x.value)]);
+ for(const [index,feature] of features.entries()){
+  const entry=FEATURES[feature],section=el('section',null,'feature-section'),head=el('div',null,'feature-head');
+  head.append(helpLabel(entry.label,entry.help));
+  const controls=el('div',null,'feature-controls');
+  const reorder=(delta)=>{
+   const moved=[...features],next=index+delta;
+   if(next<0||next>=moved.length)return;
+   [moved[index],moved[next]]=[moved[next],moved[index]];
+   return updateProps(spec,{features:moved});
+  };
+  controls.append(inspectorButton('↑',()=>reorder(-1)),inspectorButton('↓',()=>reorder(1)),
+   inspectorButton('×',()=>mutate({kind:'element.update',element:removeFeature(spec,feature)}),'danger'));
+  head.append(controls);section.append(head);
+  if(feature==='text'){
+   appendErrorSafe(section,'Text content',props.textContent??'',textContent=>updateProps(spec,{textContent}),
+    {multiline:true,rows:3,variables:linked,
+     help:'Type ordinary text. Insert subvalues with {{propertyId.subvalueId}}; type {{ for variable suggestions.'});
+  }
+  if(feature==='bar'){
+   section.append(selectField('Current value',[['','Select value'],...options],props.barCurrent??'',
+    barCurrent=>updateProps(spec,{barCurrent}),
+    'The numeric linked subvalue shown by the bar, such as HP current.'));
+   section.append(selectField('Maximum value',[['','Select maximum'],...options],props.barMaximum??'',
+    barMaximum=>updateProps(spec,{barMaximum}),
+    'The linked numeric subvalue representing the full bar, such as maximum HP.'));
+   appendErrorSafe(section,'Bar caption',props.barLabel??'',barLabel=>updateProps(spec,{barLabel}),
+    {variables:linked,help:'Optional text beneath the bar. Insert linked values using {{...}}.'});
+  }
+  if(feature==='tooltip'){
+   appendErrorSafe(section,'Tooltip text',props.tooltip??'',tooltip=>updateProps(spec,{tooltip}),
+    {multiline:true,rows:2,variables:linked,
+     help:'Information shown on hover or keyboard focus. You may insert linked subvalues.'});
+  }
+  if(feature==='expand'){
+   appendErrorSafe(section,'Expanded information',props.expandText??'',expandText=>updateProps(spec,{expandText}),
+    {multiline:true,rows:4,variables:linked,
+     help:'Hidden until the viewer clicks More information. Supports linked variables.'});
+   section.append(selectField('Show all linked subvalues',
+    [['false','No'],['true','Yes']],String(!!props.expandAllFields),
+    value=>updateProps(spec,{expandAllFields:value==='true'}),
+    'Include a list of all current subvalue names and values from the linked properties.'));
+  }
+  if(feature==='button'){
+   appendErrorSafe(section,'Button text',props.buttonLabel??'Action',buttonLabel=>updateProps(spec,{buttonLabel}),
+    {variables:linked,help:'Visible caption on the button; may include linked variables.'});
+   section.append(selectField('On click',
+    [['expand','Toggle expanded information'],['command','Run configured action']],
+    props.buttonAction??'expand',buttonAction=>updateProps(spec,{buttonAction}),
+    'Toggle the details on this card or execute the click action specified in Advanced configuration.'));
+   if(props.buttonAction==='command')
+    section.append(el('p','To run an Engine command, define its commands.click in Advanced configuration. No unconfigured command will run.','hint'));
+  }
+  host.append(section);
+ }
+ host.append(el('h3','Placement'));
+ host.append(selectField('Card width',[['1','One column'],['2','Two columns']],String(spec.grid?.span??1),
+  value=>updateElement(spec,{grid:{...spec.grid,span:Number(value)}}),
+  'How many columns this element occupies in its sheet tab.'));
+ const controls=el('div',null,'button-row'),tab=state.presentation.tabs.get(state.tab);
+ const index=tab?.elements.indexOf(spec.id)??-1;
+ controls.append(inspectorButton('↑ Move up',()=>mutate({kind:'element.move',id:spec.id,tab:state.tab,index:Math.max(0,index-1)})));
+ controls.append(inspectorButton('↓ Move down',()=>mutate({kind:'element.move',id:spec.id,tab:state.tab,index:index+1})));
+ controls.append(inspectorButton('Delete',()=>confirmDialog(
+  'Remove this UI element? Its linked character properties will remain.',
+  async()=>{await mutate({kind:'element.remove',id:spec.id});state.selected=null;render();}),'danger'));
+ host.append(controls);
+ const advanced=el('details'),summary=el('summary','Advanced element configuration');
+ summary.title='Optional raw JSON settings for advanced visibility, child elements, selectors and supported commands.';
+ advanced.append(summary,el('p',
+  'Optional specialist options, such as visibility rules, selectors and commands. Most elements do not need these.','hint'));
+ appendErrorSafe(advanced,'Complete UI element JSON',JSON.stringify(spec,null,2),value=>{
+  const element=JSON.parse(value);
+  if(element.id!==spec.id)throw Error('The element identifier cannot be changed here');
+  return mutate({kind:'element.update',element});
+ },{multiline:true,rows:10,help:'Advanced JSON for developers. Use the normal feature controls whenever possible.'});
+ host.append(advanced);
 }
 $('add-tab').addEventListener('click',async()=>{
  const title=prompt('New tab title','New tab');

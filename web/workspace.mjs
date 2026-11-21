@@ -773,12 +773,21 @@ function renderSheet(){
   const card=makeCard(spec);
   if(state.edit&&spec.props?.draggable!==false)card.draggable=true;
   addNestedCards(spec,card,new Set());host.append(card);state.cardNodes.set(spec.id,card);
-  const linked=Array.isArray(spec.props?.features)||Array.isArray(spec.props?.parts)?linkedProperties(spec):
-   spec.bind&&'property'in spec.bind?[spec.bind.property]:[];
-  for(const propertyId of linked){
-   let set=state.uiLinks.get(propertyId);
-   if(!set)state.uiLinks.set(propertyId,set=new Set());
-   set.add(spec.id);
+  // Index nested cards as well: each child remains independently reactive to
+  // its linked properties even though it no longer appears in the tab root list.
+  const visited=new Set(),stack=[spec];
+  while(stack.length){
+   const current=stack.pop();
+   if(!current||visited.has(current.id))continue;
+   visited.add(current.id);
+   const linked=Array.isArray(current.props?.features)||Array.isArray(current.props?.parts)?
+    linkedProperties(current):current.bind&&'property'in current.bind?[current.bind.property]:[];
+   for(const propertyId of linked){
+    let set=state.uiLinks.get(propertyId);
+    if(!set)state.uiLinks.set(propertyId,set=new Set());
+    set.add(current.id);
+   }
+   for(const child of current.children??[])stack.push(state.presentation.elements.get(child));
   }
  }
  setupSheetDragging(host);

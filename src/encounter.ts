@@ -275,7 +275,13 @@ export class Encounter {
     const speed=change.speed===undefined?op.speed:numeric(change.speed,'Speed');
     const payload=change.payload?{...op.payload,...structuredClone(change.payload)}:op.payload;
     validatePayload(payload,op.state==='setup'?undefined:this.action(op.definition).payloadSchema);
-    const queued=op.state!=='setup';if(queued)this.queue.remove(op);op.speed=speed;op.payload=payload;if(queued)this.queue.push(op);
+    const queued=op.state!=='setup';
+    const priorityChanged=this.order.some(rule=>rule.key==='speed'?
+      !Object.is(op.speed,speed):rule.key==='payload'?
+      !Object.is(op.payload[rule.field!],payload[rule.field!]):false);
+    if(queued&&priorityChanged)this.queue.remove(op);
+    op.speed=speed;op.payload=payload;
+    if(queued&&priorityChanged)this.queue.push(op);
   }
   private evaluate(expr:Expr,op:EncounterOperation,targetId:string,owner:string):Json|undefined{
     const target=this.actor(targetId),source=this.actor(op.source);

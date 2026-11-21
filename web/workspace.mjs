@@ -371,8 +371,19 @@ function render(){
 function renderTabs(){
  const host=$('sheet-tabs');host.replaceChildren();
  for(const tab of state.presentation.tabs.values()){
-  host.append(button(tab.title,()=>{state.tab=tab.id;renderTabs();renderSheet();},
-   'tab'+(tab.id===state.tab?' selected':'')));
+  const tabButton=button(tab.title,()=>{state.tab=tab.id;renderTabs();renderSheet();},
+   'tab'+(tab.id===state.tab?' selected':''));
+  tabButton.title='View this tab. In Edit Mode, drop a UI card here to move it between tabs.';
+  tabButton.addEventListener('dragover',event=>{
+   if(state.edit&&state.drag?.kind==='element'){event.preventDefault();event.dataTransfer.dropEffect='move';}
+  });
+  tabButton.addEventListener('drop',event=>{
+   if(!state.edit||state.drag?.kind!=='element')return;
+   event.preventDefault();
+   const dragged=state.drag.id;state.drag=null;
+   mutate({kind:'element.move',id:dragged,tab:tab.id,index:tab.elements.length});
+  });
+  host.append(tabButton);
  }
 }
 function propertyHierarchy(){
@@ -434,6 +445,7 @@ function refreshCard(id){
  const spec=state.presentation.elements.get(id);
  if(!old||!spec)return;
  const card=makeCard(spec);
+ if(state.edit&&spec.props?.draggable!==false)card.draggable=true;
  addNestedCards(spec,card,new Set());
  old.replaceWith(card);
  state.cardNodes.set(id,card);
@@ -647,6 +659,7 @@ function addNestedCards(spec,card,ancestors){
  const body=el('div',null,'nested-cards');
  for(const child of children){
   const item=makeCard(child);
+  if(state.edit&&child.props?.draggable!==false)item.draggable=true;
   addNestedCards(child,item,next);
   body.append(item);state.cardNodes.set(child.id,item);
  }
@@ -709,7 +722,9 @@ function renderSheet(){
  const ordered=tab.elements.map((id,index)=>({id,index,spec:state.presentation.elements.get(id)}))
   .filter(x=>x.spec&&!nested.has(x.id)).sort((a,b)=>(a.spec.order??a.index)-(b.spec.order??b.index)||a.index-b.index);
  for(const {spec} of ordered){
-  const card=makeCard(spec);addNestedCards(spec,card,new Set());host.append(card);state.cardNodes.set(spec.id,card);
+  const card=makeCard(spec);
+  if(state.edit&&spec.props?.draggable!==false)card.draggable=true;
+  addNestedCards(spec,card,new Set());host.append(card);state.cardNodes.set(spec.id,card);
   const linked=Array.isArray(spec.props?.features)||Array.isArray(spec.props?.parts)?linkedProperties(spec):
    spec.bind&&'property'in spec.bind?[spec.bind.property]:[];
   for(const propertyId of linked){

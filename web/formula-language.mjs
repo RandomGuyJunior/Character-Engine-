@@ -14,10 +14,14 @@ export function resolveFormulaReference(reference,engine){
  const dot=reference.indexOf('.');
  const name=quoted?quoted[1]:dot<0?reference:reference.slice(0,dot);
  const field=quoted?(quoted[2]??'value'):dot<0?'value':reference.slice(dot+1);
+ // An explicit stable ID must always resolve to that property even when a
+ // different property's display name collides with it.
+ if(engine.hasProperty(name)&&Object.hasOwn(engine.require(name).fields,field))
+  return name+'.'+field;
  const candidates=[];
  for(const id of engine.propertyIds()){
   const title=engine.getPropertyName(id);
-  if((id===name||title?.toLowerCase()===name.toLowerCase())&&
+  if(title?.toLowerCase()===name.toLowerCase()&&
     Object.hasOwn(engine.require(id).fields,field))candidates.push(id+'.'+field);
  }
  const paths=[...new Set(candidates)];

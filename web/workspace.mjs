@@ -832,11 +832,8 @@ function formulaPreview(formula,engine){
  if('const' in formula)return JSON.stringify(formula.const);
  if('ref' in formula){
   const index=formula.ref.lastIndexOf('.'),id=formula.ref.slice(0,index),field=formula.ref.slice(index+1);
-  if(engine.hasProperty(id)){
-   const name=engine.getPropertyName(id)??id;
-   const readable=/^[A-Za-z_][A-Za-z_0-9]*$/.test(name)?name:'`'+name.replaceAll('`','')+'`';
-   return readable+(field==='value'?'':'.'+field);
-  }
+  if(engine.hasProperty(id))
+   return state.formulaIndex.formatReference(id,field);
   return formula.ref;
  }
  const ops={add:'+',sub:'-',mul:'*',div:'/',eq:'==',ne:'!=',lt:'<',lte:'<=',gt:'>',gte:'>=',and:'&&',or:'||'};

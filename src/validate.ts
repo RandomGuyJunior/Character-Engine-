@@ -11,39 +11,119 @@ const has=(object:object,name:string)=>Object.prototype.hasOwnProperty.call(obje
 const object=(value:unknown):value is Record<string,unknown>=>!!value&&typeof value==='object'&&!Array.isArray(value);
 const nonempty=(value:unknown):value is string=>typeof value==='string'&&value.length>0;
 
-export function validateJson(value:unknown,label='JSON',maxNodes=100000):asserts value is Json {
-  const seen=new Set<object>(),pending=[value];let nodes=0;
-  while(pending.length){const item=pending.pop();if(++nodes>maxNodes)throw Error(`${label} exceeds JSON size limit`);
-    if(item===null||typeof item==='string'||typeof item==='boolean')continue;
-    if(typeof item==='number'&&Number.isFinite(item))continue;
-    if(!item||typeof item!=='object')throw Error(`${label} contains non-JSON data`);
-    if(seen.has(item))throw Error(`${label} has a cycle or repeated object reference`);
+/** Validate JSON inputs iteratively, so deeply nested input cannot recurse indefinitely. */
+export function validateJson(
+  value: unknown,
+  label = 'JSON',
+  maxNodes = 100000
+): asserts value is Json {
+  const seen = new Set<object>();
+  const pending = [value];
+  let nodes = 0;
+
+  while (pending.length) {
+    const item = pending.pop();
+    if (++nodes > maxNodes) throw Error(`${label} exceeds JSON size limit`);
+
+    if (item === null || typeof item === 'string' || typeof item === 'boolean') {
+      continue;
+    }
+    if (typeof item === 'number' && Number.isFinite(item)) continue;
+    if (!item || typeof item !== 'object') {
+      throw Error(`${label} contains non-JSON data`);
+    }
+    if (seen.has(item)) {
+      throw Error(`${label} has a cycle or repeated object reference`);
+    }
     seen.add(item);
-    if(Array.isArray(item)){pending.push(...item);continue;}
-    const prototype=Object.getPrototypeOf(item);
-    if(prototype!==Object.prototype&&prototype!==null)throw Error(`${label} has an unsupported object prototype`);
-    for(const key of Object.keys(item)){if(key==='__proto__'||key==='constructor'||key==='prototype')throw Error(`${label} has unsafe key`);pending.push((item as Record<string,unknown>)[key]);}
+
+    if (Array.isArray(item)) {
+      pending.push(...item);
+      continue;
+    }
+
+    const prototype = Object.getPrototypeOf(item);
+    if (prototype !== Object.prototype && prototype !== null) {
+      throw Error(`${label} has an unsupported object prototype`);
+    }
+
+    for (const key of Object.keys(item)) {
+      if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
+        throw Error(`${label} has unsafe key`);
+      }
+      pending.push((item as Record<string, unknown>)[key]);
+    }
   }
 }
 
-/** Reject unknown operations, malformed references, and excessive nesting before indexing. */
-export function validateExpr(value:unknown):asserts value is Expr {
-  const stack:[unknown,number][]=[[value,0]];let nodes=0;
-  while(stack.length){const [node,depth]=stack.pop()!;
-    if(++nodes>4096||depth>128)throw Error('Expression exceeds complexity limit');
-    if(!object(node))throw Error('Expression must be an object');
-    const kinds=['const','ref','payload','actor','self','source','target','selection','op'].filter(k=>has(node,k));
-    if(kinds.length!==1)throw Error('Expression needs exactly one expression kind');
-    switch(kinds[0]){
-      case'const':validateJson(node.const,'Expression constant');break;
-      case'selection':{const q=node.selection;if(!object(q)||!nonempty(q.slot)||(q.index!==undefined&&(!Number.isSafeInteger(q.index)||(q.index as number)<0)))throw Error('Invalid selected target reference');break;}
-      case'actor':if(node.actor!=='source'&&node.actor!=='target')throw Error('Invalid actor reference');break;
-      case'ref':case'payload':case'self':case'source':case'target':
-        if(!nonempty(node[kinds[0]]))throw Error(`Invalid ${kinds[0]} reference`);break;
-      case'op':{
-        const bounds=arity[String(node.op)];if(!bounds)throw Error(`Unknown expression operator: ${String(node.op)}`);
-        if(!Array.isArray(node.args)||node.args.length<bounds[0]||node.args.length>bounds[1])throw Error(`Invalid arity for ${String(node.op)}`);
-        for(const arg of node.args)stack.push([arg,depth+1]);break;
+/** Reject unknown expression operators, malformed references, and deeply nested ASTs. */
+export function validateExpr(value: unknown): asserts value is Expr {
+  const stack: [unknown, number][] = [[value, 0]];
+  let nodes = 0;
+
+  while (stack.length) {
+    const [node, depth] = stack.pop()!;
+    if (++nodes > 4096 || depth > 128) {
+      throw Error('Expression exceeds complexity limit');
+    }
+    if (!object(node)) throw Error('Expression must be an object');
+
+    const kinds = [
+      'const', 'ref', 'payload', 'actor', 'self',
+      'source', 'target', 'selection', 'op'
+    ].filter(kind => has(node, kind));
+
+    if (kinds.length !== 1) {
+      throw Error('Expression needs exactly one expression kind');
+    }
+
+    switch (kinds[0]) {
+      case 'const':
+        validateJson(node.const, 'Expression constant');
+        break;
+      case 'selection': {
+        const selection = node.selection;
+        if (
+          !object(selection) ||
+          !nonempty(selection.slot) ||
+          (selection.index !== undefined &&
+            (!Number.isSafeInteger(selection.index) ||
+             (selection.index as number) < 0))
+        ) {
+          throw Error('Invalid selected target reference');
+        }
+        break;
+      }
+      case 'actor':
+        if (node.actor !== 'source' && node.actor !== 'target') {
+          throw Error('Invalid actor reference');
+        }
+        break;
+      case 'ref':
+      case 'payload':
+      case 'self':
+      case 'source':
+      case 'target':
+        if (!nonempty(node[kinds[0]])) {
+          throw Error(`Invalid ${kinds[0]} reference`);
+        }
+        break;
+      case 'op': {
+        const bounds = arity[String(node.op)];
+        if (!bounds) {
+          throw Error(`Unknown expression operator: ${String(node.op)}`);
+        }
+        if (
+          !Array.isArray(node.args) ||
+          node.args.length < bounds[0] ||
+          node.args.length > bounds[1]
+        ) {
+          throw Error(`Invalid arity for ${String(node.op)}`);
+        }
+        for (const argument of node.args) {
+          stack.push([argument, depth + 1]);
+        }
+        break;
       }
     }
   }

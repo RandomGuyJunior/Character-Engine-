@@ -4,11 +4,13 @@ import {FEATURES,linkedProperties,elementFeatures,fieldSuggestions,interpolate,v
 import {PART_KINDS,PART_PLACEMENTS,DISPLAY_MODES,CONDITIONAL_OPERATORS,displayParts,displayMode,effectiveDetailMode,visibleParts,newPart,movePart,hexColor,upgradeLegacyElement} from './composable-parts.mjs';
 import {renderComposedCard,renderFocusedContent} from './composable-renderer.mjs';
 import {compileFormula,parseAuthoredValue,resolveFormulaReference} from './formula-language.mjs';
+import {FormulaSuggestionIndex} from './formula-index.mjs';
 
 const $=id=>document.getElementById(id);
 const state={user:null,characters:[],current:null,engine:null,presentation:null,
  edit:false,tab:'overview',selected:null,expanded:new Set(),authMode:'login',theme:'dark',
- uiLinks:new Map(),cardNodes:new Map(),focusedId:null,drag:null};
+ uiLinks:new Map(),cardNodes:new Map(),focusedId:null,drag:null,
+ formulaIndex:new FormulaSuggestionIndex()};
 const el=(tag,text,cls)=>{
  const node=document.createElement(tag);
  if(text!==undefined&&text!==null)node.textContent=String(text);
@@ -232,16 +234,9 @@ function attachFormulaCompletion(wrap,input){
   const match=/(`[^`]*`(?:\.[\w]*)?|[A-Za-z_][\w.]*)$/.exec(input.value.slice(0,pos));
   if(!match||match[1].length<2||!state.engine){dismiss();return;}
   start=pos-match[1].length;end=pos;
-  const query=match[1].toLowerCase(),all=[];
-  for(const id of state.engine.propertyIds()){
-   const property=state.engine.require(id),name=property.name??id;
-   const alias=/^[A-Za-z_][\w]*$/.test(name)?name:'`'+name.replaceAll('`','')+'`';
-   for(const key of Object.keys(property.fields)){
-    const path=alias+(key==='value'?'':'.'+key);
-    if(path.toLowerCase().startsWith(query))all.push({path,label:name+' / '+key});
-   }
-  }
-  choices=all.slice(0,10);if(!choices.length){dismiss();return;}
+  // Search a precomputed, sorted name/ID index; typing never queries Engine.
+  choices=state.formulaIndex.search(match[1],10);
+  if(!choices.length){dismiss();return;}
   active=0;popup.hidden=false;popup.replaceChildren();
   for(const item of choices){
    const option=el('button',item.path);option.type='button';
@@ -322,10 +317,13 @@ function renderLibrary(){
  if(!state.characters.length)host.append(el('p','No characters yet.','hint'));
 }
 function disposeEngine(){state.presentation?.dispose();state.presentation=null;state.engine=null;}
-function hydrate(record){
+function hydrate(record,mutations=null){
+ const sameCharacter=state.formulaIndex.characterId===record.id;
  disposeEngine();
  state.current=record;
  state.engine=Engine.fromGame(record.game);
+ if(sameCharacter&&Array.isArray(mutations))state.formulaIndex.update(state.engine,mutations);
+ else state.formulaIndex.load(state.engine,record.id);
  state.presentation=new Presentation(state.engine,record.sheet,{id:'studio',tokens:{}});
  if(!record.sheet.tabs.some(t=>t.id===state.tab))state.tab=record.sheet.tabs[0]?.id??'overview';
  // UI cards are read-only projections; recompute only when a *linked*
@@ -354,7 +352,7 @@ async function edit(mutations,other={}){
  try{
   const {character}=await api('characters/'+encodeURIComponent(id),'PATCH',{
    revision:state.current.revision,mutations,...other});
-  hydrate(character);render();
+  hydrate(character,mutations);render();
   return character;
  }catch(e){
   if(e.status===409){const {character}=await api('characters/'+encodeURIComponent(id));hydrate(character);render();}

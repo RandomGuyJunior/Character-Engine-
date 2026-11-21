@@ -56,7 +56,9 @@
      </aside>
      <div class="sheet-pane">
       <div class="sheet-toolbar"><div id="sheet-tabs" class="tab-strip" role="tablist"></div>
-       <div class="sheet-controls"><button id="rename-tab" type="button" hidden>Rename tab</button><button id="remove-tab" type="button" hidden>Remove tab</button><button id="add-tab" type="button" hidden>+ Tab</button><button id="add-element" type="button" hidden>+ UI Element</button></div></div>
+       <div class="sheet-controls"><label class="compact-setting" id="columns-label" hidden>Sheet columns
+        <select id="sheet-columns" aria-label="Sheet columns"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select>
+       </label><button id="rename-tab" type="button" hidden>Rename tab</button><button id="remove-tab" type="button" hidden>Remove tab</button><button id="add-tab" type="button" hidden>+ Tab</button><button id="add-element" type="button" hidden>+ UI Element</button></div></div>
       <div id="sheet-elements" class="sheet-elements"></div>
       <div id="edit-guidance" class="hint" hidden>Select an element, link properties, and add only the display features you need.</div>
      </div>
@@ -86,6 +88,10 @@
     <button id="editor-submit" class="primary" type="submit">Save</button>
    </div>
   </form>
+ </dialog>
+ <dialog id="focus-dialog" class="focus-dialog" aria-labelledby="focus-heading">
+  <div class="focus-top"><h2 id="focus-heading"></h2><button id="focus-close" type="button" aria-label="Close focused element">×</button></div>
+  <div id="focus-content" class="focus-content"></div>
  </dialog>
  <script type="module" src="./web/workspace.mjs"></script>
 </body></html>

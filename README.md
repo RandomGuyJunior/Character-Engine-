@@ -1,4 +1,4 @@
-# Ajourney Character Engine — v0.23
+# Ajourney Character Engine — v0.24
 
 A framework-independent TypeScript prototype for **configurable RPG character state, incremental calculations, events, operations, and presentation**. Game-specific rules (attributes, damage types, Origins, inventory policies) are data, not hardcoded engine types.
 
@@ -45,6 +45,14 @@ The prior [combat demo](web/index.html), [Visual Composer](web/editor.html), and
 **Edit Mode now links each UI element to zero, one or multiple character properties.** The user first selects which properties to expose; only those properties' subvalues are offered in the text editor as `{{propertyId.fieldId}}` variables, with on-type completion after `{{`. UI elements are *display projections*, not Engine dependency-graph nodes. A cached property read or a value written without an actual change does **not** refresh its card: a reverse index dispatches actual changed-value notifications only to elements linked to the changed property.
 
 UI features are opt-in and reorderable: **Text**, **Progress bar** (current and maximum linked numeric fields), **Tooltip**, **Expandable information** and **Button**. Feature settings appear only after a feature is added. UI and property creation use composer-themed dialogs (not browser prompts), with hover/focus help on unfamiliar fields. Newly created properties have **no automatic `value:0` subvalue**; add a field only if required. Previous sheet elements remain compatible.
+
+## Composable character cards and focused details (v0.24)
+
+The Character Studio now supports a UI element made from **many independently configurable parts**, rather than a single flat textbox. You can add repeated **display**, **expanded**, **focused rich**, or **conditionally hidden** textboxes, as well as progress bars, icons, and buttons, and arrange each part within a three-column card. Every part can have its own label, color, border, alignment, and column width/start. A card may have a completely separate colored header and outer border, like the supplied book-item reference.
+
+Configure per-tab **1/2/3 columns**; cards can span one, left+middle, middle+right, or all three columns. Choose exactly one details mode: **inline expansion** (click the card to reveal eligible parts below), **focused popup** (click the card for a larger dialog), or none. A conditionally hidden textbox is omitted entirely when false, including its expansion/focus affordance if no eligible text remains. Existing cards remain readable; the inspector offers an explicit **Convert to composable card** action.
+
+The character list now shows names only, notification toasts automatically dismiss, and textboxes display safe rich emphasis/bullet formatting alongside `{{linked.field}}` variables. See [Character Studio authoring](docs/CHARACTER_STUDIO.md). Public-account security and real-browser E2E are **still open production gates**.
 
 ## Design fidelity and release scope
 

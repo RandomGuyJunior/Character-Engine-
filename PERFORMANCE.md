@@ -7,6 +7,31 @@
 Property linking filters the current character property IDs as the user searches, showing a bounded number of results. Selected links render as removable chips. Alias resolution reads only linked properties and does not establish Engine graph dependencies. An on-blur field save avoids writes for text inputs unchanged from their initial value. These are architectural choices, not independently measured browser throughput; validate with large property counts and many concurrent users before production claims.
 
 
+## Indexed operation queue revision benchmark (2026-11-21)
+
+The operation scheduler now maintains a **heap-entry identity -> position** index.
+Cancellation and queued Speed/payload-priority changes remove entries in
+**O(log R)** rather than an O(R) identity scan, with O(R) additional index
+memory. Normal heap push/pop remain O(log R), though they also update the index.
+The queued operation's Speed and sequence ordering semantics do not change.
+
+`npm run benchmark:heap` runs the old scanning heap and the new indexed heap
+against the **same 8,000-operation / 12,000-priority-revision** workload across
+five independent repeats and checks identical drained ordering. On one
+GitHub Actions Node 22 runner, median priority revision times were:
+
+| Implementation | Median revision time | Relative |
+| --- | ---: | ---: |
+| Linear-search heap | 33.6 ms | 1.0x |
+| Indexed heap | 4.5 ms | 7.47x faster |
+
+This is an **isolated revision-heavy synthetic workload**, not a claim about
+average gameplay, memory/GC, p99 latency, or scenarios dominated by push/pop.
+`test/heap-index.test.ts` independently tests 15,000 seeded heap mutations
+and separate Engine/Encounter revision/cancellation workloads against stable
+sorting. Existing operation, reaction, rollback, and session tests remain
+mandatory. Reconsider the extra index memory for unusually large queues.
+
 ## Current performance architecture
 
 | Subsystem | Normal update strategy | Important caveat |
@@ -57,7 +82,7 @@ The v0.15 CI suite passed **186 tests** on the implementation branch, including 
 
 - Clean cached field read: expected O(1).
 - Field mutation: dependent graph invalidation and observed recomputation; may be O(reachable graph).
-- Standard heap insert/pop: O(log R) for runnable operations. Eligibility scanning can add work when many operations are blocked.
+- Standard heap insert/pop/remove: O(log R) for runnable operations with an O(R) position index. Eligibility scanning can add work when many operations are blocked.
 - Target/group handler lookup: indexed lookup plus O(number of matching handlers) execution.
 - Editor `update`: O(size of edited collection) from copy-on-write array replacement; bounded history but nontrivial retained memory for large changed records.
 - Editor `rename`, `move` and cascaded removal: structural reference scans and validation; may be O(total composition size).

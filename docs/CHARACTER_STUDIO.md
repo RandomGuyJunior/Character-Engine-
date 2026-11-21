@@ -47,6 +47,21 @@ When multiple properties share a display name, suggestions insert the stable
 property ID instead of a name that would be ambiguous. Switching characters
 or resynchronizing from an external revision rebuilds the catalog once.
 
+
+### Review fixes — reaction preemption and stable formula names
+
+When an Encounter reaction is queued at higher Speed but initially blocked,
+the scheduler remembers that blocked candidate. If a later handler changes
+eligibility, it rechecks at the handler boundary and preempts when appropriate.
+Unrelated handler boundaries still avoid heap scans. Regression tests cover
+both blocked/unblocked and normal faster/slower reactions.
+
+The formula inspector now uses collision-aware aliases from the cached index:
+it renders ambiguous references as stable IDs rather than mutable display names.
+Formula parsing always prefers an exact stable ID when one exists. This keeps
+existing formulas editable after property renames, duplicate names, or alias
+collisions. The index uses O(1) cached name and ID checks when rebuilt.
+
 ### Styled progress bars
 
 Composable progress bar parts support configurable fill, empty-track and text
@@ -61,8 +76,14 @@ are kept up to date.
 In Edit Mode, drag UI cards to reorder them, drop them onto a configured UI
 container to nest, or onto a tab to change tabs. Per-card options control
 draggability, whether it accepts children, and accepted UI element types.
-The server validates nesting; self-nesting, cycles and disallowed types fail
-before committing layout. UI moves do **not** move property or inventory data.
+The server validates nesting; self-nesting, cycles, disallowed types, and
+optional declarative `dropWhen` conditions fail before committing layout.
+For example, `container.nextCount <= 3 && drag.type == "text"` limits a
+UI container to three text elements. Supported references are
+`drag.id`, `drag.type`, `drag.props.<name>`, `container.id`,
+`container.type`, `container.childCount`, `container.nextCount`,
+and `container.props.<name>`. UI rules cannot read character state and
+cannot execute JavaScript. UI moves do **not** move property or inventory data.
 The inspector also provides select menus for keyboard or touch navigation.
 
 Drag a property onto another property in the property tree to change the

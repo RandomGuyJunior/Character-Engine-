@@ -8,7 +8,7 @@ Status definitions: **Implemented** = code exists for the agreed central behavio
 
 | Requirement | Status | Implementation / remaining gap | Critical acceptance test |
 |---|---|---|---|
-| Stable property identity, arbitrary fields and subvalues | Implemented | `src/engine.ts`, `src/types.ts` | Random CRUD matches reference model |
+| Mixed formula rewrites and stored values under rollback | Initial oracle coverage | `test/completion-formula-oracle.test.ts`: 26-node acyclic graph, 300 seeded mutation batches including injected failures; checks every derived value, public revision and subscriber silence | Extend to structural CRUD, cycles, source activation, selector/modifier graph, import/resume and failure injection |\n| Stable property identity, arbitrary fields and subvalues | Implemented | `src/engine.ts`, `src/types.ts` | Random CRUD matches reference model |
 | Hierarchy separate from dependency/ownership/UI | Implemented | Parent/children, owner, UI tabs distinct | Reparent without changing formulas or layout |
 | Cached incremental formulas and cycle safety | Partial | Red/green evaluation; transitive invalidation still traverses | Compare random dynamic graphs against full recomputation |
 | Activation with multiple suppression reasons | Implemented | Inactive preserves inspect snapshot | Nested suppress/release permutations |

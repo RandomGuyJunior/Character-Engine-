@@ -751,7 +751,7 @@ function renderComposedInspector(host,spec){
   appendErrorSafe(host,label,appearance[key]??fallback,value=>{
    if(!hexColor(value))throw Error('Use a six-digit hex color, e.g. #659638');
    return updateProps(spec,{appearance:{...appearance,[key]:value}});
-  },{help:description});
+  },{help:description,colorPicker:true,colorFallback:fallback});
  }
  appearanceColor('Header background','headerBackground','The colored bar behind the title; try #659638 for your example.','#659638');
  appearanceColor('Header text','headerForeground','Color of the title and header icon.','#ffffff');
@@ -918,12 +918,12 @@ function editPartDialog(spec,part,options){
    options:[['','Automatic'],['1','Left'],['2','Middle'],['3','Right']]},
   {key:'align',label:'Text alignment',type:'select',value:part.align??'left',
    options:[['left','Left'],['center','Center'],['right','Right']]},
-  {key:'foreground',label:'Text color (hex)',value:part.foreground??'',
+  {key:'foreground',label:'Text color (hex)',value:part.foreground??'',colorPicker:true,colorFallback:'#ede1cd',
    placeholder:'#ede1cd',help:'Leave empty to inherit the card text color.'},
-  {key:'background',label:'Background color (hex)',value:part.background??'',placeholder:'#20272a'},
+  {key:'background',label:'Background color (hex)',value:part.background??'',placeholder:'#20272a',colorPicker:true,colorFallback:'#20272a'},
   {key:'border',label:'Border',type:'select',value:String(!!part.border),
    options:[['false','No border'],['true','Border']]},
-  {key:'borderColor',label:'Border color (hex)',value:part.borderColor??'',placeholder:'#374147'},
+  {key:'borderColor',label:'Border color (hex)',value:part.borderColor??'',placeholder:'#374147',colorPicker:true,colorFallback:'#374147'},
   {key:'bold',label:'Bold',type:'select',value:String(!!part.bold),options:[['false','No'],['true','Yes']]},
   {key:'italic',label:'Italic',type:'select',value:String(!!part.italic),options:[['false','No'],['true','Yes']]},
   {key:'conditionPath',label:'Visibility condition (optional)',type:'select',

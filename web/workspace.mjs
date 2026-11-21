@@ -3,6 +3,7 @@ import {Presentation} from '../dist/src/presentation.js';
 import {FEATURES,linkedProperties,elementFeatures,fieldSuggestions,interpolate,valueForLinkedPath,isChangedValue,addFeature,removeFeature} from './sheet-features.mjs';
 import {PART_KINDS,PART_PLACEMENTS,DISPLAY_MODES,CONDITIONAL_OPERATORS,displayParts,displayMode,effectiveDetailMode,visibleParts,newPart,movePart,hexColor,upgradeLegacyElement} from './composable-parts.mjs';
 import {renderComposedCard,renderFocusedContent} from './composable-renderer.mjs';
+import {compileFormula,parseAuthoredValue} from './formula-language.mjs';
 
 const $=id=>document.getElementById(id);
 const state={user:null,characters:[],current:null,engine:null,presentation:null,
@@ -653,6 +654,23 @@ function jsonValue(type,value){
  if(type==='json')return JSON.parse(value);
  return value;
 }
+function formulaPreview(formula,engine){
+ // For existing formulas preserve the original AST; editing the visible friendly
+ // expression starts a new formula. Never guess a lossy reverse conversion.
+ if(!formula)return '';
+ if('const' in formula)return JSON.stringify(formula.const);
+ if('ref' in formula){
+  const index=formula.ref.lastIndexOf('.'),id=formula.ref.slice(0,index),field=formula.ref.slice(index+1);
+  if(engine.hasProperty(id))return (engine.getPropertyName(id)??id)+(field==='value'?'':'.'+field);
+  return formula.ref;
+ }
+ const ops={add:'+',sub:'-',mul:'*',div:'/',eq:'==',ne:'!=',lt:'<',lte:'<=',gt:'>',gte:'>=',and:'&&',or:'||'};
+ if(formula.op in ops&&formula.args?.length===2)
+  return '('+formulaPreview(formula.args[0],engine)+' '+ops[formula.op]+' '+formulaPreview(formula.args[1],engine)+')';
+ if(formula.op==='neg')return '-('+formulaPreview(formula.args[0],engine)+')';
+ if(formula.op==='not')return '!('+formulaPreview(formula.args[0],engine)+')';
+ return formula.op+'('+(formula.args??[]).map(x=>formulaPreview(x,engine)).join(', ')+')';
+}
 function renderPropertyInspector(host,id){
  const prop=state.engine.require(id);
  host.append(el('div','PROPERTY · '+id,'eyebrow'),el('h3',prop.name??id));
@@ -670,25 +688,24 @@ function renderPropertyInspector(host,id){
   const section=el('section',null,'field-row');
   section.append(helpLabel((key==='value'?'Primary value':key)+' · '+spec.type,
    'One typed value belonging to this property. Formulas are calculated by the Engine, not by UI elements.'));
-  if(spec.formula!==undefined){
-   appendErrorSafe(section,'Calculation expression',JSON.stringify(spec.formula,null,2),
-    x=>mutate({kind:'property.formula.set',id,field:key,formula:JSON.parse(x)}),
-    {multiline:true,rows:4,help:'An optional calculation expression, represented as a typed JSON tree.'});
-   section.append(inspectorButton('Remove calculation',()=>mutate({
-    kind:'property.formula.set',id,field:key,formula:null})));
-  }else{
-   const value=state.engine.read(id+'.'+key)??spec.value;
-   appendErrorSafe(section,'Value',value===undefined?'':spec.type==='json'?JSON.stringify(value,null,2):String(value),
-    x=>mutate({kind:'property.value.set',id,field:key,value:jsonValue(spec.type,x)}),
-    {multiline:spec.type==='json',help:'Changes this character property. Linked sheet elements update when its value changes.'});
-   section.append(inspectorButton('+ Calculation',()=>editDialog({
-    title:'Add calculation',description:'Define an optional Engine formula. This is a calculation, unlike UI display text.',
-    fields:[{key:'formula',label:'Expression (JSON)',type:'textarea',required:true,rows:5,
-     value:'{"ref":"otherProperty.subvalue"}',
-     help:'Use the Engine expression AST, e.g. {"ref":"might.score"} or {"op":"add","args":[...]}.'}],
-    onSave:({formula})=>mutate({kind:'property.formula.set',id,field:key,formula:JSON.parse(formula)})
-   })));
-  }
+  const isFormula=spec.formula!==undefined;
+  const current=isFormula?'='+formulaPreview(spec.formula,state.engine):
+    (state.engine.read(id+'.'+key)??spec.value);
+  const authored=isFormula?current:
+    current===undefined?'':spec.type==='json'?JSON.stringify(current,null,2):String(current);
+  appendErrorSafe(section,'Value or formula',authored,async input=>{
+    const result=parseAuthoredValue(input,spec.type,state.engine);
+    if(result.kind==='formula')
+      await mutate({kind:'property.formula.set',id,field:key,formula:result.formula});
+    else if(isFormula)await edit([
+      {kind:'property.formula.set',id,field:key,formula:null},
+      {kind:'property.value.set',id,field:key,value:result.value}
+    ]);
+    else await mutate({kind:'property.value.set',id,field:key,value:result.value});
+  },{multiline:spec.type==='json',rows:3,
+    help:'Enter a typed literal or a formula using names such as endurance + 5 or mana.current. Start with = to force formula mode. Values update only when changed.'});
+  if(isFormula)section.append(el('small','Calculated: '+pretty(state.engine.read(id+'.'+key)),'formula-result'));
+  else section.append(el('small','Tip: use =max(0, endurance * 2) for a calculated value.','hint'));
   section.append(inspectorButton('Remove subvalue',()=>confirmDialog(
    'Remove '+key+' from '+(prop.name??id)+'? This can affect formulas that use it.',
    ()=>mutate({kind:'property.field.remove',id,field:key})),'danger'));
@@ -703,10 +720,10 @@ function renderPropertyInspector(host,id){
    {key:'type',label:'Value type',type:'select',value:'number',options:[
     ['number','Number'],['string','Text'],['boolean','True / false'],['json','Structured JSON']]},
    {key:'value',label:'Initial value (optional)',placeholder:'Leave blank for no initial value',
-    help:'Nothing is created automatically. A starting value is assigned only if you supply one.'}
+    help:'Enter a literal or formula such as mana * 2. The field is optional and does not create another property.'}
   ],
   onSave:({name,type,value})=>mutate({kind:'property.field.add',id,field:name,
-   config:{type,...(value.trim()?{value:jsonValue(type,value)}:{})}})
+   config:{type,...(value.trim()?(()=>{const parsed=parseAuthoredValue(value,type,state.engine);return parsed.kind==='formula'?{formula:parsed.formula}:{value:parsed.value};})():{})}})
  }),'accent'));
  host.append(el('h3','Metadata'));
  host.append(el('p','Optional tags and attributes for organizing, selecting and describing properties.','hint'));
@@ -1176,19 +1193,20 @@ $('add-property').addEventListener('click',()=>{
     help:'The display name is also a readable variable alias, such as {{Mana}} or {{Mana.current}}.'},
    {key:'type',label:'Data type',type:'select',value:'number',options:[
     ['number','Number'],['string','Text'],['boolean','True / false'],['json','Structured JSON']],
-    help:'The type of this property’s primary value.'},
+    help:'The native type of this property. Its primary value is referenced by name; the internal value field is retained for backward compatibility.'},
    {key:'value',label:'Initial value (optional)',placeholder:'e.g. 10',
-    help:'If blank, the default is 0, empty text, false, or an empty JSON object depending on type.'},
+    help:'Type a literal, or a formula such as endurance + 5. Prefix with = to force expression mode. Blank uses the default value for the selected type.'},
    {key:'parent',label:'Parent (optional)',type:'select',value:currentParent,
     options:[['','None (root)'],...state.engine.propertyIds().map(x=>[x,state.engine.getPropertyName(x)??x])],
     help:'Optional grouping under another property. It does not change computational dependencies.'}
   ],
   onSave:async({name,type,value,parent})=>{
    const id='prop_'+crypto.randomUUID().replaceAll('-','');
-   const initial=value.trim()?jsonValue(type,value):
-    type==='number'?0:type==='boolean'?false:type==='json'?{}:'';
+   const parsed=value.trim()?parseAuthoredValue(value,type,state.engine):
+    {kind:'literal',value:type==='number'?0:type==='boolean'?false:type==='json'?{}:''};
+   const config=parsed.kind==='formula'?{type,formula:parsed.formula}:{type,value:parsed.value};
    await mutate({kind:'property.add',property:{id,name,...(parent?{parent}:{}),
-    fields:{value:{type,value:initial}}}});
+    fields:{value:config}}});
    state.selected={kind:'property',id};render();
   }
  });

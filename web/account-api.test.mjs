@@ -149,6 +149,20 @@ test('local accounts own characters; mutations are revisioned, validated and per
   const login=await call('login','POST',{username:'THEODORE',password});
   assert.equal(login.status,200,JSON.stringify(login.data));
   assert.equal((await call('characters','GET',undefined,login.cookie)).data.characters.length,1);
+  const wrongRevision=await call('characters/'+id,'DELETE',
+   {revision:7,confirm:true},login.cookie);
+  assert.equal(wrongRevision.status,409);
+  const withoutConfirmation=await call('characters/'+id,'DELETE',
+   {revision:8,confirm:false},login.cookie);
+  assert.equal(withoutConfirmation.status,400);
+  assert.equal((await call('characters/'+id,'DELETE',
+   {revision:8,confirm:true},otherCookie)).status,404);
+  const removed=await call('characters/'+id,'DELETE',
+   {revision:8,confirm:true},login.cookie);
+  assert.equal(removed.status,200);
+  assert.equal(removed.data.deleted,id);
+  assert.deepEqual((await call('characters','GET',undefined,login.cookie)).data.characters,[]);
+  assert.equal((await call('characters/'+id,'GET',undefined,login.cookie)).status,404);
  }finally{
   await new Promise(resolve=>server.close(resolve));
   await rm(dataDir,{recursive:true,force:true});

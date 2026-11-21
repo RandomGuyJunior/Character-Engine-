@@ -422,9 +422,9 @@ function makeCard(spec){
  const card=el('article',null,'sheet-card'+(state.selected?.kind==='element'&&state.selected.id===spec.id?' selected':''));
  card.dataset.elementId=spec.id;
  card.tabIndex=0;
+ card.dataset.span=String(Math.max(1,Math.min(2,view.grid?.span??1)));
  if(!view.visible){card.hidden=true;return card;}
  if(Array.isArray(spec.props?.features))return renderModularCard(spec,card);
- card.dataset.span=String(Math.max(1,Math.min(2,view.grid?.span??1)));
  if(spec.props?.tooltip)card.title=String(spec.props.tooltip);
  if(!view.visible){card.hidden=true;return card;}
  const primaryPath=dataPath(spec.bind);

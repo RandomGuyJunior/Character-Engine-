@@ -869,11 +869,33 @@ function renderPropertyInspector(host,id){
   [['','None (root)'],...state.engine.propertyIds().filter(x=>x!==id).map(x=>[x,x])],
   prop.parent??'',parent=>mutate({kind:'property.move',id,parent:parent||undefined}),
   'Optional organizational hierarchy. A child property still belongs only to this character.'));
- host.append(el('h3','Subvalues'));
- host.append(el('p','Subvalues are optional typed fields. A property can exist without any.','hint'));
- if(!Object.keys(prop.fields).length)
-  host.append(el('div','This property has no subvalues yet.','empty-subvalues'));
- for(const [key,spec] of Object.entries(prop.fields)){
+ // The canonical value is presented as part of the property itself. The
+ // existing internal `value` path is kept for stable dependencies and old saves.
+ host.append(el('h3','Primary value'));
+ const entries=Object.entries(prop.fields).sort(([a],[b])=>a==='value'?-1:b==='value'?1:0);
+ if(!Object.hasOwn(prop.fields,'value'))
+  host.append(inspectorButton('+ Set primary value',()=>editDialog({
+   title:'Set primary value',description:'Every property can directly hold one typed value.',
+   fields:[{key:'type',label:'Data type',type:'select',value:'number',
+    options:[['number','Number'],['string','Text'],['boolean','True / false'],['json','Structured JSON']],
+    help:'The property value datatype.'},
+    {key:'value',label:'Value / expression',value:'0',
+    help:'Enter a literal or formula, such as endurance + 5.'}],
+   onSave:async({type,value})=>{
+    const result=parseAuthoredValue(value,type,state.engine);
+    return mutate({kind:'property.field.add',id,field:'value',config:
+     result.kind==='formula'?{type,formula:result.formula}:{type,value:result.value}});
+   }
+  }),'accent'));
+ if(entries.every(([key])=>key==='value'))
+  host.append(el('p','Optional named subvalues can be added below.','hint'));
+ let subHeading=false;
+ for(const [key,spec] of entries){
+  if(key!=='value'&&!subHeading){
+   host.append(el('h3','Subvalues'));
+   host.append(el('p','Named, typed values referenced as property.subvalue.','hint'));
+   subHeading=true;
+  }
   const section=el('section',null,'field-row');
   section.append(helpLabel((key==='value'?'Primary value':key)+' · '+spec.type,
    'One typed value belonging to this property. Formulas are calculated by the Engine, not by UI elements.'));
@@ -895,7 +917,7 @@ function renderPropertyInspector(host,id){
     help:'Enter a typed literal or a formula using names such as endurance + 5 or mana.current. Start with = to force formula mode. Values update only when changed.'});
   if(isFormula)section.append(el('small','Calculated: '+pretty(state.engine.read(id+'.'+key)),'formula-result'));
   else section.append(el('small','Tip: use =max(0, endurance * 2) for a calculated value.','hint'));
-  section.append(inspectorButton('Remove subvalue',()=>confirmDialog(
+  if(key!=='value')section.append(inspectorButton('Remove subvalue',()=>confirmDialog(
    'Remove '+key+' from '+(prop.name??id)+'? This can affect formulas that use it.',
    ()=>mutate({kind:'property.field.remove',id,field:key})),'danger'));
   host.append(section);

@@ -1,4 +1,4 @@
-# Ajourney Character Engine — current roadmap (v0.22)
+# Ajourney Character Engine — current roadmap (v0.23)
 
 This is the **current-state** planning document. For what earlier releases added or lacked, see [Release notes](RELEASE_NOTES.md). For a requirement-by-requirement status, see [Requirements matrix](docs/REQUIREMENTS.md). Design history must not be mistaken for today's implementation state.
 
@@ -31,6 +31,12 @@ Open work: auditing the remaining public mutable runtime objects and subscriptio
 The default local entry point is now a character library after account sign-in. A localhost-only account API supports username/password registration (salted scrypt), opaque HttpOnly sessions, character ownership, revision checks and saved Engine/sheet records in a gitignored local JSON store. Users can create characters and use one Edit Mode to author properties, values, subvalues, formulas, metadata, display cards, tooltips, expansion and tabs. The original Visual Composer supplies the visual design system; light and dark palettes are available.
 
 **This is not public-hosting infrastructure.** Before production replace the development credential/session/JSON persistence implementation with a reviewed identity provider, transactional database, authorization controls (including GM/party permissions), backup/recovery, audit and load/browsers security testing. Avoid rehydrating whole Engines on every edit in the production active-character cache. Continue with [Character Studio guide](docs/CHARACTER_STUDIO.md).
+
+## Display-oriented character sheet authoring (v0.23)
+
+Character UI elements now link to any number of properties and show their linked subvalues through `{{id.field}}` completion. This does not create computational dependencies, and actual-value notifications redraw only affected UI cards. Features like Text, bar, Tooltip, Expand and Button are opt-in and reordered directly. Properties start without a forced `value` subfield. Creation uses themed dialogs and inspectors have explanatory labels. Old ElementSpec bindings remain available. See [Character Studio](docs/CHARACTER_STUDIO.md).
+
+Remaining: richer visual feature authoring, undo/redo, arbitrary value formatting, rule-event and operation authoring without JSON, browser accessibility and E2E verification. Production account/database integration remains a separate gate.
 
 ## Priority 0 — correctness and safety
 

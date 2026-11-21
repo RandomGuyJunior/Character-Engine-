@@ -78,7 +78,7 @@ export function newPart(kind='text',slot='display'){
  if(!own(PART_KINDS,kind)||!own(PART_PLACEMENTS,slot))throw Error('Invalid UI part kind or placement');
  const part={id:'part_'+cryptoId(),kind,slot,span:3,column:1,
   text:kind==='text'?'':undefined,foreground:'',background:'',border:false,borderColor:''};
- if(kind==='bar'){part.current='';part.maximum='';part.label='';}
+ if(kind==='bar'){part.current='';part.maximum='';part.label='';part.barTextInside=true;part.barHeight=28;part.textColor='#ffffff';}
  if(kind==='icon'){part.symbol='✧';part.text=undefined;}
  if(kind==='button'){part.text='Action';part.action='none';}
  return part;

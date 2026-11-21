@@ -111,8 +111,12 @@ export function validateParts(spec){
   for(const k of ['text','label','symbol','current','maximum','action']){
    if(p[k]!==undefined&&(typeof p[k]!=='string'||p[k].length>10000))throw Error('Invalid UI part '+k);
   }
-  for(const k of ['foreground','background','borderColor'])
+  for(const k of ['foreground','background','borderColor','barColor','trackColor','textColor'])
    if(p[k]&&!hexColor(p[k]))throw Error('Invalid UI part color');
+  if(p.barTextInside!==undefined&&typeof p.barTextInside!=='boolean')
+   throw Error('Invalid bar number placement');
+  if(p.barHeight!==undefined&&(!Number.isInteger(p.barHeight)||p.barHeight<8||p.barHeight>96))
+   throw Error('Invalid bar height');
   if(p.border!==undefined&&typeof p.border!=='boolean')throw Error('Invalid UI part border');
   if(p.italic!==undefined&&typeof p.italic!=='boolean')throw Error('Invalid UI part italic');
   if(p.bold!==undefined&&typeof p.bold!=='boolean')throw Error('Invalid UI part bold');

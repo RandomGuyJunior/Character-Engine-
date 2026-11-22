@@ -120,19 +120,21 @@ test('colored header and inner parts render independently; no empty focus afford
     assert.match(card.textContent, /Quantity/);
     assert.match(card.textContent, /Mundane/);
     assert.doesNotMatch(card.textContent, /History/);
-    assert.equal(card.attributes.role, undefined);
+    assert.equal(card.attributes.role, 'button', 'display-only popup stays clickable');
+    card.handlers.click({ target: card });
+    assert.equal(opened, 1);
     engine.set('book.show', true);
     const open = make();
     assert.equal(open.attributes.role, 'button');
     open.handlers.click({ target: open });
-    assert.equal(opened, 1);
+    assert.equal(opened, 2);
     const focus = new FakeNode('div');
     renderFocusedContent(spec, engine, focus);
     assert.match(focus.textContent, /Quantity/);
     assert.match(focus.textContent, /History/);
     assert.equal(focus.children.length, 3);
     engine.set('book.show', false);
-    assert.equal(make().attributes.role, undefined);
+    assert.equal(make().attributes.role, 'button', 'focus mode stays available');
   } finally {
     globalThis.document = original;
   }
@@ -161,7 +163,7 @@ test('expand and focus are exclusive; conditional expanded content vanishes enti
     assert.equal(focused, 0);
     spec.props.detailMode = 'focus';
     const focus = build(true);
-    assert.equal(focus.attributes.role, undefined);
+    assert.equal(focus.attributes.role, 'button');
     assert.doesNotMatch(focus.textContent, /History/);
   } finally {
     globalThis.document = original;
@@ -184,7 +186,7 @@ test('false conditions create no empty display box or clickable focus affordance
     ];
     const card = renderComposedCard(spec, engine);
     assert.equal(card.children.length, 1, 'only the configured header remains');
-    assert.equal(card.attributes.role, undefined, 'no focus data means no click action');
+    assert.equal(card.attributes.role, 'button', 'explicit focus mode is independently clickable');
     spec.props.appearance.header = false;
     const withoutHeader = renderComposedCard(spec, engine);
     assert.equal(withoutHeader.hidden, true, 'an entirely invisible element occupies no sheet row');
@@ -231,5 +233,37 @@ test('HP bar can center numbers over custom fill and track without clipping at z
     assert.equal(meter.attributes['aria-valuenow'], '0');
   } finally {
     globalThis.document = old;
+  }
+});
+
+test('bar value placement supports either side, below, and selective current/maximum labels', () => {
+  const previous = globalThis.document;
+  globalThis.document = makeDom();
+  try {
+    const {engine, spec} = subject();
+    engine.addField('book', 'maximum', {type:'number', value:21});
+    const part = {id:'bar',kind:'bar',slot:'display',current:'book.quantity',
+      maximum:'book.maximum',barLabelPlacement:'left',barShowCurrent:true,barShowMaximum:false};
+    spec.props.detailMode = 'none';
+    spec.props.appearance.borderWidth = 4;
+    spec.props.parts = [part];
+    const getPart = () => renderComposedCard(spec,engine).children.at(-1).children[0];
+    const left = getPart();
+    assert.equal(renderComposedCard(spec,engine).style.border, '4px solid #374147');
+    assert.equal(left.children[0].className.includes('meter-layout'), true);
+    assert.equal(left.children[0].children[0].textContent, '1');
+    assert.equal(left.children[0].children[1].attributes.role, 'progressbar');
+    part.barLabelPlacement = 'right';
+    part.barShowCurrent = false;
+    part.barShowMaximum = true;
+    const right = getPart();
+    assert.equal(right.children[0].children[0].attributes.role, 'progressbar');
+    assert.equal(right.children[0].children[1].textContent, '21');
+    part.barLabelPlacement = 'below';
+    part.barShowCurrent = true;
+    const below = getPart();
+    assert.equal(below.children[1].textContent,'1 / 21');
+  } finally {
+    globalThis.document = previous;
   }
 });

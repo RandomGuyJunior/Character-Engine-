@@ -53,8 +53,8 @@ export const COMPONENT_DESCRIPTIONS = Object.freeze({
   icon: 'Display a symbol or icon independently of the card title.',
   bar: 'Display current and maximum numeric values as a configurable progress bar.',
   button: 'Add a button that activates an action or opens the card details.',
-  drag: 'Allow this card to be dragged in Edit Mode to reorder or move it.',
-  container: 'Allow other UI cards to be dropped inside this card, subject to optional rules.',
+  drag: 'Enable dragging this card during play as a linked inventory item. Edit Mode already allows moving every card.',
+  container: 'Accept playable items dropped into this linked container property, with optional admission rules.',
   tooltip: 'Show extra information on hover or keyboard focus.',
   expand: 'Allow the card to reveal additional content inline when clicked.',
   focus: 'Open a larger foreground dialog when the card is clicked, even without focus-only text.'

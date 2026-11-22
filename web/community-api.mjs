@@ -464,7 +464,16 @@ export function createCommunityApi({load,save,queue,fromBody,json,error}) {
     const choicesRoute=/^\/api\/characters\/([\w-]{1,128})\/choices$/.exec(pathname);
     if(choicesRoute && req.method==='GET'){
       const {character,role}=roleFor(db,user,choicesRoute[1]);
-      return respond(res,200,{choices:choices(db,character),permission:role});
+      const library=canUseCharacterLibrary(db,character);
+      const actions=library
+        ? [...new Map((library.choices??[])
+            .filter(rule=>rule.trigger.kind==='action')
+            .map(rule=>[rule.trigger.actionId,{
+              id:rule.trigger.actionId,name:rule.name,
+              description:rule.description,automatic:!!rule.automatic
+            }])).values()]
+        : [];
+      return respond(res,200,{choices:choices(db,character),actions,permission:role});
     }
     const chosen=/^\/api\/characters\/([\w-]{1,128})\/choices\/([A-Za-z0-9_.:-]{1,128})$/.exec(pathname);
     if(chosen && req.method==='POST'){

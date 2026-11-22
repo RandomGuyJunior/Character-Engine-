@@ -187,14 +187,33 @@ export function createStudioControls({ $, state, fieldSuggestions, hexColor }) {
     host.replaceChildren();
     const controls = new Map();
     for (const spec of fields) {
-      const wrap = el('label');
+      const wrap = el(spec.type === 'choice-list' ? 'fieldset' : 'label');
       wrap.className = 'config-field';
       if (spec.type === 'textarea' || spec.wide) {
         wrap.classList.add('wide');
       }
       wrap.append(helpLabel(spec.label, spec.help));
       let control;
-      if (spec.type === 'select') {
+      if (spec.type === 'choice-list') {
+        // Radio cards are native controls; the hidden value is collected by
+        // the existing dialog submit path without introducing separate state.
+        control = el('input');
+        control.type = 'hidden';
+        control.value = String(spec.value ?? spec.options?.[0]?.[0] ?? '');
+        const choices = el('div', null, 'component-choice-grid');
+        for (const [value, title, description] of spec.options ?? []) {
+          const item = el('label', null, 'component-choice');
+          const radio = el('input');
+          radio.type = 'radio';
+          radio.name = spec.key + '-option';
+          radio.value = value;
+          radio.checked = value === control.value;
+          radio.addEventListener('change', () => { control.value = value; });
+          item.append(radio, el('strong', title), el('small', description ?? ''));
+          choices.append(item);
+        }
+        wrap.append(choices);
+      } else if (spec.type === 'select') {
         control = el('select');
         for (const [value, label] of spec.options ?? []) {
           const o = el('option', label);
@@ -264,7 +283,7 @@ export function createStudioControls({ $, state, fieldSuggestions, hexColor }) {
       }
     };
     dialog.showModal();
-    controls.values().next().value?.focus();
+    (host.querySelector('input[type="radio"]:checked') ?? controls.values().next().value)?.focus();
   }
   function confirmDialog(message, onYes) {
     editDialog({

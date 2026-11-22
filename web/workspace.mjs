@@ -1292,8 +1292,8 @@ function renderPropertyInspector(host, id) {
               {
                 key: 'value',
                 label: 'Value / expression',
-                value: '0',
-                help: 'Enter a literal or formula, such as endurance + 5.',
+                value: '',
+                help: 'Enter a literal, JSON list like [1, 2], dictionary like {\"name\": \"value\"}, or a formula. Empty input uses the selected type default.',
                 formulaAutocomplete: true
               }
             ],

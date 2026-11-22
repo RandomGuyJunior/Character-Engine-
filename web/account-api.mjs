@@ -20,6 +20,7 @@ import { Presentation } from '../dist/src/presentation.js';
 import { ContainerRuntime } from '../dist/src/containers.js';
 import { validateSnapshotInput } from '../dist/src/validate.js';
 import { validateParts } from './composable-parts.mjs';
+import { linkedProperties } from './sheet-features.mjs';
 import { createCommunityApi } from './community-api.mjs';
 import { createPartyApi } from './party-api.mjs';
 
@@ -200,6 +201,26 @@ const applyMutation = (engine, presentation, mutation) => {
     case 'element.nest':
       presentation.nestElement(safeId(mutation.id), safeId(mutation.parent), mutation.index);
       break;
+    case 'player.element.drop': {
+      // Player-mode drag/drop is a gameplay action, not a free layout edit.
+      // The saved source/target component flags are checked on the server.
+      const sourceId = safeId(mutation.id);
+      const targetId = safeId(mutation.parent);
+      const source = presentation.elements.get(sourceId);
+      const target = presentation.elements.get(targetId);
+      if (!source?.props?.draggable || !target?.props?.dropTargetEnabled ||
+          !presentation.canNestElement(sourceId, targetId)) {
+        throw Error('This player drag/drop interaction is not configured or admitted');
+      }
+      const sourceProperties = linkedProperties(source);
+      const targetProperties = linkedProperties(target);
+      if (sourceProperties.length !== 1 || targetProperties.length !== 1) {
+        throw Error('Playable drag/drop needs exactly one linked source and container property');
+      }
+      engine.move(sourceProperties[0], targetProperties[0]);
+      presentation.nestElement(sourceId, targetId);
+      break;
+    }
     default:
       throw Error('Unsupported editing command');
   }

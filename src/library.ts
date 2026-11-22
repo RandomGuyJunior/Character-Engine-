@@ -43,15 +43,21 @@ export class Library {
   private indexDefinition(definition: LibraryDefinition): void {
     for (const [field, value] of Object.entries(definition.metadata ?? {})) {
       let values = this.indexes.get(field);
-      if (!values) this.indexes.set(field, (values = new Map()));
+      if (!values) {
+        this.indexes.set(field, (values = new Map()));
+      }
       let ids = values.get(value);
-      if (!ids) values.set(value, (ids = new Set()));
+      if (!ids) {
+        values.set(value, (ids = new Set()));
+      }
       ids.add(definition.id);
     }
     const tags = normalizeLibraryTags(definition.tags ?? []);
     for (const tag of tags) {
       let ids = this.tags.get(tag);
-      if (!ids) this.tags.set(tag, (ids = new Set()));
+      if (!ids) {
+        this.tags.set(tag, (ids = new Set()));
+      }
       ids.add(definition.id);
     }
     this.summaries.set(definition.id, {
@@ -68,13 +74,19 @@ export class Library {
       const values = this.indexes.get(field);
       const ids = values?.get(value);
       ids?.delete(definition.id);
-      if (!ids?.size) values?.delete(value);
-      if (!values?.size) this.indexes.delete(field);
+      if (!ids?.size) {
+        values?.delete(value);
+      }
+      if (!values?.size) {
+        this.indexes.delete(field);
+      }
     }
     for (const tag of normalizeLibraryTags(definition.tags ?? [])) {
       const ids = this.tags.get(tag);
       ids?.delete(definition.id);
-      if (!ids?.size) this.tags.delete(tag);
+      if (!ids?.size) {
+        this.tags.delete(tag);
+      }
     }
     this.summaries.delete(definition.id);
   }
@@ -106,7 +118,9 @@ export class Library {
   /** Replace a definition and update only its old/new tag and metadata buckets. */
   update(definition: LibraryDefinition): void {
     const previous = this.#definitionStore.get(definition.id);
-    if (!previous) throw Error(`Unknown definition: ${definition.id}`);
+    if (!previous) {
+      throw Error(`Unknown definition: ${definition.id}`);
+    }
     const copy = this.validatedCopy(definition);
     this.unindexDefinition(previous);
     this.#definitionStore.set(copy.id, copy);
@@ -115,7 +129,9 @@ export class Library {
 
   remove(id: string): void {
     const definition = this.#definitionStore.get(id);
-    if (!definition) throw Error(`Unknown definition: ${id}`);
+    if (!definition) {
+      throw Error(`Unknown definition: ${id}`);
+    }
     this.unindexDefinition(definition);
     this.#definitionStore.delete(id);
   }
@@ -123,10 +139,15 @@ export class Library {
   /** Lookup touches only the smallest matching tag bucket, never every entry. */
   idsByTags(query: readonly string[]): string[] {
     const tags = normalizeLibraryTags(query);
-    if (!tags.length) return this.ids();
-    const indexes = tags.map(tag => this.tags.get(tag) ?? new Set<string>())
+    if (!tags.length) {
+      return this.ids();
+    }
+    const indexes = tags
+      .map(tag => this.tags.get(tag) ?? new Set<string>())
       .sort((a, b) => a.size - b.size);
-    if (!indexes[0].size) return [];
+    if (!indexes[0].size) {
+      return [];
+    }
     return [...indexes[0]].filter(id => indexes.every(index => index.has(id)));
   }
 
@@ -138,7 +159,9 @@ export class Library {
     const result: LibraryContentSummary[] = [];
     for (const id of this.idsByTags(query)) {
       result.push(structuredClone(this.summaries.get(id)!));
-      if (result.length >= limit) break;
+      if (result.length >= limit) {
+        break;
+      }
     }
     return result;
   }

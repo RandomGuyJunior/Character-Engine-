@@ -2151,11 +2151,19 @@ export class Engine {
     if (this.#choicesStore.has(choice.id)) {
       throw Error(`Duplicate choice ${choice.id}`);
     }
-    if (choice.tags !== undefined) normalizeLibraryTags(choice.tags);
-    if (choice.offerCount !== undefined &&
-      (!Number.isSafeInteger(choice.offerCount) || choice.offerCount < 1 || choice.offerCount > 10000 ||
-       choice.offerCount < (choice.count ?? 1))) {
-      throw Error('Choice offer count must be a positive integer at least as large as the selection count');
+    if (choice.tags !== undefined) {
+      normalizeLibraryTags(choice.tags);
+    }
+    if (
+      choice.offerCount !== undefined &&
+      (!Number.isSafeInteger(choice.offerCount) ||
+        choice.offerCount < 1 ||
+        choice.offerCount > 10000 ||
+        choice.offerCount < (choice.count ?? 1))
+    ) {
+      throw Error(
+        'Choice offer count must be a positive integer at least as large as the selection count'
+      );
     }
     this.#choicesStore.set(choice.id, structuredClone(choice));
     this.recordUndo(() => this.#choicesStore.delete(choice.id));
@@ -2167,9 +2175,7 @@ export class Engine {
     }
     // Tag-only choices begin with an indexed candidate set rather than
     // scanning and cloning every stored definition or its property subtree.
-    const taggedIds = choice.tags?.length
-      ? this.library.idsByTags(choice.tags)
-      : undefined;
+    const taggedIds = choice.tags?.length ? this.library.idsByTags(choice.tags) : undefined;
     const pool = choice.options ?? taggedIds ?? this.library.ids();
     // Explicit option order is an authoring contract; preserve it when
     // combining a whitelist with tag and metadata restrictions.
@@ -2177,9 +2183,9 @@ export class Engine {
     const eligible = choice.eligibility
       ? new Set(this.library.select(choice.eligibility))
       : undefined;
-    return pool.filter(id =>
-      (!tagged || tagged.has(id)) && (!eligible || eligible.has(id))
-    ).slice(0, choice.offerCount ?? Infinity);
+    return pool
+      .filter(id => (!tagged || tagged.has(id)) && (!eligible || eligible.has(id)))
+      .slice(0, choice.offerCount ?? Infinity);
   }
   choose(
     choiceId: string,

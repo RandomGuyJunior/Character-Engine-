@@ -88,6 +88,29 @@ Supported expression operations (from `src/types.ts`): `add`, `sub`, `mul`, `div
 | `instantiate(definition, instance, parent?)` | Materialize a library definition's tree. |
 | `registerChoice(choice)` / `optionsForChoice(id)` / `choose(choiceId, definitions, instanceIds, sourceParent?, chosenParent?)` | Data-defined selectable definition pools and instance creation. |
 
+**Indexed content tags:** A reusable `LibraryDefinition` can include optional
+`name`, `icon`, `description` and `tags: string[]` alongside its property
+tree. `library.idsByTags(['arcane','fire'])` intersects cached tag buckets and
+returns matching definition IDs without traversing definition subtrees.
+`library.searchByTags(tags, limit?)` returns detached compact previews
+(`id`, `name`, `icon`, `description`, normalized `tags`). Updating tags
+with `library.update(definition)` or removing content with
+`library.remove(id)` incrementally maintains indexes; `library.add` continues
+to reject duplicate IDs.
+
+A `ChoiceSpec` may include `tags: ['arcane','fire']` and an optional
+`count`. `optionsForChoice` uses the indexed candidates; `choose`
+validates the selected IDs and instantiates matching property definitions.
+An explicit `options` list retains its authored ordering and is intersected
+with the tag and metadata eligibility filters. The existing
+`engine.exportGame()` and `Engine.fromGame()` preserve tags and choices.
+
+This is the **in-character reusable content and indexed choice foundation**,
+not yet a hosted, user-owned, public/link-only game-library service with
+template/content separation, UI element bundles or player-facing automatic
+level-up workflows. Those account, authorization and template contracts remain
+a separate implementation.
+
 `Selector` is `{where:{...metadata}, fields?:{...values}, activeOnly?:boolean}`. Modifiers target either a direct `property.field` or a selector plus a field. Event triggers support field change/direction/threshold and manual firing; policies include every, every-N, magnitude, and rearming. See `src/types.ts` for the exact discriminated unions and `test/` for behavior.
 
 ## 2a. Merging and temporary conditions

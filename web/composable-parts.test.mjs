@@ -83,11 +83,11 @@ function spec() {
     }
   };
 }
-test('focused details affordance requires actually visible focus parts and never an empty popup', () => {
+test('focused popup can enlarge display-only content without requiring focus-only text', () => {
   const engine = example(),
     card = spec();
   assert.equal(displayMode(card), 'focus');
-  assert.equal(effectiveDetailMode(card, engine, ['health', 'book']), 'none');
+  assert.equal(effectiveDetailMode(card, engine, ['health', 'book']), 'focus');
   assert.deepEqual(
     visibleParts(card, engine, ['health', 'book'], 'display').map(p => p.id),
     ['visible', 'conditional-display']
@@ -99,7 +99,7 @@ test('focused details affordance requires actually visible focus parts and never
     ['focus']
   );
   engine.set('health.showDetails', false);
-  assert.equal(effectiveDetailMode(card, engine, ['health', 'book']), 'none');
+  assert.equal(effectiveDetailMode(card, engine, ['health', 'book']), 'focus');
   card.props.detailMode = 'expand';
   assert.equal(
     effectiveDetailMode(card, engine, ['health', 'book']),
@@ -261,4 +261,20 @@ test('validate UI drop policy only accepts safe presentation references', () => 
   assert.throws(() => validateParts(x), /Unsupported UI drop reference/);
   x.props.dropWhen = { source: 'health.current' };
   assert.throws(() => validateParts(x), /only use references, constants and operators/);
+});
+
+test('card border thickness and HP-bar number placement validate without changing Engine', () => {
+  const card = spec();
+  card.props.appearance.borderWidth = 4;
+  card.props.parts.push({
+    id: 'hp2', kind: 'bar', slot: 'display',
+    current: 'health.current', maximum: 'health.maximum',
+    barLabelPlacement: 'right', barShowCurrent: true, barShowMaximum: false
+  });
+  assert.doesNotThrow(() => validateParts(card));
+  card.props.parts.at(-1).barLabelPlacement = 'outside-up';
+  assert.throws(() => validateParts(card), /bar label placement/);
+  card.props.parts.at(-1).barLabelPlacement = 'left';
+  card.props.appearance.borderWidth = 20;
+  assert.throws(() => validateParts(card), /border thickness/);
 });

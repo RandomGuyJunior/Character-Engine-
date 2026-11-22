@@ -1721,6 +1721,18 @@ function renderDragControls(host, spec) {
       }
     );
   }
+  section.append(content);
+  host.append(section);
+}
+/** Editor layout controls apply to every element, even without gameplay drag. */
+function renderDesignerLayoutControls(host, spec) {
+  const section = el('details');
+  section.className = 'config-section';
+  section.append(el('summary', 'Designer layout & ordering'));
+  const content = el('div', null, 'config-section-body');
+  content.append(el('p',
+    'Edit Mode always supports visual dragging. These controls also allow keyboard-friendly placement and never change inventory properties.',
+    'hint'));
   const containers = [...state.presentation.elements.values()].filter(target => {
     try {
       return state.presentation.canNestElement(spec.id, target.id);
@@ -1761,6 +1773,20 @@ function renderDragControls(host, spec) {
       'Moves this visual element to the selected sheet tab. Does not move character properties.'
     )
   );
+
+  const tab = state.presentation.tabs.get(state.tab);
+  const index = tab?.elements.indexOf(spec.id) ?? -1;
+  if (index >= 0) {
+    const buttons = el('div', null, 'composer-row');
+    buttons.append(
+      inspectorButton('↑ Earlier', () =>
+        mutate({ kind: 'element.move', id: spec.id, tab: state.tab, index: Math.max(0, index - 1) })),
+      inspectorButton('↓ Later', () =>
+        mutate({ kind: 'element.move', id: spec.id, tab: state.tab,
+          index: Math.min(tab.elements.length - 1, index + 1) }))
+    );
+    content.append(buttons);
+  }
   section.append(content);
   host.append(section);
 }
@@ -1912,6 +1938,7 @@ function renderComposedInspector(host, spec) {
       }
     );
   }
+  renderDesignerLayoutControls(host, spec);
   host.append(el('h3', 'Card placement'));
   const columns = state.presentation.tabs.get(state.tab)?.columns ?? 2;
   const width = Number(spec.grid?.span ?? 1);
@@ -2531,6 +2558,7 @@ function renderElementInspector(host, spec) {
     return renderComposedInspector(host, spec);
   }
   renderDragControls(host, spec);
+  renderDesignerLayoutControls(host, spec);
   host.append(
     inspectorButton(
       'Convert to composable card',

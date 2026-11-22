@@ -86,7 +86,7 @@ Open **http://localhost:4173/** after `npm run web` to begin at the Character St
 
 **Security boundary:** This is a **localhost-only development service**, with salted scrypt password hashes, HttpOnly same-site sessions, request bounds and character ownership/revision checks. Its single-process JSON file is *not* a production database or audited identity provider. Do not expose port 4173 to the internet or use a real reused password. See [Character Studio setup and security limitations](docs/CHARACTER_STUDIO.md) and [Production readiness](docs/PRODUCTION_READINESS.md).
 
-The prior [combat demo](web/index.html), [Visual Composer](web/editor.html), and [GM Party Manager](web/parties.html) remain separately accessible.
+After signing in, use the [Parties & Groups dashboard](web/parties.html) to invite friends and manage shared characters. Obsolete standalone browser demos have been retired; the underlying TypeScript engines and tests remain.
 
 ## Modular sheet display features and linked properties (v0.23)
 
@@ -138,14 +138,11 @@ For an attached actor, character-originated operation commands are routed to its
 
 ## User interfaces and examples
 
-- [Character-sheet browser demo](web/index.html) — engine-driven, reactive sheet.
-- [GM parties and rounds](web/parties.html) — configurable initiative positions, party overview and explicit round controls.
-- [Multi-character Encounter demo](web/encounter.html) — shared scheduling and targets.
-- [Configurable visual composition demo](web/composition.html) — generic HTML/SVG nodes, bindings, keyframe tracks, timelines and triggers.
-- [Visual composition editor](web/editor.html) — creator-facing inspector, node selection, authoring/interaction modes, drag positioning of HTML nodes, undo/redo and JSON import/export.
-- [Legacy visual demo](web/visual.html) — v0.12 shape-specific effect prototype retained for compatibility, **not** the recommended new authoring model.
+- [Character Studio login and character library](web/workspace.html) — the main account-backed interface with sheet editing, libraries, social permissions and player choices.
+- [Parties & Groups](web/parties.html) — authenticated friend invitations, persistent parties and live character rosters.
+- [Engine API and examples](docs/API.md) — programmatic operations, mechanics and performance examples without standalone demo web pages.
 
-The editor and browser demos are prototypes. Passing TypeScript tests and JavaScript syntax checks **does not** mean browser interaction, accessibility or GPU performance has been fully validated.
+Removed prototype pages are no longer supported entry points. Engine-level visual composition, multi-character encounters, and DOM adapters remain available as reusable modules and automated tests.
 
 ## Documentation map
 

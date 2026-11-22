@@ -186,10 +186,10 @@ Select **Delete character** to open a themed confirmation dialog. You must type 
 ## What starts now
 
 Run `npm.cmd install`, then `npm.cmd run web` in Windows PowerShell.
-Open **http://localhost:4173/**. The root now opens the account-first
-**Character Studio** instead of the static Fire Strike example. The old
-examples remain at `/web/index.html`, `/web/editor.html`, and
-`/web/parties.html`.
+Open **http://localhost:4173/** to sign in to the account-first
+**Character Studio**. After signing in, use **Parties & Groups** to open
+`/web/parties.html`. The standalone combat, composition, and visual editor
+demo pages have been retired; the reusable engine code remains.
 
 The workspace deliberately uses the Visual Composer's charcoal, warm amber,
 subtle bronze borders, serif headlines, and restrained typography. The

@@ -46,6 +46,29 @@ export function captureContent(engine, presentation, rootId, {
     name: String(name || engine.require(rootId).name || id),
     icon, description, tags, root
   };
+  // A reusable formula must not continue pointing at the source character's
+  // property IDs. Convert references within the captured subtree into
+  // instance-relative placeholders that are bound when the ability is granted.
+  function rewriteFormula(node) {
+    if (Array.isArray(node)) return node.map(rewriteFormula);
+    if (!node || typeof node !== 'object') return node;
+    if (typeof node.ref === 'string') {
+      const entry = [...replacements.entries()]
+        .sort((a, b) => b[0].length - a[0].length)
+        .find(([source]) => node.ref === source || node.ref.startsWith(source + '.'));
+      if (entry) {
+        return { ...node, ref: entry[1] + node.ref.slice(entry[0].length) };
+      }
+    }
+    return Object.fromEntries(Object.entries(node).map(([key, value]) => [key, rewriteFormula(value)]));
+  }
+  function bindNodeFormulas(node) {
+    for (const spec of Object.values(node.fields)) {
+      if (spec.formula) spec.formula = rewriteFormula(spec.formula);
+    }
+    for (const child of node.children ?? []) bindNodeFormulas(child);
+  }
+  bindNodeFormulas(root);
   const uiElements = [];
   if (includeUi && presentation) {
     const layout = presentation.exportLayout();
@@ -59,7 +82,7 @@ export function captureContent(engine, presentation, rootId, {
           for (const [source, target] of [...replacements].sort((a, b) => b[0].length - a[0].length)) {
             const escaped = source.replace(/[.*+?^$()|[\]{}\\]/g, '\\$&');
             result = result.replace(
-              new RegExp('(^|[^A-Za-z0-9_./:-])' + escaped + '(?=$|[^A-Za-z0-9_./:-])', 'g'),
+              new RegExp('(^|[^A-Za-z0-9_./:-])' + escaped + '(?=$|\\.|[^A-Za-z0-9_./:-])', 'g'),
               (_, prefix) => prefix + target
             );
           }

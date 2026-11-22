@@ -317,6 +317,10 @@ export function validateParts(spec) {
         throw Error('Invalid bar label option: ' + option);
       }
     }
+    if (p.kind === 'button' && p.action === 'library' &&
+      (!/^[A-Za-z0-9_.:/-]{1,128}$/.test(p.actionId ?? ''))) {
+      throw Error('Library action button requires a valid action ID');
+    }
     if (p.barTextInside !== undefined && typeof p.barTextInside !== 'boolean') {
       throw Error('Invalid bar number placement');
     }

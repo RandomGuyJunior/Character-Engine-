@@ -514,7 +514,7 @@ function refreshCard(id) {
     return;
   }
   const card = makeCard(spec);
-  if (state.edit && spec.props?.draggable === true) {
+  if (state.edit) {
     card.draggable = true;
   }
   addNestedCards(spec, card, new Set());
@@ -900,7 +900,7 @@ function addNestedCards(spec, card, ancestors) {
   const body = el('div', null, 'nested-cards');
   for (const child of children) {
     const item = makeCard(child);
-    if (state.edit && child.props?.draggable === true) {
+    if (state.edit) {
       item.draggable = true;
     }
     addNestedCards(child, item, next);
@@ -923,7 +923,7 @@ function setupSheetDragging(host) {
     }
     const id = card.dataset.elementId,
       spec = state.presentation.elements.get(id);
-    if (spec?.props?.draggable !== true) {
+    if (!state.edit) {
       event.preventDefault();
       return;
     }
@@ -1005,7 +1005,7 @@ function renderSheet() {
     .sort((a, b) => (a.spec.order ?? a.index) - (b.spec.order ?? b.index) || a.index - b.index);
   for (const { spec } of ordered) {
     const card = makeCard(spec);
-    if (state.edit && spec.props?.draggable === true) {
+    if (state.edit) {
       card.draggable = true;
     }
     addNestedCards(spec, card, new Set());

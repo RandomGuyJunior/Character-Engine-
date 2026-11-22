@@ -58,7 +58,7 @@ test('updating or removing a library entry updates only its indexed tag and meta
   assert.deepEqual(library.select({where:{category:'before'}}),['b']);
   library.remove('b');
   assert.deepEqual(library.idsByTags(['shared']),['a']);
-  assert.throws(()=>library.update(first),/Unknown definition/);
+  assert.throws(()=>library.update(definition('b',['old'])),/Unknown definition/);
   assert.throws(()=>library.add(definition('a',[])),/Duplicate library definition/);
   assert.throws(()=>library.update(definition('a',[''])),/tags/);
   assert.deepEqual(library.idsByTags(['new']),['a'],'invalid updates do not corrupt indexes');

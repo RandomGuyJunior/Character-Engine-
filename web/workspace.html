@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="color-scheme" content="dark light" />
     <title>Ajourney — Characters</title>
-    <link rel="stylesheet" href="./web/workspace.css" />
+    <link rel="stylesheet" href="/web/workspace.css" />
   </head>
   <body data-theme="dark">
     <header class="topbar">
@@ -14,7 +14,7 @@
         <span class="subbrand">CHARACTER STUDIO</span></a
       >
       <nav class="head-actions">
-        <a href="/web/editor.html">Visual Composer</a><a href="/web/parties.html">GM Parties</a>
+        <a href="/web/parties.html" id="party-nav" hidden>Parties & Groups</a>
         <button id="browse-libraries" type="button" hidden>Browse games</button>
         <button id="friends-menu" type="button" hidden>Friends</button>
         <button type="button" id="theme" aria-label="Switch light and dark mode">☼ Light</button>
@@ -226,6 +226,6 @@
       </div>
       <div id="focus-content" class="focus-content"></div>
     </dialog>
-    <script type="module" src="./web/workspace.mjs"></script>
+    <script type="module" src="/web/workspace.mjs"></script>
   </body>
 </html>

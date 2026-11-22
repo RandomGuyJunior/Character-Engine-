@@ -191,6 +191,10 @@ test('friend requests, Look/Play grants, private access and anonymous link revoc
     revision:play.data.character.revision,mutations:[],name:'Hijacked'
   },friend.cookie);
   assert.equal(rename.status,403,'play permission cannot rename character');
+  const forbiddenShare=await call('characters/'+id+'/sharing','POST',{
+    revision:play.data.character.revision,visibility:'link'
+  },friend.cookie);
+  assert.equal(forbiddenShare.status,403,'Play may not change link sharing');
   const inviteOutsider=await call('characters/'+id+'/grants','POST',{
     revision:play.data.character.revision,username:'outsider',role:'play'
   },owner.cookie);
@@ -234,6 +238,9 @@ test('link-only game libraries can be opened and used via exact token, then revo
   assert.equal((await call('libraries/public')).data.libraries.some(x=>x.id===id),false);
   assert.equal((await call('libraries/'+id,'GET',undefined,player.cookie)).status,404);
   assert.equal((await call('shared/libraries/'+token)).status,200);
+  const guestSearch=await call('shared/libraries/'+token+'/content?tags=ability');
+  assert.equal(guestSearch.status,200,'exact token permits indexed content search');
+  assert.deepEqual(guestSearch.data.content,[]);
   const hero=await call('characters','POST',{name:'Hidden hero',libraryToken:token},player.cookie);
   assert.equal(hero.status,201,JSON.stringify(hero.data));
   assert.equal('libraryProof' in hero.data.character,false);

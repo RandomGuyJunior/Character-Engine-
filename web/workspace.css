@@ -1519,3 +1519,100 @@ body[data-theme='light'] .composed-part.is-bar .meter span {
   color: var(--muted);
   line-height: 1.45;
 }
+
+/* Game libraries, friend characters and permissioned community browsing. */
+.community-aside-heading {
+  margin-top: 17px;
+  padding: 9px 4px 7px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+}
+.community-aside-heading strong { color: var(--text); }
+.community-dialog {
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--glow);
+  border-radius: 14px;
+  width: min(94vw, 870px);
+  max-height: min(90vh, 960px);
+  overflow: auto;
+  padding: 20px;
+}
+.community-dialog::backdrop { background: #05080cba; backdrop-filter: blur(4px); }
+.community-modal-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border);
+  gap: 12px;
+}
+.community-modal-heading button { font-size: 23px; padding: 3px 12px; }
+.community-tabs,
+.community-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0;
+}
+.community-tabs .selected { border-color: var(--accent); color: var(--accent); }
+.community-dialog-content {
+  display: grid;
+  gap: 8px;
+  padding: 8px 0;
+}
+.community-dialog-content > h3 { margin: 18px 0 2px; }
+.community-list-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel2);
+}
+.community-list-entry p { margin: 4px 0 0; }
+.community-row-actions button { flex-shrink: 0; }
+.community-share-link {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+.community-share-link input {
+  flex: 1;
+  min-width: 170px;
+  color: var(--text);
+  background: var(--button);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px;
+}
+.player-choice-panel { padding: 14px; margin-bottom: 12px; }
+.player-choice-panel h2 { margin: 0 0 6px; }
+.player-choice-list { display: grid; grid-template-columns: repeat(auto-fit,minmax(250px,1fr)); gap: 12px; }
+.player-choice-card {
+  border: 1px solid var(--border);
+  padding: 14px;
+  border-radius: 11px;
+  background: var(--panel2);
+}
+.player-choice-card h3 { margin: 0 0 4px; }
+.player-choice-options { display: grid; gap: 6px; margin: 12px 0; }
+.player-choice-option {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 9px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  cursor: pointer;
+}
+.player-choice-option input { grid-row: span 2; }
+.player-choice-option:has(input:checked) { border-color: var(--accent); }
+@media (max-width: 650px) {
+  .community-list-entry { align-items: stretch; flex-direction: column; }
+}

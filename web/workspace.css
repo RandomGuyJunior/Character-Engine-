@@ -1300,14 +1300,14 @@ a:hover {
   border: 1px solid var(--glow);
   background: var(--canvas);
 }
-.composed-part.is-bar .meter span {
+.composed-part.is-bar .meter .meter-fill {
   display: block;
   height: 100%;
   border-radius: 999px;
   background: linear-gradient(90deg, #ae6546, #e5a265);
   transition: width 0.18s ease;
 }
-body[data-theme='light'] .composed-part.is-bar .meter span {
+body[data-theme='light'] .composed-part.is-bar .meter .meter-fill {
   background: linear-gradient(90deg, #975634, #c4864d);
 }
 
@@ -1682,4 +1682,20 @@ body[data-theme='light'] .composed-part.is-bar .meter span {
   right: 12px;
   transform: translateY(-50%);
   max-width: 40%;
+}
+
+/* An inside caption and exact HP number occupy separate halves of the track. */
+.composed-part.is-bar .meter.has-overlay:has(.meter-caption-inside) .meter-label {
+  inset: 0 6px 0 auto;
+  width: 43%;
+  height: 100%;
+  transform: none;
+  justify-content: flex-end;
+}
+.composed-part.is-bar .meter .meter-caption-inside {
+  background: transparent;
+  height: auto;
+  border: 0;
+  box-shadow: none;
+  font-size: 11px;
 }

@@ -888,6 +888,12 @@ function makeCard(spec) {
   }
   return card;
 }
+function canDragCardInCurrentMode(spec) {
+  if (state.edit) return true;
+  return state.current?.permission !== 'look' &&
+    spec?.props?.draggable === true &&
+    linkedProperties(spec).length === 1;
+}
 function addNestedCards(spec, card, ancestors) {
   if (ancestors.has(spec.id)) {
     return;
@@ -903,7 +909,7 @@ function addNestedCards(spec, card, ancestors) {
   const body = el('div', null, 'nested-cards');
   for (const child of children) {
     const item = makeCard(child);
-    if (state.edit) {
+    if (canDragCardInCurrentMode(child)) {
       item.draggable = true;
     }
     addNestedCards(child, item, next);
@@ -914,7 +920,7 @@ function addNestedCards(spec, card, ancestors) {
 }
 /** HTML drag/drop is an authoring interaction, never an alternate source of game truth. */
 function setupSheetDragging(host) {
-  if (!state.edit || host.dataset.dragWired === 'true') {
+  if (host.dataset.dragWired === 'true') {
     return;
   }
   host.dataset.dragWired = 'true';
@@ -926,11 +932,11 @@ function setupSheetDragging(host) {
     }
     const id = card.dataset.elementId,
       spec = state.presentation.elements.get(id);
-    if (!state.edit) {
+    if (!canDragCardInCurrentMode(spec)) {
       event.preventDefault();
       return;
     }
-    state.drag = { kind: 'element', id };
+    state.drag = { kind: 'element', id, mode: state.edit ? 'design' : 'play' };
     event.dataTransfer.effectAllowed = 'move';
     event.dataTransfer.setData('text/plain', 'element:' + id);
     card.classList.add('is-dragging');
@@ -944,6 +950,12 @@ function setupSheetDragging(host) {
   host.addEventListener('dragover', event => {
     const card = elementAt(event);
     if (state.drag?.kind !== 'element' || !card || state.drag.id === card.dataset.elementId) {
+      return;
+    }
+    if (!state.edit && (
+      state.drag.mode !== 'play' ||
+      !state.presentation.elements.get(card.dataset.elementId)?.props?.dropTargetEnabled
+    )) {
       return;
     }
     event.preventDefault();
@@ -967,6 +979,14 @@ function setupSheetDragging(host) {
     state.drag = null;
     const targetId = card.dataset.elementId,
       target = state.presentation.elements.get(targetId);
+    if (!state.edit) {
+      if (drag.mode === 'play' && target?.props?.dropTargetEnabled) {
+        mutate({ kind: 'player.element.drop', id: drag.id, parent: targetId });
+      } else {
+        notify('Drop onto a configured inventory container', true);
+      }
+      return;
+    }
     if (target?.props?.dropTargetEnabled) {
       try {
         if (!state.presentation.canNestElement(drag.id, targetId)) {
@@ -1008,7 +1028,7 @@ function renderSheet() {
     .sort((a, b) => (a.spec.order ?? a.index) - (b.spec.order ?? b.index) || a.index - b.index);
   for (const { spec } of ordered) {
     const card = makeCard(spec);
-    if (state.edit) {
+    if (canDragCardInCurrentMode(spec)) {
       card.draggable = true;
     }
     addNestedCards(spec, card, new Set());
@@ -1655,7 +1675,7 @@ function renderDragControls(host, spec) {
           draggable: value === 'item' || value === 'both',
           dropTargetEnabled: value === 'container' || value === 'both'
         }),
-      'A draggable item can be moved in Edit Mode; a container accepts other cards inside it. Both roles may be combined.'
+      'Edit Mode always supports visual reordering. These roles enable separate player-mode inventory dragging (requires one linked source property and one linked container property).'
     )
   );
   if (props.dropTargetEnabled) {

@@ -16,6 +16,7 @@ import {
   PART_PLACEMENTS,
   COMPONENT_DESCRIPTIONS,
   BAR_LABEL_PLACEMENTS,
+  BAR_CAPTION_PLACEMENTS,
   DISPLAY_MODES,
   CONDITIONAL_OPERATORS,
   displayParts,
@@ -1793,6 +1794,18 @@ function renderComposedInspector(host, spec) {
     host.append(details);
   }
   host.append(el('h3', 'Card appearance'));
+  host.append(selectField(
+    'Outer card shell',
+    [
+      ['false', 'Normal — background and border'],
+      ['true', 'Transparent — show only the contained components']
+    ],
+    String(appearance.transparent === true),
+    value => updateProps(spec,{
+      appearance:{...appearance,transparent:value==='true'}
+    }),
+    'Remove the original card background, outer border and shadow while preserving the individual component styles.'
+  ));
   host.append(
     selectField(
       'Show title header',
@@ -2230,6 +2243,14 @@ function editPartDialog(spec, part, options) {
       },
       { key: 'label', label: 'Bar caption (optional)', value: part.label ?? '', variables: linked },
       {
+        key: 'captionPlacement',
+        label: 'Caption position',
+        type: 'select',
+        value: part.captionPlacement ?? 'above',
+        options: Object.entries(BAR_CAPTION_PLACEMENTS),
+        help: 'Choose above, below, left, right, or inside the bar independently from the HP numbers.'
+      },
+      {
         key: 'barColor',
         label: 'Bar fill color',
         value: part.barColor ?? '',
@@ -2458,6 +2479,7 @@ function editPartDialog(spec, part, options) {
         edited.textColor = values.textColor;
         edited.barHeight = height;
         edited.barLabelPlacement = values.barLabelPlacement;
+        edited.captionPlacement = values.captionPlacement;
         edited.barShowCurrent = values.barShowCurrent === 'true';
         edited.barShowMaximum = values.barShowMaximum === 'true';
         edited.barTextInside = values.barLabelPlacement === 'inside';

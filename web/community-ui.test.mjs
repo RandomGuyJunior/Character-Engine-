@@ -3,8 +3,8 @@ import {strict as assert} from 'node:assert';
 import {setupCommunityUI} from './community-ui.mjs';
 
 class FakeNode{
-  constructor(tag,text=''){
-    this.tag=tag;this.textContent=text;this.value='';
+  constructor(tag,text='',cls=''){
+    this.tag=tag;this.textContent=text;this.className=cls;this.value='';
     this.children=[];this.dataset={};this.hidden=false;this.open=false;
     this.handlers=new Map();
     this.classList={toggle(){},add(){},remove(){}};
@@ -59,7 +59,7 @@ test('community UI offers owned/public libraries and source selection without lo
   try{
     const ui=setupCommunityUI({
       $:id=>nodes.get(id),state,api,
-      el:(tag,text)=>new FakeNode(tag,text),
+      el:(tag,text,cls)=>new FakeNode(tag,text,cls),
       button:(label,fn)=>{const node=new FakeNode('button',label);node.onclick=fn;return node;},
       editDialog:()=>{},notify:()=>{},
       onCharacterSaved:()=>{},onSelectCharacter:()=>{},onCreateCharacter:()=>{},

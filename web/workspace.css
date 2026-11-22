@@ -1616,3 +1616,70 @@ body[data-theme='light'] .composed-part.is-bar .meter span {
 @media (max-width: 650px) {
   .community-list-entry { align-items: stretch; flex-direction: column; }
 }
+
+/* The transparent-shell option removes the card itself, not its components. */
+.sheet-card.composed-card.transparent-shell,
+.sheet-card.composed-card.transparent-shell:hover,
+.sheet-card.composed-card.transparent-shell.clickable:hover {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 0;
+}
+.composed-card.transparent-shell .composed-header {
+  background: transparent !important;
+  border: 0;
+  padding-left: 0;
+  padding-right: 0;
+}
+.composed-card.transparent-shell .composed-body {
+  padding: 0;
+  min-height: 0;
+}
+.composed-card.transparent-shell .composed-expanded {
+  border: 0;
+  padding: 10px 0 0;
+}
+.composed-card.transparent-shell .composed-part {
+  /* A part's own border and background remain independent of the card shell. */
+  min-width: 0;
+}
+.meter-content {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.meter-caption {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.meter-caption-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.meter-caption-row > .meter-caption { flex: none; }
+.meter-caption-row > .meter-content { flex: 1 1 auto; }
+.composed-part.is-bar .meter-caption-inside {
+  position: absolute;
+  z-index: 2;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  max-width: 55%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.composed-part.is-bar .meter:has(.meter-caption-inside) {
+  position: relative;
+}
+.composed-part.is-bar .meter:has(.meter-caption-inside) .meter-label {
+  left: auto;
+  right: 12px;
+  transform: translateY(-50%);
+  max-width: 40%;
+}

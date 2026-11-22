@@ -1891,141 +1891,65 @@ function renderComposedInspector(host, spec) {
     'hint'
   );
   host.append(note);
-  const partOptions = [
-    ['text-display', 'Display textbox (always on card)'],
-    ...(mode === 'expand' ? [['text-expanded', 'Expanded textbox (inline)']] : []),
-    ...(mode === 'focus' ? [['text-focus', 'Focused rich textbox (popup)']] : []),
-    ['text-hidden', 'Hidden / conditional textbox'],
-    ['icon', 'Icon / symbol'],
-    ['bar', 'Progress bar (HP bar)'],
-    ['button', 'Button']
+  const componentChoices = [
+    ['text-display', 'Text box'],
+    ['text-expanded', 'Expanded rich text'],
+    ['text-focus', 'Popup rich text'],
+    ['text-hidden', 'Conditional text box'],
+    ['icon', 'Icon'],
+    ['bar', 'Progress bar'],
+    ['button', 'Action button'],
+    ...(props.tooltip === undefined ? [['tooltip', 'Tooltip']] : []),
+    ...(!props.draggable ? [['drag', 'Draggable item']] : []),
+    ...(!props.dropTargetEnabled ? [['container', 'Drop container']] : []),
+    ...(mode !== 'expand' ? [['expand', 'Click to expand']] : []),
+    ...(mode !== 'focus' ? [['focus', 'Click to open popup']] : [])
   ];
-  const addRow = el('div', null, 'feature-add-row'),
-    chooser = el('select');
-  for (const [value, label] of partOptions) {
-    const option = el('option', label);
-    option.value = value;
-    chooser.append(option);
-  }
-  addRow.append(
-    chooser,
-    inspectorButton(
-      '+ Add component',
-      () => {
-        const choice = chooser.value,
-          isHidden = choice === 'text-hidden';
-        const kind = choice.startsWith('text-') ? 'text' : choice;
-        const placement =
-          choice === 'text-expanded' ? 'expanded' : choice === 'text-focus' ? 'focus' : 'display';
-        const fields = [
-          {
-            key: 'title',
-            label: 'Optional field label',
-            placeholder: 'e.g. Weight or Description',
-            help: 'Displayed in a small label above this part.'
-          }
+  host.append(inspectorButton('+ Add component', () => editDialog({
+    title: 'Choose UI component',
+    description: 'Select a component to add. Each option explains what it does; all additions can be configured or removed afterward.',
+    submit: 'Add selected component',
+    fields: [{
+      key: 'choice',
+      label: 'Component and purpose',
+      type: 'select',
+      required: true,
+      options: componentChoices.map(([id, name]) => [id, name + ' — ' + COMPONENT_DESCRIPTIONS[id]]),
+      help: 'Textboxes display rich text; drag-and-drop manages the visual layout, tooltips explain cards, and click behavior opens inline or popup details.'
+    }],
+    onSave: async ({ choice }) => {
+      if (choice === 'tooltip') return updateProps(spec, { tooltip: '' });
+      if (choice === 'drag') return updateProps(spec, { draggable: true });
+      if (choice === 'container') return updateProps(spec, { dropTargetEnabled: true });
+      if (choice === 'focus') return updateProps(spec, { detailMode: 'focus' });
+      if (choice === 'expand') {
+        const nextParts = parts.some(p => p.slot === 'expanded') ? parts : [
+          ...parts, { ...newPart('text', 'expanded'), text: 'Expanded details' }
         ];
-        if (kind === 'text') {
-          fields.push({
-            key: 'text',
-            label: 'Text content',
-            type: 'textarea',
-            rows: 4,
-            help: 'Use **bold**, *italics*, bullet lines, and {{linked.propertyField}} variables. The box can be repeated.'
-          });
-        }
-        if (kind === 'icon') {
-          fields.push({ key: 'symbol', label: 'Icon / symbol', value: '✧' });
-        }
-        if (kind === 'bar') {
-          fields.push(
-            {
-              key: 'current',
-              label: 'Current numeric subvalue',
-              type: 'select',
-              options: [['', 'Choose...'], ...options]
-            },
-            {
-              key: 'maximum',
-              label: 'Maximum numeric subvalue',
-              type: 'select',
-              options: [['', 'Choose...'], ...options]
-            }
-          );
-        }
-        if (kind === 'button') {
-          fields.push({ key: 'text', label: 'Button label', value: 'Action' });
-        }
-        if (isHidden) {
-          fields.push({
-            key: 'slot',
-            label: 'Where to display when true',
-            type: 'select',
-            options: [
-              ['display', 'Always visible'],
-              ...(mode === 'expand' ? [['expanded', 'Expanded details']] : []),
-              ...(mode === 'focus' ? [['focus', 'Focused popup']] : [])
-            ]
-          });
-          fields.push({
-            key: 'conditionPath',
-            label: 'Condition subvalue',
-            type: 'select',
-            required: true,
-            options: [['', 'Choose a linked subvalue'], ...options],
-            help: 'This part is completely absent when the condition is false.'
-          });
-          fields.push({
-            key: 'conditionOp',
-            label: 'Condition',
-            type: 'select',
-            options: Object.entries(CONDITIONAL_OPERATORS).map(([v, t]) => [v, t])
-          });
-          fields.push({
-            key: 'conditionValue',
-            label: 'Compare against (optional)',
-            value: 'true',
-            help: 'For equals or numeric comparisons. Examples: true, 10, or "ready".'
-          });
-        }
-        editDialog({
-          title: 'Add ' + (isHidden ? 'conditional ' : '') + PART_KINDS[kind],
-          description: 'Only the requested component is added to this UI element.',
-          fields,
-          submit: 'Add component',
-          onSave: async values => {
-            const part = newPart(kind, isHidden ? values.slot : placement);
-            part.title = values.title;
-            if (kind === 'text' || kind === 'button') {
-              part.text = values.text;
-            }
-            if (kind === 'icon') {
-              part.symbol = values.symbol;
-            }
-            if (kind === 'bar') {
-              part.current = values.current;
-              part.maximum = values.maximum;
-            }
-            if (isHidden) {
-              if (!values.conditionPath) {
-                throw Error('Choose a linked subvalue to control visibility');
-              }
-              part.condition = {
-                path: values.conditionPath,
-                op: values.conditionOp,
-                ...(['eq', 'ne', 'gt', 'gte', 'lt', 'lte'].includes(values.conditionOp)
-                  ? { value: parseConditionValue(values.conditionValue) }
-                  : {})
-              };
-            }
-            await saveParts([...parts, part]);
-          }
-        });
-      },
-      'accent'
-    )
-  );
-  host.append(addRow);
+        return updateProps(spec, { detailMode: 'expand', parts: nextParts });
+      }
+      const isHidden = choice === 'text-hidden';
+      const kind = choice.startsWith('text-') ? 'text' : choice;
+      const slot = choice === 'text-expanded' ? 'expanded'
+        : choice === 'text-focus' ? 'focus' : 'display';
+      const part = newPart(kind, slot);
+      if (kind === 'text') part.text = 'Edit this text';
+      if (isHidden) {
+        if (!options.length) throw Error('Link a property first to create a conditional textbox');
+        part.condition = { path: options[0][0], op: 'exists' };
+      }
+      const patch = { parts: [...parts, part] };
+      if (slot === 'expanded') patch.detailMode = 'expand';
+      if (slot === 'focus') patch.detailMode = 'focus';
+      return updateProps(spec, patch);
+    }
+  }), 'accent'));
+  if (props.draggable || props.dropTargetEnabled) {
+    renderDragControls(host, spec);
+    host.append(inspectorButton('Remove drag & drop component', () => updateProps(spec, {
+      draggable: false, dropTargetEnabled: false
+    })));
+  }
   const manager = el('div', null, 'part-manager');
   for (const [index, part] of parts.entries()) {
     const block = el('div', null, 'feature-section');

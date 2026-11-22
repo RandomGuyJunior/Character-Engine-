@@ -65,6 +65,13 @@ export const BAR_LABEL_PLACEMENTS = Object.freeze({
   right: 'Outside, to the right',
   below: 'Below bar'
 });
+export const BAR_CAPTION_PLACEMENTS = Object.freeze({
+  above: 'Above the progress bar',
+  below: 'Below the progress bar',
+  left: 'To the left of the progress bar',
+  right: 'To the right of the progress bar',
+  inside: 'Inside the progress bar'
+});
 export const PART_KINDS = Object.freeze({
   text: 'Text box',
   bar: 'Progress bar',
@@ -202,6 +209,7 @@ export function newPart(kind = 'text', slot = 'display') {
     part.label = '';
     part.barTextInside = true;
     part.barLabelPlacement = 'inside';
+    part.captionPlacement = 'above';
     part.barShowCurrent = true;
     part.barShowMaximum = true;
     part.barHeight = 28;
@@ -307,6 +315,12 @@ export function validateParts(spec) {
       }
     }
     if (
+      p.captionPlacement !== undefined &&
+      !Object.hasOwn(BAR_CAPTION_PLACEMENTS, p.captionPlacement)
+    ) {
+      throw Error('Invalid progress bar caption position');
+    }
+    if (
       p.barLabelPlacement !== undefined &&
       !Object.hasOwn(BAR_LABEL_PLACEMENTS, p.barLabelPlacement)
     ) {
@@ -379,6 +393,9 @@ export function validateParts(spec) {
     (!Number.isInteger(style.borderWidth) || style.borderWidth < 0 || style.borderWidth > 12)
   ) {
     throw Error('Invalid UI card border thickness (0–12 pixels)');
+  }
+  if (style.transparent !== undefined && typeof style.transparent !== 'boolean') {
+    throw Error('Invalid transparent UI card shell option');
   }
   if (style.border !== undefined && typeof style.border !== 'boolean') {
     throw Error('Invalid UI appearance border');

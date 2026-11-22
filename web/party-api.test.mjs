@@ -140,6 +140,17 @@ test('friend code and accepted friend party invitation permit joining and own-ch
   assert.equal((await call('parties','GET',undefined,player.cookie)).data.parties.length,0);
   const ownerParty=await call('parties/'+id,'GET',undefined,gm.cookie);
   assert.equal(ownerParty.data.party.members.length,1);
+  const invitedAgain=await call('parties/'+id+'/invitations','POST',{
+    revision:ownerParty.data.party.revision,username:'partyplayer'
+  },gm.cookie);
+  assert.equal(invitedAgain.status,200);
+  const unfriended=await call('friends/'+player.id,'DELETE',{},gm.cookie);
+  assert.equal(unfriended.status,200);
+  const blockedInvitation=await call('parties/'+id+'/invitations/accept','POST',{
+    revision:invitedAgain.data.party.revision
+  },player.cookie);
+  assert.equal(blockedInvitation.status,400,
+    'an invitation cannot be accepted after the owner revokes friendship');
 });
 
 test('party deletion, character-deletion cleanup and retired demo routes',async t=>{

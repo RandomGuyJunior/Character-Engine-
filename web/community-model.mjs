@@ -105,7 +105,7 @@ export function canReadLibrary(viewer, owner, library, token) {
 export function libraryView(owner, library, viewer) {
   return {
     ...librarySummary(owner, library),
-    content: (library.content ?? []).map(entry => ({
+    content: (library.content ?? []).slice(0, 50).map(entry => ({
       id: entry.definition.id,
       name: entry.definition.name ?? entry.definition.root.name ?? entry.definition.id,
       icon: entry.definition.icon,

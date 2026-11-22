@@ -15,6 +15,8 @@
       >
       <nav class="head-actions">
         <a href="/web/editor.html">Visual Composer</a><a href="/web/parties.html">GM Parties</a>
+        <button id="browse-libraries" type="button" hidden>Browse games</button>
+        <button id="friends-menu" type="button" hidden>Friends</button>
         <button type="button" id="theme" aria-label="Switch light and dark mode">☼ Light</button>
         <button id="logout" type="button" hidden>Sign out</button>
       </nav>
@@ -69,6 +71,11 @@
         </div>
         <button class="primary full" id="create-character" type="button">+ New character</button>
         <div id="characters" class="character-list" aria-label="Your characters"></div>
+        <div class="community-aside-heading"><strong>Friends' characters</strong></div>
+        <div id="friend-characters" class="character-list" aria-label="Friends' characters"></div>
+        <div class="community-aside-heading"><strong>My game libraries</strong></div>
+        <button id="create-library" type="button" class="full">+ Create game library</button>
+        <div id="my-libraries" class="character-list" aria-label="Your game libraries"></div>
         <div class="aside-footer">
           A character has one isolated Engine. Sheets are presentations of that character—not
           separate copies.
@@ -89,6 +96,7 @@
               <small id="character-id"></small>
             </div>
             <div class="header-buttons">
+              <button id="share-character" type="button">Share</button>
               <button id="delete-character" type="button" class="danger">Delete character</button
               ><button id="rename-character" type="button">Rename</button
               ><button id="edit-mode" type="button" class="primary" aria-pressed="false">
@@ -100,6 +108,11 @@
             EDIT MODE · Select a property or a sheet element to configure it. All changes use the
             character's own Engine.
           </div>
+          <section id="player-choice-panel" class="panel player-choice-panel" hidden>
+            <h2>Choices and actions</h2>
+            <p class="hint">Choose abilities offered by your game library or trigger an available action.</p>
+            <div id="player-choices" class="player-choice-list"></div>
+          </section>
           <div class="character-workspace">
             <aside id="property-explorer" class="property-panel panel" hidden>
               <div class="panel-head">
@@ -160,11 +173,37 @@
         <h2>Create character</h2>
         <p>Name your character. You can add any properties afterward.</p>
         <label>Character name<input id="new-character-name" maxlength="100" required /></label>
+        <label>Game library / starting template
+          <select id="new-character-library">
+            <option value="">Blank character (no game library)</option>
+          </select>
+        </label>
+        <label id="new-character-link-row" hidden>Link-only library token
+          <input id="new-character-link" placeholder="Paste the library share token" />
+        </label>
         <div class="dialog-actions">
           <button id="cancel-create" type="button">Cancel</button
           ><button class="primary" type="submit">Create character</button>
         </div>
       </form>
+    </dialog>
+    <dialog id="library-dialog" class="dialog community-dialog" aria-labelledby="library-dialog-title">
+      <div class="community-modal-heading">
+        <h2 id="library-dialog-title">Game libraries</h2>
+        <button id="library-dialog-close" type="button" aria-label="Close libraries">×</button>
+      </div>
+      <div id="library-tabs" class="community-tabs">
+        <button id="library-my-tab" type="button">My libraries</button>
+        <button id="library-public-tab" type="button">Community</button>
+      </div>
+      <div id="library-dialog-content" class="community-dialog-content"></div>
+    </dialog>
+    <dialog id="friends-dialog" class="dialog community-dialog" aria-labelledby="friends-dialog-title">
+      <div class="community-modal-heading">
+        <h2 id="friends-dialog-title">Friends and permissions</h2>
+        <button id="friends-dialog-close" type="button" aria-label="Close friends">×</button>
+      </div>
+      <div id="friends-dialog-content" class="community-dialog-content"></div>
     </dialog>
     <dialog id="editor-dialog" class="dialog editor-dialog" aria-labelledby="editor-dialog-title">
       <form id="editor-form">

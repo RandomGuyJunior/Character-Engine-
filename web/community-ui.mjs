@@ -88,9 +88,20 @@ export function setupCommunityUI({
     $('friends-menu').hidden=!state.user;
     $('create-library').hidden=!state.user;
     const other=$('friend-characters');other.replaceChildren();
+    const grouped=new Map();
     for(const character of friendCharacters){
-      action(other,character.name+' · '+character.owner+' ('+character.permission+')',
-        ()=>onSelectCharacter(character.id),'character-link');
+      let entries=grouped.get(character.owner);
+      if(!entries)grouped.set(character.owner,(entries=[]));
+      entries.push(character);
+    }
+    for(const [owner,characters] of grouped){
+      const section=el('section',null,'friend-account-group');
+      section.append(el('strong',owner+' · '+characters.length+' shared'));
+      for(const character of characters){
+        action(section,character.name+' · '+(character.permission==='play'?'Play':'Look'),
+          ()=>onSelectCharacter(character.id),'character-link');
+      }
+      other.append(section);
     }
     if(!friendCharacters.length)other.append(note('No shared characters from friends.'));
     const mine=$('my-libraries');mine.replaceChildren();
@@ -396,13 +407,29 @@ export function setupCommunityUI({
   }
   function renderFriends(){
     const host=$('friends-dialog-content');host.replaceChildren();
-    heading(host,'Friends','Add another user by their exact username. Requests require acceptance.');
+    heading(host,'Friends','Find a friend by username or shareable contact code. Both players must accept.');
+    if(friends.code){
+      const ownCode=el('div',null,'friend-code');
+      ownCode.append(el('span','Your friend code: '+friends.code));
+      action(ownCode,'Copy code',async()=>{
+        try{
+          await navigator.clipboard.writeText(friends.code);
+          notify('Friend code copied');
+        }catch{notify('Copy this code: '+friends.code);}
+      });
+      host.append(ownCode);
+    }
     action(host,'+ Send friend request',()=>editDialog({
-      title:'Add friend',description:'A request will appear in the other account.',
-      fields:[{key:'username',label:'Username',required:true}],
-      onSave:async({username})=>{
-        await api('friends/requests','POST',{username});await refresh();renderFriends();
-        notify('Friend request sent');
+      title:'Add friend',
+      description:'Enter a username or an AJ- contact code shared by another player.',
+      fields:[{key:'identifier',label:'Username or friend code',required:true,
+        help:'Friend codes begin with AJ-. You can also enter the exact username.'}],
+      onSave:async({identifier})=>{
+        const value=String(identifier).trim();
+        const payload=/^AJ-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{4}$/.test(value)
+          ? {code:value}:{username:value};
+        await api('friends/requests','POST',payload);
+        await refresh();renderFriends();notify('Friend request sent');
       }
     }),'primary');
     heading(host,'Accepted friends');

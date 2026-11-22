@@ -1934,7 +1934,7 @@ function renderComposedInspector(host, spec) {
             {
               key: 'choice',
               label: 'Component and purpose',
-              type: 'select',
+              type: 'choice-list',
               required: true,
               options: componentChoices.map(([id, name]) => [
                 id,

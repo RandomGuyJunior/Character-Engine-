@@ -49,7 +49,7 @@ export function createAppServer(options = {}) {
           '/web/community-model.mjs',
           '/web/party-api.mjs'
         ].includes(routed) ||
-        /\\.test\\.mjs$/.test(routed)
+        /\.test\.mjs$/.test(routed)
       ) {
         throw Error('Server source is private');
       }

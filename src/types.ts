@@ -227,12 +227,20 @@ export type LibraryNode = {
 export type LibraryDefinition = {
   id: string;
   root: LibraryNode;
+  /** Cached display metadata for player choice dialogs; never loads a subtree. */
+  name?: string;
+  description?: string;
+  icon?: string;
+  /** Searchable, case-insensitive content tags (all requested tags must match). */
+  tags?: string[];
   metadata?: Record<string, Scalar>;
 };
 export type ChoiceSpec = {
   id: string;
   choiceProperty?: string;
   options?: string[];
+  /** Limit eligible library content through indexed tag intersection. */
+  tags?: string[];
   eligibility?: Selector;
   count?: number;
   placement?: 'chosenParent' | 'sourceParent' | 'fixedParent' | 'root';

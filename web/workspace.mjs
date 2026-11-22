@@ -1936,7 +1936,7 @@ function renderComposedInspector(host, spec) {
       if (kind === 'text') part.text = 'Edit this text';
       if (isHidden) {
         if (!options.length) throw Error('Link a property first to create a conditional textbox');
-        part.condition = { path: options[0][0], op: 'exists' };
+        part.condition = { path: resolveFormulaReference(options[0][0], state.engine), op: 'exists' };
       }
       const patch = { parts: [...parts, part] };
       if (slot === 'expanded') patch.detailMode = 'expand';
@@ -2145,15 +2145,28 @@ function editPartDialog(spec, part, options) {
         help: 'Controls the height of the entire bar, including centered numbers.'
       },
       {
-        key: 'barTextInside',
-        label: 'Number placement',
+        key: 'barLabelPlacement',
+        label: 'Value label position',
         type: 'select',
-        value: String(!!part.barTextInside),
-        options: [
-          ['true', 'Centered inside bar'],
-          ['false', 'Below bar']
-        ],
-        help: 'Keep the current / maximum label centered in the full track as health changes, or show it below.'
+        value: part.barLabelPlacement ?? (part.barTextInside ? 'inside' : 'below'),
+        options: Object.entries(BAR_LABEL_PLACEMENTS),
+        help: 'Show exact current and/or maximum values centered over the bar, to the left or right, or below.'
+      },
+      {
+        key: 'barShowCurrent',
+        label: 'Display current value',
+        type: 'select',
+        value: String(part.barShowCurrent !== false),
+        options: [['true', 'Yes'], ['false', 'No']],
+        help: 'Display the current numeric resource value, rather than only the fill percentage.'
+      },
+      {
+        key: 'barShowMaximum',
+        label: 'Display maximum value',
+        type: 'select',
+        value: String(part.barShowMaximum !== false),
+        options: [['true', 'Yes'], ['false', 'No']],
+        help: 'Display the maximum capacity alongside or instead of the current resource value.'
       }
     );
   }
@@ -2322,7 +2335,10 @@ function editPartDialog(spec, part, options) {
         edited.trackColor = values.trackColor;
         edited.textColor = values.textColor;
         edited.barHeight = height;
-        edited.barTextInside = values.barTextInside === 'true';
+        edited.barLabelPlacement = values.barLabelPlacement;
+        edited.barShowCurrent = values.barShowCurrent === 'true';
+        edited.barShowMaximum = values.barShowMaximum === 'true';
+        edited.barTextInside = values.barLabelPlacement === 'inside';
       }
       if (part.kind === 'button') {
         edited.action = values.action;

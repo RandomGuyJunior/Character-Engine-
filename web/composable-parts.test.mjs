@@ -267,9 +267,14 @@ test('card border thickness and HP-bar number placement validate without changin
   const card = spec();
   card.props.appearance.borderWidth = 4;
   card.props.parts.push({
-    id: 'hp2', kind: 'bar', slot: 'display',
-    current: 'health.current', maximum: 'health.maximum',
-    barLabelPlacement: 'right', barShowCurrent: true, barShowMaximum: false
+    id: 'hp2',
+    kind: 'bar',
+    slot: 'display',
+    current: 'health.current',
+    maximum: 'health.maximum',
+    barLabelPlacement: 'right',
+    barShowCurrent: true,
+    barShowMaximum: false
   });
   assert.doesNotThrow(() => validateParts(card));
   card.props.parts.at(-1).barLabelPlacement = 'outside-up';

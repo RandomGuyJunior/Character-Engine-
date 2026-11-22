@@ -4,7 +4,7 @@
  * List and dictionary are human-friendly shapes of the Engine's JSON type,
  * not additional runtime types; saved data and formulas remain compatible.
  */
-import {parseAuthoredValue} from './formula-language.mjs';
+import { parseAuthoredValue } from './formula-language.mjs';
 
 export const PROPERTY_VALUE_TYPES = Object.freeze({
   number: 'Number — a finite numeric value, such as 12.',
@@ -24,32 +24,40 @@ export function nativeValueType(type) {
 
 export function defaultPropertyValue(type) {
   switch (type) {
-    case 'number': return 0;
-    case 'boolean': return false;
-    case 'list': return [];
+    case 'number':
+      return 0;
+    case 'boolean':
+      return false;
+    case 'list':
+      return [];
     case 'json':
-    case 'dictionary': return {};
-    case 'string': return '';
-    default: throw Error('Unsupported property value type: ' + type);
+    case 'dictionary':
+      return {};
+    case 'string':
+      return '';
+    default:
+      throw Error('Unsupported property value type: ' + type);
   }
 }
 
-export function authoredFieldConfig(input, selectedType, engine, {optional = false} = {}) {
+export function authoredFieldConfig(input, selectedType, engine, { optional = false } = {}) {
   const type = nativeValueType(selectedType);
   const value = String(input ?? '');
   if (!value.trim()) {
-    return optional ? {type} : {type, value: defaultPropertyValue(selectedType)};
+    return optional ? { type } : { type, value: defaultPropertyValue(selectedType) };
   }
   const parsed = parseAuthoredValue(value, type, engine);
   if (parsed.kind === 'formula') {
-    return {type, formula: parsed.formula};
+    return { type, formula: parsed.formula };
   }
   if (selectedType === 'list' && !Array.isArray(parsed.value)) {
     throw Error('A list must be a JSON array, such as ["one", "two"]');
   }
-  if (selectedType === 'dictionary' &&
-      (!parsed.value || typeof parsed.value !== 'object' || Array.isArray(parsed.value))) {
+  if (
+    selectedType === 'dictionary' &&
+    (!parsed.value || typeof parsed.value !== 'object' || Array.isArray(parsed.value))
+  ) {
     throw Error('A dictionary must be a JSON object, such as {"name": "value"}');
   }
-  return {type, value: parsed.value};
+  return { type, value: parsed.value };
 }

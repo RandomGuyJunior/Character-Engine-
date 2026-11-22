@@ -45,7 +45,8 @@ export function validateDropExpression(value) {
 }
 
 export const COMPONENT_DESCRIPTIONS = Object.freeze({
-  'text-display': 'A text or rich-content box displayed directly on the card, with optional linked values.',
+  'text-display':
+    'A text or rich-content box displayed directly on the card, with optional linked values.',
   'text-expanded': 'A rich-content box revealed only when this card is expanded.',
   'text-focus': 'A rich-content box displayed in the enlarged foreground popup.',
   'text-hidden': 'A text box that appears only when a linked property meets its condition.',
@@ -305,7 +306,10 @@ export function validateParts(spec) {
         throw Error('Invalid UI part color');
       }
     }
-    if (p.barLabelPlacement !== undefined && !Object.hasOwn(BAR_LABEL_PLACEMENTS, p.barLabelPlacement)) {
+    if (
+      p.barLabelPlacement !== undefined &&
+      !Object.hasOwn(BAR_LABEL_PLACEMENTS, p.barLabelPlacement)
+    ) {
       throw Error('Invalid bar label placement');
     }
     for (const option of ['barShowCurrent', 'barShowMaximum']) {
@@ -366,7 +370,10 @@ export function validateParts(spec) {
       throw Error('Invalid UI appearance color');
     }
   }
-  if (style.borderWidth !== undefined && (!Number.isInteger(style.borderWidth) || style.borderWidth < 0 || style.borderWidth > 12)) {
+  if (
+    style.borderWidth !== undefined &&
+    (!Number.isInteger(style.borderWidth) || style.borderWidth < 0 || style.borderWidth > 12)
+  ) {
     throw Error('Invalid UI card border thickness (0–12 pixels)');
   }
   if (style.border !== undefined && typeof style.border !== 'boolean') {

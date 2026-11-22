@@ -19,8 +19,10 @@ const colors = (element, props) => {
     element.style.backgroundColor = props.background;
   }
   if (props?.border) {
-    const thickness = Number.isInteger(props.borderWidth) && props.borderWidth >= 0 && props.borderWidth <= 12
-      ? props.borderWidth : 1;
+    const thickness =
+      Number.isInteger(props.borderWidth) && props.borderWidth >= 0 && props.borderWidth <= 12
+        ? props.borderWidth
+        : 1;
     element.style.border = thickness + 'px solid ' + hexColor(props.borderColor, 'var(--border)');
   }
 };
@@ -118,7 +120,9 @@ export function renderPart(part, engine, linked, { onCommand, onOpenDetails } = 
       const caption = render(part.label || '') || displayedValues;
       const placement = ['inside', 'left', 'right', 'below'].includes(part.barLabelPlacement)
         ? part.barLabelPlacement
-        : part.barTextInside ? 'inside' : 'below';
+        : part.barTextInside
+          ? 'inside'
+          : 'below';
       outer.append(fill);
       const external = caption ? node('small', caption, 'meter-external-value') : null;
       if (placement === 'inside' && caption) {
@@ -245,9 +249,13 @@ export function renderComposedCard(
     card.append(body);
   }
   // An entirely empty, headerless card has no visible or focused content to open.
-  if (!editing && appearance.header === false && !body.children.length &&
-      !visibleParts(spec, engine, linked, 'focus').length &&
-      !visibleParts(spec, engine, linked, 'expanded').length) {
+  if (
+    !editing &&
+    appearance.header === false &&
+    !body.children.length &&
+    !visibleParts(spec, engine, linked, 'focus').length &&
+    !visibleParts(spec, engine, linked, 'expanded').length
+  ) {
     card.hidden = true;
   }
   if (mode === 'expand' && expanded) {

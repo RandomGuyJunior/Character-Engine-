@@ -240,16 +240,24 @@ test('bar value placement supports either side, below, and selective current/max
   const previous = globalThis.document;
   globalThis.document = makeDom();
   try {
-    const {engine, spec} = subject();
-    engine.addField('book', 'maximum', {type:'number', value:21});
-    const part = {id:'bar',kind:'bar',slot:'display',current:'book.quantity',
-      maximum:'book.maximum',barLabelPlacement:'left',barShowCurrent:true,barShowMaximum:false};
+    const { engine, spec } = subject();
+    engine.addField('book', 'maximum', { type: 'number', value: 21 });
+    const part = {
+      id: 'bar',
+      kind: 'bar',
+      slot: 'display',
+      current: 'book.quantity',
+      maximum: 'book.maximum',
+      barLabelPlacement: 'left',
+      barShowCurrent: true,
+      barShowMaximum: false
+    };
     spec.props.detailMode = 'none';
     spec.props.appearance.borderWidth = 4;
     spec.props.parts = [part];
-    const getPart = () => renderComposedCard(spec,engine).children.at(-1).children[0];
+    const getPart = () => renderComposedCard(spec, engine).children.at(-1).children[0];
     const left = getPart();
-    assert.equal(renderComposedCard(spec,engine).style.border, '4px solid #374147');
+    assert.equal(renderComposedCard(spec, engine).style.border, '4px solid #374147');
     assert.equal(left.children[0].className.includes('meter-layout'), true);
     assert.equal(left.children[0].children[0].textContent, '1');
     assert.equal(left.children[0].children[1].attributes.role, 'progressbar');
@@ -262,7 +270,7 @@ test('bar value placement supports either side, below, and selective current/max
     part.barLabelPlacement = 'below';
     part.barShowCurrent = true;
     const below = getPart();
-    assert.equal(below.children[1].textContent,'1 / 21');
+    assert.equal(below.children[1].textContent, '1 / 21');
   } finally {
     globalThis.document = previous;
   }

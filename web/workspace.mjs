@@ -36,7 +36,7 @@ import {
 } from './formula-language.mjs';
 import { FormulaSuggestionIndex } from './formula-index.mjs';
 import { formatFormula } from './formula-display.mjs';
-import {PROPERTY_VALUE_TYPES, authoredFieldConfig} from './value-input.mjs';
+import { PROPERTY_VALUE_TYPES, authoredFieldConfig } from './value-input.mjs';
 import { createStudioControls } from './studio-controls.mjs';
 
 const $ = id => document.getElementById(id);
@@ -1286,9 +1286,7 @@ function renderPropertyInspector(host, id) {
                 label: 'Data type',
                 type: 'select',
                 value: 'number',
-                options: [
-                  ...Object.entries(PROPERTY_VALUE_TYPES)
-                ],
+                options: [...Object.entries(PROPERTY_VALUE_TYPES)],
                 help: 'The property value datatype.'
               },
               {
@@ -1300,8 +1298,12 @@ function renderPropertyInspector(host, id) {
               }
             ],
             onSave: async ({ type, value }) => {
-              return mutate({kind: 'property.field.add', id, field: 'value',
-                config: authoredFieldConfig(value, type, state.engine)});
+              return mutate({
+                kind: 'property.field.add',
+                id,
+                field: 'value',
+                config: authoredFieldConfig(value, type, state.engine)
+              });
             }
           }),
         'accent'
@@ -1409,9 +1411,7 @@ function renderPropertyInspector(host, id) {
               label: 'Value type',
               type: 'select',
               value: 'number',
-              options: [
-                ...Object.entries(PROPERTY_VALUE_TYPES)
-              ]
+              options: [...Object.entries(PROPERTY_VALUE_TYPES)]
             },
             {
               key: 'value',
@@ -1421,11 +1421,13 @@ function renderPropertyInspector(host, id) {
               formulaAutocomplete: true
             }
           ],
-          onSave: ({ name, type, value }) => mutate({
-            kind: 'property.field.add', id, field: name,
-            config: authoredFieldConfig(value, type, state.engine, {optional: true})
-          })
-
+          onSave: ({ name, type, value }) =>
+            mutate({
+              kind: 'property.field.add',
+              id,
+              field: name,
+              config: authoredFieldConfig(value, type, state.engine, { optional: true })
+            })
         }),
       'accent'
     )
@@ -1575,23 +1577,32 @@ function renderDragControls(host, spec) {
   section.className = 'config-section';
   section.append(el('summary', 'Drag & drop'));
   const content = el('div', null, 'config-section-body');
-  const role = props.draggable && props.dropTargetEnabled ? 'both'
-    : props.draggable ? 'item' : props.dropTargetEnabled ? 'container' : 'none';
-  content.append(selectField(
-    'Drag-and-drop role',
-    [
-      ['none', 'Disabled'],
-      ['item', 'Draggable item'],
-      ['container', 'Drop container'],
-      ['both', 'Item and container']
-    ],
-    role,
-    value => updateProps(spec, {
-      draggable: value === 'item' || value === 'both',
-      dropTargetEnabled: value === 'container' || value === 'both'
-    }),
-    'A draggable item can be moved in Edit Mode; a container accepts other cards inside it. Both roles may be combined.'
-  ));
+  const role =
+    props.draggable && props.dropTargetEnabled
+      ? 'both'
+      : props.draggable
+        ? 'item'
+        : props.dropTargetEnabled
+          ? 'container'
+          : 'none';
+  content.append(
+    selectField(
+      'Drag-and-drop role',
+      [
+        ['none', 'Disabled'],
+        ['item', 'Draggable item'],
+        ['container', 'Drop container'],
+        ['both', 'Item and container']
+      ],
+      role,
+      value =>
+        updateProps(spec, {
+          draggable: value === 'item' || value === 'both',
+          dropTargetEnabled: value === 'container' || value === 'both'
+        }),
+      'A draggable item can be moved in Edit Mode; a container accepts other cards inside it. Both roles may be combined.'
+    )
+  );
   if (props.dropTargetEnabled) {
     appendErrorSafe(
       content,
@@ -1797,13 +1808,22 @@ function renderComposedInspector(host, spec) {
     appearanceColor('Outer border color', 'borderColor', 'Border around the card.', '#374147');
   }
   if (appearance.border !== false) {
-    appendErrorSafe(host, 'Card border thickness (0–12 pixels)', String(appearance.borderWidth ?? 1), value => {
-      const width = Number(value);
-      if (!Number.isInteger(width) || width < 0 || width > 12) {
-        throw Error('Border thickness must be a whole number from 0 to 12');
+    appendErrorSafe(
+      host,
+      'Card border thickness (0–12 pixels)',
+      String(appearance.borderWidth ?? 1),
+      value => {
+        const width = Number(value);
+        if (!Number.isInteger(width) || width < 0 || width > 12) {
+          throw Error('Border thickness must be a whole number from 0 to 12');
+        }
+        return updateProps(spec, { appearance: { ...appearance, borderWidth: width } });
+      },
+      {
+        type: 'number',
+        help: 'Set an exact border thickness in pixels. Zero hides the line without changing other colors.'
       }
-      return updateProps(spec, { appearance: { ...appearance, borderWidth: width } });
-    }, { type: 'number', help: 'Set an exact border thickness in pixels. Zero hides the line without changing other colors.' });
+    );
   }
   host.append(el('h3', 'Card placement'));
   const columns = state.presentation.tabs.get(state.tab)?.columns ?? 2;
@@ -1837,26 +1857,47 @@ function renderComposedInspector(host, spec) {
   );
   if (props.tooltip !== undefined) {
     host.append(el('h3', 'Tooltip component'));
-    appendErrorSafe(host, 'Hover or focus text', props.tooltip, tooltip => updateProps(spec, { tooltip }), {
-      help: COMPONENT_DESCRIPTIONS.tooltip + ' Linked values such as {{health.current}} are supported.',
-      variables: linked
-    });
-    host.append(inspectorButton('Remove tooltip component', () => {
-      const updated = structuredClone(spec);
-      delete updated.props.tooltip;
-      return mutate({ kind: 'element.update', element: updated });
-    }));
+    appendErrorSafe(
+      host,
+      'Hover or focus text',
+      props.tooltip,
+      tooltip => updateProps(spec, { tooltip }),
+      {
+        help:
+          COMPONENT_DESCRIPTIONS.tooltip +
+          ' Linked values such as {{health.current}} are supported.',
+        variables: linked
+      }
+    );
+    host.append(
+      inspectorButton('Remove tooltip component', () => {
+        const updated = structuredClone(spec);
+        delete updated.props.tooltip;
+        return mutate({ kind: 'element.update', element: updated });
+      })
+    );
   }
   if (mode !== 'none') {
     host.append(el('h3', 'Click behavior component'));
-    host.append(selectField('On card click', [
-      ['expand', 'Expand this card inline'],
-      ['focus', 'Open a large foreground popup']
-    ], mode, value => updateProps(spec, { detailMode: value }),
-    'Expansion reveals extra text only within this card; focused popup enlarges the card and optional rich details.'));
-    host.append(inspectorButton('Remove click behavior', () => updateProps(spec, { detailMode: 'none' })));
+    host.append(
+      selectField(
+        'On card click',
+        [
+          ['expand', 'Expand this card inline'],
+          ['focus', 'Open a large foreground popup']
+        ],
+        mode,
+        value => updateProps(spec, { detailMode: value }),
+        'Expansion reveals extra text only within this card; focused popup enlarges the card and optional rich details.'
+      )
+    );
+    host.append(
+      inspectorButton('Remove click behavior', () => updateProps(spec, { detailMode: 'none' }))
+    );
     if (mode === 'expand' && !visibleParts(spec, state.engine, linked, 'expanded').length) {
-      host.append(el('p', 'Add an expanded textbox to provide content when this card is opened.', 'hint'));
+      host.append(
+        el('p', 'Add an expanded textbox to provide content when this card is opened.', 'hint')
+      );
     }
   }
   host.append(el('h3', 'Contents · ordered components'));
@@ -1880,50 +1921,91 @@ function renderComposedInspector(host, spec) {
     ...(mode !== 'expand' ? [['expand', 'Click to expand']] : []),
     ...(mode !== 'focus' ? [['focus', 'Click to open popup']] : [])
   ];
-  host.append(inspectorButton('+ Add component', () => editDialog({
-    title: 'Choose UI component',
-    description: 'Select a component to add. Each option explains what it does; all additions can be configured or removed afterward.',
-    submit: 'Add selected component',
-    fields: [{
-      key: 'choice',
-      label: 'Component and purpose',
-      type: 'select',
-      required: true,
-      options: componentChoices.map(([id, name]) => [id, name + ' — ' + COMPONENT_DESCRIPTIONS[id]]),
-      help: 'Textboxes display rich text; drag-and-drop manages the visual layout, tooltips explain cards, and click behavior opens inline or popup details.'
-    }],
-    onSave: async ({ choice }) => {
-      if (choice === 'tooltip') return updateProps(spec, { tooltip: '' });
-      if (choice === 'drag') return updateProps(spec, { draggable: true });
-      if (choice === 'container') return updateProps(spec, { dropTargetEnabled: true });
-      if (choice === 'focus') return updateProps(spec, { detailMode: 'focus' });
-      if (choice === 'expand') {
-        const nextParts = parts.some(p => p.slot === 'expanded') ? parts : [
-          ...parts, { ...newPart('text', 'expanded'), text: 'Expanded details' }
-        ];
-        return updateProps(spec, { detailMode: 'expand', parts: nextParts });
-      }
-      const isHidden = choice === 'text-hidden';
-      const kind = choice.startsWith('text-') ? 'text' : choice;
-      const slot = choice === 'text-expanded' ? 'expanded'
-        : choice === 'text-focus' ? 'focus' : 'display';
-      const part = newPart(kind, slot);
-      if (kind === 'text') part.text = 'Edit this text';
-      if (isHidden) {
-        if (!options.length) throw Error('Link a property first to create a conditional textbox');
-        part.condition = { path: resolveFormulaReference(options[0][0], state.engine), op: 'exists' };
-      }
-      const patch = { parts: [...parts, part] };
-      if (slot === 'expanded') patch.detailMode = 'expand';
-      if (slot === 'focus') patch.detailMode = 'focus';
-      return updateProps(spec, patch);
-    }
-  }), 'accent'));
+  host.append(
+    inspectorButton(
+      '+ Add component',
+      () =>
+        editDialog({
+          title: 'Choose UI component',
+          description:
+            'Select a component to add. Each option explains what it does; all additions can be configured or removed afterward.',
+          submit: 'Add selected component',
+          fields: [
+            {
+              key: 'choice',
+              label: 'Component and purpose',
+              type: 'select',
+              required: true,
+              options: componentChoices.map(([id, name]) => [
+                id,
+                name + ' — ' + COMPONENT_DESCRIPTIONS[id]
+              ]),
+              help: 'Textboxes display rich text; drag-and-drop manages the visual layout, tooltips explain cards, and click behavior opens inline or popup details.'
+            }
+          ],
+          onSave: async ({ choice }) => {
+            if (choice === 'tooltip') {
+              return updateProps(spec, { tooltip: '' });
+            }
+            if (choice === 'drag') {
+              return updateProps(spec, { draggable: true });
+            }
+            if (choice === 'container') {
+              return updateProps(spec, { dropTargetEnabled: true });
+            }
+            if (choice === 'focus') {
+              return updateProps(spec, { detailMode: 'focus' });
+            }
+            if (choice === 'expand') {
+              const nextParts = parts.some(p => p.slot === 'expanded')
+                ? parts
+                : [...parts, { ...newPart('text', 'expanded'), text: 'Expanded details' }];
+              return updateProps(spec, { detailMode: 'expand', parts: nextParts });
+            }
+            const isHidden = choice === 'text-hidden';
+            const kind = choice.startsWith('text-') ? 'text' : choice;
+            const slot =
+              choice === 'text-expanded'
+                ? 'expanded'
+                : choice === 'text-focus'
+                  ? 'focus'
+                  : 'display';
+            const part = newPart(kind, slot);
+            if (kind === 'text') {
+              part.text = 'Edit this text';
+            }
+            if (isHidden) {
+              if (!options.length) {
+                throw Error('Link a property first to create a conditional textbox');
+              }
+              part.condition = {
+                path: resolveFormulaReference(options[0][0], state.engine),
+                op: 'exists'
+              };
+            }
+            const patch = { parts: [...parts, part] };
+            if (slot === 'expanded') {
+              patch.detailMode = 'expand';
+            }
+            if (slot === 'focus') {
+              patch.detailMode = 'focus';
+            }
+            return updateProps(spec, patch);
+          }
+        }),
+      'accent'
+    )
+  );
   if (props.draggable || props.dropTargetEnabled) {
     renderDragControls(host, spec);
-    host.append(inspectorButton('Remove drag & drop component', () => updateProps(spec, {
-      draggable: false, dropTargetEnabled: false
-    })));
+    host.append(
+      inspectorButton('Remove drag & drop component', () =>
+        updateProps(spec, {
+          draggable: false,
+          dropTargetEnabled: false
+        })
+      )
+    );
   }
   const manager = el('div', null, 'part-manager');
   for (const [index, part] of parts.entries()) {
@@ -2132,7 +2214,10 @@ function editPartDialog(spec, part, options) {
         label: 'Display current value',
         type: 'select',
         value: String(part.barShowCurrent !== false),
-        options: [['true', 'Yes'], ['false', 'No']],
+        options: [
+          ['true', 'Yes'],
+          ['false', 'No']
+        ],
         help: 'Display the current numeric resource value, rather than only the fill percentage.'
       },
       {
@@ -2140,7 +2225,10 @@ function editPartDialog(spec, part, options) {
         label: 'Display maximum value',
         type: 'select',
         value: String(part.barShowMaximum !== false),
-        options: [['true', 'Yes'], ['false', 'No']],
+        options: [
+          ['true', 'Yes'],
+          ['false', 'No']
+        ],
         help: 'Display the maximum capacity alongside or instead of the current resource value.'
       }
     );
@@ -2727,9 +2815,7 @@ $('add-property').addEventListener('click', () => {
         label: 'Data type',
         type: 'select',
         value: 'number',
-        options: [
-          ...Object.entries(PROPERTY_VALUE_TYPES)
-        ],
+        options: [...Object.entries(PROPERTY_VALUE_TYPES)],
         help: 'The native type of this property. Its primary value is referenced by name; the internal value field is retained for backward compatibility.'
       },
       {

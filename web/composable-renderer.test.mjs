@@ -301,3 +301,27 @@ test('nested composed cards stop click and keyboard bubbling so only their own e
     globalThis.document = previous;
   }
 });
+
+test('composed action button delegates game-library action IDs without opening parent cards', () => {
+  const previous=globalThis.document;
+  globalThis.document=makeDom();
+  try{
+    const {engine,spec}=subject();
+    spec.props.parts=[{id:'usePotion',kind:'button',slot:'display',
+      text:'Drink potion',action:'library',actionId:'drink_potion'}];
+    spec.props.detailMode='none';
+    let actionId,expanded=0,stopped=0;
+    const card=renderComposedCard(spec,engine,{
+      onLibraryAction:id=>{actionId=id;},onExpand:()=>expanded++
+    });
+    const click=card.children.find(x=>x.className.includes('composed-body'))
+      .children[0].children[0];
+    assert.equal(click.tag,'button');
+    click.handlers.click({preventDefault(){},stopPropagation(){stopped++;}});
+    assert.equal(actionId,'drink_potion');
+    assert.equal(stopped,1);
+    assert.equal(expanded,0);
+  }finally{
+    globalThis.document=previous;
+  }
+});

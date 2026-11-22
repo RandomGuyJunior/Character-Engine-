@@ -226,14 +226,36 @@ export function setupCommunityUI({
     }else{
       heading(host,'Available content','This library exposes compact content previews instead of loading entire property trees.');
     }
-    for(const entry of lib.content??[]){
-      listEntry(host,(entry.icon??'✧')+' '+(entry.name??entry.id),
-        (entry.description??'')+' · '+(entry.tags??[]).join(', '),[
-          ...(lib.canEdit?[['Edit',()=>editContent(entry)],['Remove',async()=>{
-            await updateLibrary('/content/'+query(entry.id),'DELETE',{});
-          }]]:[])
-        ]);
-    }
+    const searchRow=el('div',null,'community-share-link');
+    const tagInput=el('input');
+    tagInput.placeholder='Search by tags, e.g. martial, rare';
+    tagInput.setAttribute('aria-label','Search this game library by tags');
+    const matches=el('div',null,'community-dialog-content');
+    const showEntries=entries=>{
+      matches.replaceChildren();
+      for(const entry of entries){
+        listEntry(matches,(entry.icon??'✧')+' '+(entry.name??entry.id),
+          (entry.description??'')+' · '+(entry.tags??[]).join(', '),[
+            ...(lib.canEdit?[['Edit',()=>editContent(entry)],['Remove',async()=>{
+              await updateLibrary('/content/'+query(entry.id),'DELETE',{});
+            }]]:[])
+          ]);
+      }
+      if(!entries.length)matches.append(note('No content matches these tags.'));
+    };
+    action(searchRow,'Search indexed content',async()=>{
+      const source=lib._token
+        ? 'shared/libraries/'+query(lib._token)+'/content'
+        : 'libraries/'+query(lib.id)+'/content';
+      const result=await api(source+'?tags='+query(tagInput.value));
+      showEntries(result.content);
+    });
+    searchRow.prepend(tagInput);
+    host.append(searchRow,matches);
+    showEntries(lib.content??[]);
+    if(lib.contentCount>50)host.append(note(
+      'Showing the first 50 previews. Search by tag to retrieve matching entries from the indexed catalog.'
+    ));
     if(lib.canEdit){
       heading(host,'Choice and action rules',
         'A player can select from tag-matched abilities, unlock them on a condition, or use a configured action.');

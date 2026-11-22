@@ -10,7 +10,7 @@ import {Engine} from '../dist/src/engine.js';
 import {Presentation} from '../dist/src/presentation.js';
 import {
   hashToken,newLink,invalid,missing,conflict,checkRevision,safeIdentifier,
-  safeDescription,safeTitle,byUsername,byId,areFriends,locateCharacter,
+  safeDescription,safeTitle,byUsername,byFriendCode,friendCode,byId,areFriends,locateCharacter,
   locateLibrary,characterRole,publicCharacter,librarySummary,libraryView,
   canReadLibrary,validateContentEntry,makeContentCache,validChoiceRule,
   conditionSatisfied,choiceKey,optionsForRule,installLibraryContent
@@ -128,7 +128,7 @@ export function createCommunityApi({load,save,queue,fromBody,json,error}) {
     const friends=(user.friends??[]).map(id=>byId(db,id)).filter(Boolean).map(safeUser);
     const incoming=(user.friendRequests??[]).map(id=>byId(db,id)).filter(Boolean).map(safeUser);
     const outgoing=db.users.filter(u=>(u.friendRequests??[]).includes(user.id)).map(safeUser);
-    return {friends,incoming,outgoing};
+    return {code:friendCode(user),friends,incoming,outgoing};
   }
   function choices(db,character) {
     const library=canUseCharacterLibrary(db,character);
@@ -258,7 +258,7 @@ export function createCommunityApi({load,save,queue,fromBody,json,error}) {
       const body=await fromBody(req);
       return queue(async()=>{
         const fresh=await load(),sender=byId(fresh,user.id);
-        const target=byUsername(fresh,body.username);
+        const target=body.code ? byFriendCode(fresh,body.code) : byUsername(fresh,body.username);
         if(!target || target.id===sender.id) invalid('Choose another existing username');
         if(areFriends(sender,target)) invalid('Already friends');
         const incoming=target.friendRequests??(target.friendRequests=[]);

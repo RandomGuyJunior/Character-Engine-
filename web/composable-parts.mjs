@@ -44,6 +44,26 @@ export function validateDropExpression(value) {
   }
 }
 
+export const COMPONENT_DESCRIPTIONS = Object.freeze({
+  'text-display': 'A text or rich-content box displayed directly on the card, with optional linked values.',
+  'text-expanded': 'A rich-content box revealed only when this card is expanded.',
+  'text-focus': 'A rich-content box displayed in the enlarged foreground popup.',
+  'text-hidden': 'A text box that appears only when a linked property meets its condition.',
+  icon: 'Display a symbol or icon independently of the card title.',
+  bar: 'Display current and maximum numeric values as a configurable progress bar.',
+  button: 'Add a button that activates an action or opens the card details.',
+  drag: 'Allow this card to be dragged in Edit Mode to reorder or move it.',
+  container: 'Allow other UI cards to be dropped inside this card, subject to optional rules.',
+  tooltip: 'Show extra information on hover or keyboard focus.',
+  expand: 'Allow the card to reveal additional content inline when clicked.',
+  focus: 'Open a larger foreground dialog when the card is clicked, even without focus-only text.'
+});
+export const BAR_LABEL_PLACEMENTS = Object.freeze({
+  inside: 'Centered inside bar',
+  left: 'Outside, to the left',
+  right: 'Outside, to the right',
+  below: 'Below bar'
+});
 export const PART_KINDS = Object.freeze({
   text: 'Text box',
   bar: 'Progress bar',
@@ -152,7 +172,9 @@ export function effectiveDetailMode(spec, engine, linked) {
   if (mode === 'expand' && visibleParts(spec, engine, linked, 'expanded').length) {
     return mode;
   }
-  if (mode === 'focus' && visibleParts(spec, engine, linked, 'focus').length) {
+  // A focused popup may enlarge the card's existing display content even
+  // without any additional focus-only text boxes.
+  if (mode === 'focus') {
     return mode;
   }
   return 'none';
@@ -178,6 +200,9 @@ export function newPart(kind = 'text', slot = 'display') {
     part.maximum = '';
     part.label = '';
     part.barTextInside = true;
+    part.barLabelPlacement = 'inside';
+    part.barShowCurrent = true;
+    part.barShowMaximum = true;
     part.barHeight = 28;
     part.textColor = '#ffffff';
   }
@@ -280,6 +305,14 @@ export function validateParts(spec) {
         throw Error('Invalid UI part color');
       }
     }
+    if (p.barLabelPlacement !== undefined && !Object.hasOwn(BAR_LABEL_PLACEMENTS, p.barLabelPlacement)) {
+      throw Error('Invalid bar label placement');
+    }
+    for (const option of ['barShowCurrent', 'barShowMaximum']) {
+      if (p[option] !== undefined && typeof p[option] !== 'boolean') {
+        throw Error('Invalid bar label option: ' + option);
+      }
+    }
     if (p.barTextInside !== undefined && typeof p.barTextInside !== 'boolean') {
       throw Error('Invalid bar number placement');
     }
@@ -332,6 +365,9 @@ export function validateParts(spec) {
     if (style[k] && !hexColor(style[k])) {
       throw Error('Invalid UI appearance color');
     }
+  }
+  if (style.borderWidth !== undefined && (!Number.isInteger(style.borderWidth) || style.borderWidth < 0 || style.borderWidth > 12)) {
+    throw Error('Invalid UI card border thickness (0–12 pixels)');
   }
   if (style.border !== undefined && typeof style.border !== 'boolean') {
     throw Error('Invalid UI appearance border');

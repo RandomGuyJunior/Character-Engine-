@@ -98,8 +98,10 @@ with `library.update(definition)` or removing content with
 `library.remove(id)` incrementally maintains indexes; `library.add` continues
 to reject duplicate IDs.
 
-A `ChoiceSpec` may include `tags: ['arcane','fire']` and an optional
-`count`. `optionsForChoice` uses the indexed candidates; `choose`
+A `ChoiceSpec` may include `tags: ['arcane','fire']`, `count` (how many
+entries the player chooses), and `offerCount` (how many eligible entries
+are presented). For example, `count:1, offerCount:3` implements one of
+three eligible abilities. `optionsForChoice` uses the indexed candidates; `choose`
 validates the selected IDs and instantiates matching property definitions.
 An explicit `options` list retains its authored ordering and is intersected
 with the tag and metadata eligibility filters. The existing

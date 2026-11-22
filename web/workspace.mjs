@@ -659,6 +659,28 @@ $('focus-close').addEventListener('click', closeFocus);
 $('focus-dialog').addEventListener('close', () => {
   state.focusedId = null;
 });
+async function triggerLibraryAction(actionId) {
+  if (!state.current?.libraryId || !actionId) {
+    notify('Choose an action from the game library first', true);
+    return;
+  }
+  if (state.current.permission === 'look') {
+    notify('Look permission does not allow using character actions', true);
+    return;
+  }
+  try {
+    const { character, granted = [] } = await api(
+      'characters/' + encodeURIComponent(state.current.id) + '/actions/' +
+        encodeURIComponent(actionId), 'POST', { revision: state.current.revision }
+    );
+    hydrate(character);
+    render();
+    await community.refreshChoices();
+    notify(granted.length ? 'Action applied library content' : 'Action opened a player choice');
+  } catch (error) {
+    notify(error.message, true);
+  }
+}
 function openFocus(spec) {
   if (effectiveDetailMode(spec, state.engine, linkedProperties(spec)) !== 'focus') {
     return;
@@ -672,7 +694,8 @@ function openFocus(spec) {
     (spec.icon ? spec.icon + '  ' : '') +
     interpolate(spec.text ?? 'Details', state.engine, linkedProperties(spec));
   renderFocusedContent(spec, state.engine, $('focus-content'), {
-    onCommand: () => state.presentation.dispatch(spec.id, 'click')
+    onCommand: () => state.presentation.dispatch(spec.id, 'click'),
+    onLibraryAction: actionId => triggerLibraryAction(actionId)
   });
   if (!$('focus-dialog').open) {
     $('focus-dialog').showModal();
@@ -688,7 +711,8 @@ function refreshFocus(id) {
     return;
   }
   renderFocusedContent(spec, state.engine, $('focus-content'), {
-    onCommand: () => state.presentation.dispatch(spec.id, 'click')
+    onCommand: () => state.presentation.dispatch(spec.id, 'click'),
+    onLibraryAction: actionId => triggerLibraryAction(actionId)
   });
 }
 function makeCard(spec) {
@@ -707,6 +731,7 @@ function makeCard(spec) {
         refreshCard(spec.id);
       },
       onFocus: () => openFocus(spec),
+      onLibraryAction: actionId => triggerLibraryAction(actionId),
       onCommand: () => {
         if (!state.presentation.dispatch(spec.id, 'click')) {
           notify('No action configured for this button', true);
@@ -2175,8 +2200,15 @@ function editPartDialog(spec, part, options) {
         options: [
           ['none', 'No action'],
           ['details', 'Expand/focus details'],
-          ['command', 'Run configured click command']
+          ['command', 'Run configured click command'],
+          ['library', 'Trigger game-library action or grant a buff']
         ]
+      },
+      {
+        key: 'actionId',
+        label: 'Game-library action ID',
+        value: part.actionId ?? '',
+        help: 'When the button triggers a library action, enter the action ID from its choice rule.'
       }
     );
   }
@@ -2432,6 +2464,7 @@ function editPartDialog(spec, part, options) {
       }
       if (part.kind === 'button') {
         edited.action = values.action;
+        edited.actionId = values.actionId;
       }
       if (values.conditionPath) {
         edited.condition = {

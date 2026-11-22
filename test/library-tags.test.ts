@@ -78,3 +78,23 @@ test('tag-based player choices instantiate only matching definitions and persist
   const restored=Engine.fromGame(JSON.parse(JSON.stringify(engine.exportGame())));
   assert.deepEqual(restored.optionsForChoice('levelup'),['ember','blaze']);
 });
+
+test('bounded player choices offer the requested number from an indexed tag pool',()=>{
+  const engine=new Engine();
+  for(let i=0;i<8;i++)engine.library.add(definition('skill_'+i,['skill']));
+  engine.registerChoice({id:'select_one_of_three',tags:['skill'],count:1,offerCount:3});
+  assert.deepEqual(engine.optionsForChoice('select_one_of_three'),[
+    'skill_0','skill_1','skill_2'
+  ]);
+  assert.throws(()=>engine.choose('select_one_of_three',['skill_5'],['unoffered']),/Ineligible choice/);
+  assert.deepEqual(engine.choose('select_one_of_three',['skill_1'],['learned']),['learned']);
+  assert.throws(()=>engine.registerChoice({id:'invalid',count:2,offerCount:1}),/offer count/);
+
+  engine.registerChoice({id:'explicit_priority',tags:['skill'],options:[
+    'skill_6','skill_4','missing','skill_1'
+  ],count:1,offerCount:2});
+  assert.deepEqual(engine.optionsForChoice('explicit_priority'),['skill_6','skill_4']);
+  const saved=Engine.fromGame(JSON.parse(JSON.stringify(engine.exportGame())));
+  assert.deepEqual(saved.optionsForChoice('select_one_of_three'),
+    ['skill_0','skill_1','skill_2']);
+});

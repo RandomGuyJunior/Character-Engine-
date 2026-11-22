@@ -244,7 +244,10 @@ export function renderComposedCard(
   if (body.children.length) {
     card.append(body);
   }
-  if (!editing && appearance.header === false && mode === 'none' && !body.children.length) {
+  // An entirely empty, headerless card has no visible or focused content to open.
+  if (!editing && appearance.header === false && !body.children.length &&
+      !visibleParts(spec, engine, linked, 'focus').length &&
+      !visibleParts(spec, engine, linked, 'expanded').length) {
     card.hidden = true;
   }
   if (mode === 'expand' && expanded) {

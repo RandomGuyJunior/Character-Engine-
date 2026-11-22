@@ -279,12 +279,14 @@ export function renderComposedCard(
       if (event.target.closest('button')) {
         return;
       }
+      event.stopPropagation();
       action();
     });
     card.addEventListener('keydown', event => {
       if ((event.key === 'Enter' || event.key === ' ') && !event.target.closest('button')) {
         event.preventDefault();
-        action();
+        event.stopPropagation();
+      action();
       }
     });
   }

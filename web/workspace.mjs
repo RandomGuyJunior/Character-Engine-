@@ -36,6 +36,7 @@ import {
 } from './formula-language.mjs';
 import { FormulaSuggestionIndex } from './formula-index.mjs';
 import { formatFormula } from './formula-display.mjs';
+import {PROPERTY_VALUE_TYPES, authoredFieldConfig} from './value-input.mjs';
 import { createStudioControls } from './studio-controls.mjs';
 
 const $ = id => document.getElementById(id);
@@ -1286,10 +1287,7 @@ function renderPropertyInspector(host, id) {
                 type: 'select',
                 value: 'number',
                 options: [
-                  ['number', 'Number'],
-                  ['string', 'Text'],
-                  ['boolean', 'True / false'],
-                  ['json', 'Structured JSON']
+                  ...Object.entries(PROPERTY_VALUE_TYPES)
                 ],
                 help: 'The property value datatype.'
               },
@@ -1302,16 +1300,8 @@ function renderPropertyInspector(host, id) {
               }
             ],
             onSave: async ({ type, value }) => {
-              const result = parseAuthoredValue(value, type, state.engine);
-              return mutate({
-                kind: 'property.field.add',
-                id,
-                field: 'value',
-                config:
-                  result.kind === 'formula'
-                    ? { type, formula: result.formula }
-                    : { type, value: result.value }
-              });
+              return mutate({kind: 'property.field.add', id, field: 'value',
+                config: authoredFieldConfig(value, type, state.engine)});
             }
           }),
         'accent'
@@ -1420,10 +1410,7 @@ function renderPropertyInspector(host, id) {
               type: 'select',
               value: 'number',
               options: [
-                ['number', 'Number'],
-                ['string', 'Text'],
-                ['boolean', 'True / false'],
-                ['json', 'Structured JSON']
+                ...Object.entries(PROPERTY_VALUE_TYPES)
               ]
             },
             {
@@ -1434,23 +1421,11 @@ function renderPropertyInspector(host, id) {
               formulaAutocomplete: true
             }
           ],
-          onSave: ({ name, type, value }) =>
-            mutate({
-              kind: 'property.field.add',
-              id,
-              field: name,
-              config: {
-                type,
-                ...(value.trim()
-                  ? (() => {
-                      const parsed = parseAuthoredValue(value, type, state.engine);
-                      return parsed.kind === 'formula'
-                        ? { formula: parsed.formula }
-                        : { value: parsed.value };
-                    })()
-                  : {})
-              }
-            })
+          onSave: ({ name, type, value }) => mutate({
+            kind: 'property.field.add', id, field: name,
+            config: authoredFieldConfig(value, type, state.engine, {optional: true})
+          })
+
         }),
       'accent'
     )
@@ -2753,10 +2728,7 @@ $('add-property').addEventListener('click', () => {
         type: 'select',
         value: 'number',
         options: [
-          ['number', 'Number'],
-          ['string', 'Text'],
-          ['boolean', 'True / false'],
-          ['json', 'Structured JSON']
+          ...Object.entries(PROPERTY_VALUE_TYPES)
         ],
         help: 'The native type of this property. Its primary value is referenced by name; the internal value field is retained for backward compatibility.'
       },
@@ -2780,16 +2752,7 @@ $('add-property').addEventListener('click', () => {
     ],
     onSave: async ({ name, type, value, parent }) => {
       const id = 'prop_' + crypto.randomUUID().replaceAll('-', '');
-      const parsed = value.trim()
-        ? parseAuthoredValue(value, type, state.engine)
-        : {
-            kind: 'literal',
-            value: type === 'number' ? 0 : type === 'boolean' ? false : type === 'json' ? {} : ''
-          };
-      const config =
-        parsed.kind === 'formula'
-          ? { type, formula: parsed.formula }
-          : { type, value: parsed.value };
+      const config = authoredFieldConfig(value, type, state.engine);
       await mutate({
         kind: 'property.add',
         property: { id, name, ...(parent ? { parent } : {}), fields: { value: config } }

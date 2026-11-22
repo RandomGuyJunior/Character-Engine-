@@ -53,8 +53,8 @@ export const COMPONENT_DESCRIPTIONS = Object.freeze({
   icon: 'Display a symbol or icon independently of the card title.',
   bar: 'Display current and maximum numeric values as a configurable progress bar.',
   button: 'Add a button that activates an action or opens the card details.',
-  drag: 'Allow this card to be dragged in Edit Mode to reorder or move it.',
-  container: 'Allow other UI cards to be dropped inside this card, subject to optional rules.',
+  drag: 'Enable dragging this card during play as a linked inventory item. Edit Mode already allows moving every card.',
+  container: 'Accept playable items dropped into this linked container property, with optional admission rules.',
   tooltip: 'Show extra information on hover or keyboard focus.',
   expand: 'Allow the card to reveal additional content inline when clicked.',
   focus: 'Open a larger foreground dialog when the card is clicked, even without focus-only text.'
@@ -64,6 +64,13 @@ export const BAR_LABEL_PLACEMENTS = Object.freeze({
   left: 'Outside, to the left',
   right: 'Outside, to the right',
   below: 'Below bar'
+});
+export const BAR_CAPTION_PLACEMENTS = Object.freeze({
+  above: 'Above the progress bar',
+  below: 'Below the progress bar',
+  left: 'To the left of the progress bar',
+  right: 'To the right of the progress bar',
+  inside: 'Inside the progress bar'
 });
 export const PART_KINDS = Object.freeze({
   text: 'Text box',
@@ -202,6 +209,7 @@ export function newPart(kind = 'text', slot = 'display') {
     part.label = '';
     part.barTextInside = true;
     part.barLabelPlacement = 'inside';
+    part.captionPlacement = 'above';
     part.barShowCurrent = true;
     part.barShowMaximum = true;
     part.barHeight = 28;
@@ -307,6 +315,12 @@ export function validateParts(spec) {
       }
     }
     if (
+      p.captionPlacement !== undefined &&
+      !Object.hasOwn(BAR_CAPTION_PLACEMENTS, p.captionPlacement)
+    ) {
+      throw Error('Invalid progress bar caption position');
+    }
+    if (
       p.barLabelPlacement !== undefined &&
       !Object.hasOwn(BAR_LABEL_PLACEMENTS, p.barLabelPlacement)
     ) {
@@ -316,6 +330,10 @@ export function validateParts(spec) {
       if (p[option] !== undefined && typeof p[option] !== 'boolean') {
         throw Error('Invalid bar label option: ' + option);
       }
+    }
+    if (p.kind === 'button' && p.action === 'library' &&
+      (!/^[A-Za-z_][A-Za-z0-9_.:-]{0,127}$/.test(p.actionId ?? '') || (p.actionId ?? '').includes('..'))) {
+      throw Error('Library action button requires a valid action ID');
     }
     if (p.barTextInside !== undefined && typeof p.barTextInside !== 'boolean') {
       throw Error('Invalid bar number placement');
@@ -375,6 +393,9 @@ export function validateParts(spec) {
     (!Number.isInteger(style.borderWidth) || style.borderWidth < 0 || style.borderWidth > 12)
   ) {
     throw Error('Invalid UI card border thickness (0–12 pixels)');
+  }
+  if (style.transparent !== undefined && typeof style.transparent !== 'boolean') {
+    throw Error('Invalid transparent UI card shell option');
   }
   if (style.border !== undefined && typeof style.border !== 'boolean') {
     throw Error('Invalid UI appearance border');

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { Engine } from '../dist/src/engine.js';
-import { renderComposedCard, renderFocusedContent } from './composable-renderer.mjs';
+import { renderComposedCard, renderFocusedContent, renderPart } from './composable-renderer.mjs';
 class FakeNode {
   constructor(tag, text = '') {
     this.tag = tag;
@@ -299,5 +299,91 @@ test('nested composed cards stop click and keyboard bubbling so only their own e
     assert.equal(stops, 2);
   } finally {
     globalThis.document = previous;
+  }
+});
+
+test('composed action button delegates game-library action IDs without opening parent cards', () => {
+  const previous=globalThis.document;
+  globalThis.document=makeDom();
+  try{
+    const {engine,spec}=subject();
+    spec.props.parts=[{id:'usePotion',kind:'button',slot:'display',
+      text:'Drink potion',action:'library',actionId:'drink_potion'}];
+    spec.props.detailMode='none';
+    let actionId,expanded=0,stopped=0;
+    const card=renderComposedCard(spec,engine,{
+      onLibraryAction:id=>{actionId=id;},onExpand:()=>expanded++
+    });
+    const click=card.children.find(x=>x.className.includes('composed-body'))
+      .children[0].children[0];
+    assert.equal(click.tag,'button');
+    click.handlers.click({preventDefault(){},stopPropagation(){stopped++;}});
+    assert.equal(actionId,'drink_potion');
+    assert.equal(stopped,1);
+    assert.equal(expanded,0);
+  }finally{
+    globalThis.document=previous;
+  }
+});
+
+test('progress captions position independently above, below, left, right and inside numeric bars',()=>{
+  const previous=globalThis.document;
+  globalThis.document=makeDom();
+  try{
+    const {engine}=subject();
+    engine.addField('book','maximum',{type:'number',value:20});
+    const part={id:'hp',kind:'bar',slot:'display',span:3,current:'book.quantity',
+      maximum:'book.maximum',barLabelPlacement:'inside',barShowCurrent:true,
+      barShowMaximum:true,label:'Life points'};
+    for(const placement of ['above','below','left','right','inside']){
+      part.captionPlacement=placement;
+      const result=renderPart(part,engine,['book']);
+      assert.match(result.textContent,/Life points/);
+      assert.match(result.textContent,/1 \/ 20/);
+      if(placement==='above'){
+        assert.match(result.children[0].className,/meter-caption/);
+        assert.equal(result.children[0].textContent,'Life points');
+      }else if(placement==='below'){
+        assert.equal(result.children.at(-1).textContent,'Life points');
+      }else if(placement==='left'){
+        assert.match(result.children[0].className,/meter-caption-row/);
+        assert.equal(result.children[0].children[0].textContent,'Life points');
+      }else if(placement==='right'){
+        assert.match(result.children[0].className,/meter-caption-row/);
+        assert.equal(result.children[0].children[1].textContent,'Life points');
+      }else{
+        const meter=result.children[0];
+        assert.equal(meter.children.at(-1).textContent,'Life points');
+      }
+    }
+  }finally{
+    globalThis.document=previous;
+  }
+});
+
+test('transparent UI shell removes only the outer card paint and keeps styled components',()=>{
+  const previous=globalThis.document;
+  globalThis.document=makeDom();
+  try{
+    const {engine,spec}=subject();
+    spec.props.appearance={
+      header:true,background:'#993322',border:true,borderColor:'#ffffff',
+      borderWidth:5,headerBackground:'#553311',transparent:true
+    };
+    spec.props.parts=[{id:'content',kind:'text',slot:'display',
+      text:'Visible content',border:true,borderColor:'#ffbbaa',background:'#334455'}];
+    const card=renderComposedCard(spec,engine,{editing:true});
+    assert.match(card.className,/transparent-shell/);
+    assert.equal(card.style.border,'none');
+    assert.equal(card.style.background,'transparent');
+    assert.equal(card.style.boxShadow,'none');
+    const header=card.children.find(node=>node.className.includes('composed-header'));
+    assert.equal(header.style.backgroundColor,undefined,
+      'the header no longer paints its own background');
+    const body=card.children.find(node=>node.className.includes('composed-body'));
+    assert.equal(body.children[0].style.backgroundColor,'#334455');
+    assert.match(body.children[0].style.border,/px solid/);
+  }finally{
+    globalThis.document=previous;
   }
 });

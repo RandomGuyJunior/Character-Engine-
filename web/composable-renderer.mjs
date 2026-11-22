@@ -55,7 +55,7 @@ const markdown = (host, raw) => {
     host.append(row);
   }
 };
-export function renderPart(part, engine, linked, { onCommand, onOpenDetails } = {}) {
+export function renderPart(part, engine, linked, { onCommand, onOpenDetails, onLibraryAction } = {}) {
   const element = node('div', undefined, 'composed-part is-' + part.kind);
   const width = Math.max(1, Math.min(3, Number(part.span) || 3));
   const col = Number(part.column);
@@ -117,13 +117,18 @@ export function renderPart(part, engine, linked, { onCommand, onOpenDetails } = 
         ...(showCurrent ? [String(current ?? '—')] : []),
         ...(showMaximum ? [String(maximum ?? '—')] : [])
       ].join(' / ');
-      const caption = render(part.label || '') || displayedValues;
+      // Legacy cards used the caption as the numeric label. New cards store
+      // its position independently, allowing both title and exact values.
+      const separateCaption = part.captionPlacement !== undefined;
+      const captionText = render(part.label || '');
+      const caption = separateCaption ? displayedValues : captionText || displayedValues;
       const placement = ['inside', 'left', 'right', 'below'].includes(part.barLabelPlacement)
         ? part.barLabelPlacement
         : part.barTextInside
           ? 'inside'
           : 'below';
       outer.append(fill);
+      const barContent = node('div', undefined, 'meter-content');
       const external = caption ? node('small', caption, 'meter-external-value') : null;
       if (placement === 'inside' && caption) {
         outer.classList.add('has-overlay');
@@ -146,12 +151,40 @@ export function renderPart(part, engine, linked, { onCommand, onOpenDetails } = 
         } else {
           layout.append(outer, external);
         }
-        element.append(layout);
+        barContent.append(layout);
       } else {
-        element.append(outer);
+        barContent.append(outer);
         if (placement === 'below' && external) {
-          element.append(external);
+          barContent.append(external);
         }
+      }
+      if (separateCaption && captionText) {
+        const captionNode = node('small', captionText, 'meter-caption');
+        if (hexColor(part.textColor)) captionNode.style.color = part.textColor;
+        switch (part.captionPlacement) {
+          case 'left':
+          case 'right': {
+            const wrap = node('div', undefined, 'meter-caption-row');
+            wrap.classList.add('caption-' + part.captionPlacement);
+            if (part.captionPlacement === 'left') wrap.append(captionNode, barContent);
+            else wrap.append(barContent, captionNode);
+            element.append(wrap);
+            break;
+          }
+          case 'below':
+            element.append(barContent, captionNode);
+            break;
+          case 'inside':
+            captionNode.classList.add('meter-caption-inside');
+            outer.append(captionNode);
+            element.append(...barContent.children);
+            break;
+          default:
+            element.append(captionNode, ...barContent.children);
+        }
+      } else {
+        // Preserve the legacy DOM structure for cards with no separate caption.
+        element.append(...barContent.children);
       }
       break;
     }
@@ -165,6 +198,8 @@ export function renderPart(part, engine, linked, { onCommand, onOpenDetails } = 
           onOpenDetails?.();
         } else if (part.action === 'command') {
           onCommand?.();
+        } else if (part.action === 'library') {
+          onLibraryAction?.(part.actionId);
         }
       });
       element.append(button);
@@ -181,7 +216,7 @@ function group(parts, host, engine, linked, handlers) {
 export function renderComposedCard(
   spec,
   engine,
-  { editing = false, selected = false, expanded = false, onEdit, onExpand, onFocus, onCommand } = {}
+  { editing = false, selected = false, expanded = false, onEdit, onExpand, onFocus, onCommand, onLibraryAction } = {}
 ) {
   const props = spec.props ?? {},
     linked = linkedProperties(spec);
@@ -199,6 +234,12 @@ export function renderComposedCard(
     card.style.gridColumn = col + ' / span ' + width;
   }
   colors(card, props.appearance ?? {});
+  if (props.appearance?.transparent === true) {
+    card.classList.add('transparent-shell');
+    card.style.background = 'transparent';
+    card.style.border = 'none';
+    card.style.boxShadow = 'none';
+  }
   if (props.tooltip) {
     card.title = interpolate(props.tooltip, engine, linked);
   }
@@ -206,7 +247,7 @@ export function renderComposedCard(
     appearance = props.appearance ?? {};
   if (appearance.header !== false) {
     const header = node('div', undefined, 'composed-header');
-    if (hexColor(appearance.headerBackground)) {
+    if (appearance.transparent !== true && hexColor(appearance.headerBackground)) {
       header.style.backgroundColor = appearance.headerBackground;
     }
     if (hexColor(appearance.headerForeground)) {
@@ -237,6 +278,7 @@ export function renderComposedCard(
   }
   const handlers = {
     onCommand,
+    onLibraryAction,
     onOpenDetails: () =>
       mode === 'expand' ? onExpand?.() : mode === 'focus' ? onFocus?.() : undefined
   };
@@ -292,9 +334,9 @@ export function renderComposedCard(
   }
   return card;
 }
-export function renderFocusedContent(spec, engine, host, { onCommand } = {}) {
+export function renderFocusedContent(spec, engine, host, { onCommand, onLibraryAction } = {}) {
   host.replaceChildren();
   const linked = linkedProperties(spec);
-  group(visibleParts(spec, engine, linked, 'display'), host, engine, linked, { onCommand });
-  group(visibleParts(spec, engine, linked, 'focus'), host, engine, linked, { onCommand });
+  group(visibleParts(spec, engine, linked, 'display'), host, engine, linked, { onCommand, onLibraryAction });
+  group(visibleParts(spec, engine, linked, 'focus'), host, engine, linked, { onCommand, onLibraryAction });
 }

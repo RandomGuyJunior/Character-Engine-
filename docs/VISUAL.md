@@ -4,7 +4,7 @@
 
 Ajourney's character Engine stores the authoritative game state. `Presentation` owns UI elements, bindings, themes, and tabs. `VisualRuntime` owns **only ephemeral or saved visual-interaction state** and provides small, renderer-independent instructions for animation.
 
-The existing visual implementation is in [`src/visual.ts`](../src/visual.ts), and the new [browser Core demo](../web/visual.html) uses real SVG paths, glowing lines, chains, and circles.
+The visual runtime is implemented in [`src/visual.ts`](../src/visual.ts). The standalone browser demo has been retired; its generic runtime concepts remain available for integrations.
 
 ## Design contract
 
@@ -79,7 +79,7 @@ The browser demo uses one SVG overlay for its ornament layer, paired with ordina
 ```sh
 npm install
 npm run web
-# Open http://localhost:4173/web/visual.html
+# The standalone visual demo page was retired; use the runtime API/tests.
 ```
 
 For high visual-object counts, the host must virtualize hidden tabs and set an ambient animation/frame budget. Avoid hundreds of continuously rotating offscreen glyphs. Renderers may use SVG for static ornament paths, CSS transitions for ordinary UI, and Canvas/WebGL for many particles.

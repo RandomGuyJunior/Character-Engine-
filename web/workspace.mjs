@@ -16,6 +16,7 @@ import {
   PART_PLACEMENTS,
   COMPONENT_DESCRIPTIONS,
   BAR_LABEL_PLACEMENTS,
+  BAR_CAPTION_PLACEMENTS,
   DISPLAY_MODES,
   CONDITIONAL_OPERATORS,
   displayParts,
@@ -38,11 +39,13 @@ import { FormulaSuggestionIndex } from './formula-index.mjs';
 import { formatFormula } from './formula-display.mjs';
 import { PROPERTY_VALUE_TYPES, authoredFieldConfig } from './value-input.mjs';
 import { createStudioControls } from './studio-controls.mjs';
+import { setupCommunityUI } from './community-ui.mjs';
 
 const $ = id => document.getElementById(id);
 // -- Canonical Studio state; browser widgets receive it through dependency injection --
 const state = {
   user: null,
+  guest: false,
   characters: [],
   current: null,
   engine: null,
@@ -74,6 +77,13 @@ const {
   pretty,
   api
 } = createStudioControls({ $, state, fieldSuggestions, hexColor });
+const community = setupCommunityUI({
+  $, state, api, el, button, editDialog, notify,
+  onCharacterSaved: record => { hydrate(record); render(); },
+  onSelectCharacter: id => selectCharacter(id),
+  onCreateCharacter: game => openCreate(game),
+  onHydratedCharacter: () => render()
+});
 function setTheme(value) {
   state.theme = value;
   document.body.dataset.theme = value;
@@ -108,6 +118,7 @@ $('auth-form').addEventListener('submit', async event => {
     });
     $('password').value = '';
     state.user = result.user;
+    state.guest = false;
     await enterStudio();
   } catch (e) {
     notify(e.message, true);
@@ -119,20 +130,25 @@ $('logout').addEventListener('click', async () => {
   } catch {}
   closeFocus();
   state.user = null;
+  state.guest = false;
   state.current = null;
+  community.reset();
   state.characters = [];
   disposeEngine();
   $('auth-screen').hidden = false;
   $('studio').hidden = true;
   $('logout').hidden = true;
+  $('party-nav').hidden = true;
 });
 // -- Authentication, character library and server-backed editing --
 async function enterStudio() {
   $('auth-screen').hidden = true;
   $('studio').hidden = false;
   $('logout').hidden = false;
+  $('party-nav').hidden = false;
   $('account-label').textContent = state.user.username + "'s characters";
   await refreshLibrary();
+  await community.refresh();
 }
 async function refreshLibrary() {
   const { characters } = await api('characters');
@@ -207,6 +223,7 @@ async function selectCharacter(id) {
     state.expanded.clear();
     hydrate(character);
     render();
+    await community.refreshChoices();
   } catch (e) {
     notify(e.message, true);
   }
@@ -224,6 +241,7 @@ async function edit(mutations, other = {}) {
     });
     hydrate(character, mutations);
     render();
+    await community.refreshChoices();
     return character;
   } catch (e) {
     if (e.status === 409) {
@@ -236,8 +254,9 @@ async function edit(mutations, other = {}) {
 }
 $('create-character').addEventListener('click', openCreate);
 $('empty-create').addEventListener('click', openCreate);
-function openCreate() {
+function openCreate(game = '') {
   $('new-character-name').value = '';
+  community.fillCreateGameOptions(typeof game === 'string' ? game : '');
   $('create-dialog').showModal();
   $('new-character-name').focus();
 }
@@ -245,7 +264,10 @@ $('cancel-create').addEventListener('click', () => $('create-dialog').close());
 $('create-form').addEventListener('submit', async event => {
   event.preventDefault();
   try {
-    const { character } = await api('characters', 'POST', { name: $('new-character-name').value });
+    const { character } = await api('characters', 'POST', {
+      name: $('new-character-name').value,
+      ...community.creationFields()
+    });
     $('create-dialog').close();
     await refreshLibrary();
     await selectCharacter(character.id);
@@ -321,10 +343,18 @@ $('inspector-close').addEventListener('click', () => {
   renderInspector();
 });
 function render() {
-  $('empty-state').hidden = Boolean(state.current);
+  const permission = state.current?.permission ?? 'owner';
+  if (permission === 'look') { state.edit = false; state.selected = null; }
+  $('edit-mode').hidden = state.guest || permission === 'look';
+  $('rename-character').hidden = state.guest || permission !== 'owner';
+  $('delete-character').hidden = state.guest || permission !== 'owner';
+  $('share-character').hidden = state.guest || permission !== 'owner';
+  $('create-character').hidden = state.guest;
+    $('empty-state').hidden = Boolean(state.current);
   $('character-area').hidden = !state.current;
   renderLibrary();
   if (!state.current) {
+    $('player-choice-panel').hidden = true;
     return;
   }
   $('character-name').textContent = state.current.name;
@@ -487,7 +517,7 @@ function refreshCard(id) {
     return;
   }
   const card = makeCard(spec);
-  if (state.edit && spec.props?.draggable === true) {
+  if (state.edit) {
     card.draggable = true;
   }
   addNestedCards(spec, card, new Set());
@@ -632,6 +662,28 @@ $('focus-close').addEventListener('click', closeFocus);
 $('focus-dialog').addEventListener('close', () => {
   state.focusedId = null;
 });
+async function triggerLibraryAction(actionId) {
+  if (!state.current?.libraryId || !actionId) {
+    notify('Choose an action from the game library first', true);
+    return;
+  }
+  if (state.current.permission === 'look') {
+    notify('Look permission does not allow using character actions', true);
+    return;
+  }
+  try {
+    const { character, granted = [] } = await api(
+      'characters/' + encodeURIComponent(state.current.id) + '/actions/' +
+        encodeURIComponent(actionId), 'POST', { revision: state.current.revision }
+    );
+    hydrate(character);
+    render();
+    await community.refreshChoices();
+    notify(granted.length ? 'Action applied library content' : 'Action opened a player choice');
+  } catch (error) {
+    notify(error.message, true);
+  }
+}
 function openFocus(spec) {
   if (effectiveDetailMode(spec, state.engine, linkedProperties(spec)) !== 'focus') {
     return;
@@ -645,7 +697,8 @@ function openFocus(spec) {
     (spec.icon ? spec.icon + '  ' : '') +
     interpolate(spec.text ?? 'Details', state.engine, linkedProperties(spec));
   renderFocusedContent(spec, state.engine, $('focus-content'), {
-    onCommand: () => state.presentation.dispatch(spec.id, 'click')
+    onCommand: () => state.presentation.dispatch(spec.id, 'click'),
+    onLibraryAction: actionId => triggerLibraryAction(actionId)
   });
   if (!$('focus-dialog').open) {
     $('focus-dialog').showModal();
@@ -661,7 +714,8 @@ function refreshFocus(id) {
     return;
   }
   renderFocusedContent(spec, state.engine, $('focus-content'), {
-    onCommand: () => state.presentation.dispatch(spec.id, 'click')
+    onCommand: () => state.presentation.dispatch(spec.id, 'click'),
+    onLibraryAction: actionId => triggerLibraryAction(actionId)
   });
 }
 function makeCard(spec) {
@@ -680,6 +734,7 @@ function makeCard(spec) {
         refreshCard(spec.id);
       },
       onFocus: () => openFocus(spec),
+      onLibraryAction: actionId => triggerLibraryAction(actionId),
       onCommand: () => {
         if (!state.presentation.dispatch(spec.id, 'click')) {
           notify('No action configured for this button', true);
@@ -833,6 +888,12 @@ function makeCard(spec) {
   }
   return card;
 }
+function canDragCardInCurrentMode(spec) {
+  if (state.edit) return true;
+  return state.current?.permission !== 'look' &&
+    spec?.props?.draggable === true &&
+    linkedProperties(spec).length === 1;
+}
 function addNestedCards(spec, card, ancestors) {
   if (ancestors.has(spec.id)) {
     return;
@@ -848,7 +909,7 @@ function addNestedCards(spec, card, ancestors) {
   const body = el('div', null, 'nested-cards');
   for (const child of children) {
     const item = makeCard(child);
-    if (state.edit && child.props?.draggable === true) {
+    if (canDragCardInCurrentMode(child)) {
       item.draggable = true;
     }
     addNestedCards(child, item, next);
@@ -859,7 +920,7 @@ function addNestedCards(spec, card, ancestors) {
 }
 /** HTML drag/drop is an authoring interaction, never an alternate source of game truth. */
 function setupSheetDragging(host) {
-  if (!state.edit || host.dataset.dragWired === 'true') {
+  if (host.dataset.dragWired === 'true') {
     return;
   }
   host.dataset.dragWired = 'true';
@@ -871,11 +932,11 @@ function setupSheetDragging(host) {
     }
     const id = card.dataset.elementId,
       spec = state.presentation.elements.get(id);
-    if (spec?.props?.draggable !== true) {
+    if (!canDragCardInCurrentMode(spec)) {
       event.preventDefault();
       return;
     }
-    state.drag = { kind: 'element', id };
+    state.drag = { kind: 'element', id, mode: state.edit ? 'design' : 'play' };
     event.dataTransfer.effectAllowed = 'move';
     event.dataTransfer.setData('text/plain', 'element:' + id);
     card.classList.add('is-dragging');
@@ -889,6 +950,12 @@ function setupSheetDragging(host) {
   host.addEventListener('dragover', event => {
     const card = elementAt(event);
     if (state.drag?.kind !== 'element' || !card || state.drag.id === card.dataset.elementId) {
+      return;
+    }
+    if (!state.edit && (
+      state.drag.mode !== 'play' ||
+      !state.presentation.elements.get(card.dataset.elementId)?.props?.dropTargetEnabled
+    )) {
       return;
     }
     event.preventDefault();
@@ -912,6 +979,14 @@ function setupSheetDragging(host) {
     state.drag = null;
     const targetId = card.dataset.elementId,
       target = state.presentation.elements.get(targetId);
+    if (!state.edit) {
+      if (drag.mode === 'play' && target?.props?.dropTargetEnabled) {
+        mutate({ kind: 'player.element.drop', id: drag.id, parent: targetId });
+      } else {
+        notify('Drop onto a configured inventory container', true);
+      }
+      return;
+    }
     if (target?.props?.dropTargetEnabled) {
       try {
         if (!state.presentation.canNestElement(drag.id, targetId)) {
@@ -953,7 +1028,7 @@ function renderSheet() {
     .sort((a, b) => (a.spec.order ?? a.index) - (b.spec.order ?? b.index) || a.index - b.index);
   for (const { spec } of ordered) {
     const card = makeCard(spec);
-    if (state.edit && spec.props?.draggable === true) {
+    if (canDragCardInCurrentMode(spec)) {
       card.draggable = true;
     }
     addNestedCards(spec, card, new Set());
@@ -1600,7 +1675,7 @@ function renderDragControls(host, spec) {
           draggable: value === 'item' || value === 'both',
           dropTargetEnabled: value === 'container' || value === 'both'
         }),
-      'A draggable item can be moved in Edit Mode; a container accepts other cards inside it. Both roles may be combined.'
+      'Edit Mode always supports visual reordering. These roles enable separate player-mode inventory dragging (requires one linked source property and one linked container property).'
     )
   );
   if (props.dropTargetEnabled) {
@@ -1646,6 +1721,18 @@ function renderDragControls(host, spec) {
       }
     );
   }
+  section.append(content);
+  host.append(section);
+}
+/** Editor layout controls apply to every element, even without gameplay drag. */
+function renderDesignerLayoutControls(host, spec) {
+  const section = el('details');
+  section.className = 'config-section';
+  section.append(el('summary', 'Designer layout & ordering'));
+  const content = el('div', null, 'config-section-body');
+  content.append(el('p',
+    'Edit Mode always supports visual dragging. These controls also allow keyboard-friendly placement and never change inventory properties.',
+    'hint'));
   const containers = [...state.presentation.elements.values()].filter(target => {
     try {
       return state.presentation.canNestElement(spec.id, target.id);
@@ -1686,6 +1773,20 @@ function renderDragControls(host, spec) {
       'Moves this visual element to the selected sheet tab. Does not move character properties.'
     )
   );
+
+  const tab = state.presentation.tabs.get(state.tab);
+  const index = tab?.elements.indexOf(spec.id) ?? -1;
+  if (index >= 0) {
+    const buttons = el('div', null, 'composer-row');
+    buttons.append(
+      inspectorButton('↑ Earlier', () =>
+        mutate({ kind: 'element.move', id: spec.id, tab: state.tab, index: Math.max(0, index - 1) })),
+      inspectorButton('↓ Later', () =>
+        mutate({ kind: 'element.move', id: spec.id, tab: state.tab,
+          index: Math.min(tab.elements.length - 1, index + 1) }))
+    );
+    content.append(buttons);
+  }
   section.append(content);
   host.append(section);
 }
@@ -1741,6 +1842,18 @@ function renderComposedInspector(host, spec) {
     host.append(details);
   }
   host.append(el('h3', 'Card appearance'));
+  host.append(selectField(
+    'Outer card shell',
+    [
+      ['false', 'Normal — background and border'],
+      ['true', 'Transparent — show only the contained components']
+    ],
+    String(appearance.transparent === true),
+    value => updateProps(spec,{
+      appearance:{...appearance,transparent:value==='true'}
+    }),
+    'Remove the original card background, outer border and shadow while preserving the individual component styles.'
+  ));
   host.append(
     selectField(
       'Show title header',
@@ -1825,6 +1938,7 @@ function renderComposedInspector(host, spec) {
       }
     );
   }
+  renderDesignerLayoutControls(host, spec);
   host.append(el('h3', 'Card placement'));
   const columns = state.presentation.tabs.get(state.tab)?.columns ?? 2;
   const width = Number(spec.grid?.span ?? 1);
@@ -2148,8 +2262,15 @@ function editPartDialog(spec, part, options) {
         options: [
           ['none', 'No action'],
           ['details', 'Expand/focus details'],
-          ['command', 'Run configured click command']
+          ['command', 'Run configured click command'],
+          ['library', 'Trigger game-library action or grant a buff']
         ]
+      },
+      {
+        key: 'actionId',
+        label: 'Game-library action ID',
+        value: part.actionId ?? '',
+        help: 'When the button triggers a library action, enter the action ID from its choice rule.'
       }
     );
   }
@@ -2170,6 +2291,14 @@ function editPartDialog(spec, part, options) {
         options: [['', 'Choose...'], ...options]
       },
       { key: 'label', label: 'Bar caption (optional)', value: part.label ?? '', variables: linked },
+      {
+        key: 'captionPlacement',
+        label: 'Caption position',
+        type: 'select',
+        value: part.captionPlacement ?? 'above',
+        options: Object.entries(BAR_CAPTION_PLACEMENTS),
+        help: 'Choose above, below, left, right, or inside the bar independently from the HP numbers.'
+      },
       {
         key: 'barColor',
         label: 'Bar fill color',
@@ -2399,12 +2528,14 @@ function editPartDialog(spec, part, options) {
         edited.textColor = values.textColor;
         edited.barHeight = height;
         edited.barLabelPlacement = values.barLabelPlacement;
+        edited.captionPlacement = values.captionPlacement;
         edited.barShowCurrent = values.barShowCurrent === 'true';
         edited.barShowMaximum = values.barShowMaximum === 'true';
         edited.barTextInside = values.barLabelPlacement === 'inside';
       }
       if (part.kind === 'button') {
         edited.action = values.action;
+        edited.actionId = values.actionId;
       }
       if (values.conditionPath) {
         edited.condition = {
@@ -2427,6 +2558,7 @@ function renderElementInspector(host, spec) {
     return renderComposedInspector(host, spec);
   }
   renderDragControls(host, spec);
+  renderDesignerLayoutControls(host, spec);
   host.append(
     inspectorButton(
       'Convert to composable card',
@@ -2915,13 +3047,39 @@ $('export-character').addEventListener('click', () => {
 });
 // -- Application initialization --
 async function start() {
+  const params = new URLSearchParams(location.search);
+  const sharedCharacter = params.get('share');
+  if (sharedCharacter) {
+    try {
+      const { character } = await api('shared/characters/' + encodeURIComponent(sharedCharacter));
+      state.guest = true;
+      state.user = null;
+      state.characters = [];
+      state.edit = false;
+      hydrate(character);
+      $('auth-screen').hidden = true;
+      $('studio').hidden = false;
+      $('logout').hidden = true;
+      $('party-nav').hidden = true;
+      $('account-label').textContent = 'Shared character · Look only';
+      render();
+      return;
+    } catch (error) {
+      notify('Unable to open shared character: ' + error.message, true);
+    }
+  }
   try {
     const { user } = await api('session');
     state.user = user;
+    state.guest = false;
     await enterStudio();
-  } catch (e) {
+    const requestedCharacter = params.get('character');
+    if (requestedCharacter) await selectCharacter(requestedCharacter);
+  } catch (error) {
     $('auth-screen').hidden = false;
     $('studio').hidden = true;
   }
+  const libraryToken = params.get('library');
+  if (libraryToken) await community.openLinkedLibrary(libraryToken);
 }
 start();

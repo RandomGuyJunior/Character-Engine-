@@ -1,0 +1,193 @@
+/* Party dashboard uses the same light/dark tokens and controls as Character Studio. */
+.party-shell {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: clamp(16px, 3vw, 40px);
+}
+.party-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 24px;
+  margin: 0 0 24px;
+}
+.party-heading h1 {
+  font: normal clamp(27px, 4vw, 42px) Georgia, serif;
+  color: var(--text);
+  margin: 5px 0 6px;
+}
+.party-heading p {color: var(--muted); margin: 0;}
+.party-columns {
+  display: grid;
+  grid-template-columns: minmax(275px, 350px) minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+.party-columns > .panel {
+  border: 1px solid var(--border);
+  background: var(--panel);
+  border-radius: 15px;
+  padding: 20px;
+  min-width: 0;
+}
+.party-columns .panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  font-size: 17px;
+}
+.party-side h3 {
+  font-size: 14px;
+  margin: 20px 0 8px;
+}
+.party-create-form,
+.party-block {
+  display: grid;
+  gap: 9px;
+  padding-top: 16px;
+  margin-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.party-create-form label,
+.party-block label {font-size: 12px; color: var(--muted);}
+.party-create-form input,
+.party-create-form textarea,
+.party-block input,
+.party-block select,
+.party-block textarea {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--canvas);
+  color: var(--text);
+  padding: 10px 12px;
+}
+.party-list,
+.party-invitations,
+.party-roster {
+  display: grid;
+  gap: 8px;
+}
+.party-entry {
+  text-align: left;
+  padding: 12px 14px;
+  width: 100%;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--panel2);
+}
+.party-entry strong {display: block; font-size: 14px;}
+.party-entry small {display: block; margin-top: 5px; color: var(--muted);}
+.party-entry.selected {border-color: var(--accent); background: var(--highlight);}
+.party-detail h2 {
+  font: normal clamp(23px, 3vw, 32px) Georgia, serif;
+  margin: 2px 0 6px;
+}
+.party-detail h3 {margin: 0; font-size: 16px;}
+.party-detail .hint {margin: 5px 0 10px;}
+.party-detail-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding-bottom: 14px;
+}
+.party-badge {
+  display: inline-block;
+  font-size: 12px;
+  color: var(--accent);
+  margin-top: 7px;
+}
+.party-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+.party-block {
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--panel2);
+  padding: 17px;
+  margin-top: 6px;
+}
+.party-person,
+.party-character,
+.party-invite {
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.party-person small,
+.party-character small {display: block; color: var(--muted);}
+.party-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.party-invite {background: var(--panel2);}
+.party-empty,
+.party-sign-in {text-align: center; padding: 45px 30px;}
+.party-ornament {
+  display: inline-block;
+  color: var(--accent);
+  font-size: 64px;
+  margin-bottom: 12px;
+}
+.party-link-button {
+  display: inline-block;
+  background: var(--highlight);
+  border: 1px solid var(--glow);
+  border-radius: 8px;
+  padding: 9px 12px;
+}
+.party-status {
+  border: 1px solid var(--glow);
+  border-radius: 10px;
+  background: var(--panel2);
+  padding: 12px;
+  margin: 0 0 15px;
+}
+.party-status.error {
+  border-color: #be7772;
+  color: #e99c94;
+}
+.party-notice {margin: 18px 0 0; text-align: center;}
+@media (max-width: 900px) {
+  .party-columns {grid-template-columns: 1fr;}
+  .party-grid {grid-template-columns: 1fr;}
+}
+@media (max-width: 550px) {
+  .party-heading {align-items: stretch;}
+  .party-columns > .panel {padding: 14px;}
+  .party-detail-heading {display: block;}
+}
+
+.party-action-dialog {
+  width: min(92vw, 460px);
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--glow);
+  border-radius: 14px;
+  box-shadow: 0 20px 80px #0008;
+  padding: 22px;
+}
+.party-action-dialog::backdrop {background: #080d0eb0;backdrop-filter: blur(4px);}
+.party-action-dialog form {display: grid;gap: 12px;}
+.party-action-dialog h2 {font: normal 25px Georgia, serif;margin: 0;}
+.party-action-dialog p {color: var(--muted);margin: 0;}
+.party-action-dialog label {display: grid;gap: 5px;}
+.party-action-dialog input {
+  color: var(--text); background: var(--canvas); border: 1px solid var(--border);
+  border-radius: 8px; padding: 10px;
+}
+.party-action-dialog .party-actions {justify-content: flex-end;}

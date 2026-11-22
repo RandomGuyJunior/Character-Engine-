@@ -107,11 +107,13 @@ An explicit `options` list retains its authored ordering and is intersected
 with the tag and metadata eligibility filters. The existing
 `engine.exportGame()` and `Engine.fromGame()` preserve tags and choices.
 
-This is the **in-character reusable content and indexed choice foundation**,
-not yet a hosted, user-owned, public/link-only game-library service with
-template/content separation, UI element bundles or player-facing automatic
-level-up workflows. Those account, authorization and template contracts remain
-a separate implementation.
+The local account prototype now layers a **user-owned game library**
+around this generic Engine catalog. Game libraries separate a cloned starting
+character template from searchable reusable content and UI bundles, expose
+one-of-N choices and declarative manual/condition/action triggers, and enforce
+private/public/link-only library visibility and friend Look/Play access at the
+server. See [Game Libraries and Character Sharing](COMMUNITY.md). It is a
+localhost development prototype, not a production public hosting service.
 
 `Selector` is `{where:{...metadata}, fields?:{...values}, activeOnly?:boolean}`. Modifiers target either a direct `property.field` or a selector plus a field. Event triggers support field change/direction/threshold and manual firing; policies include every, every-N, magnitude, and rearming. See `src/types.ts` for the exact discriminated unions and `test/` for behavior.
 

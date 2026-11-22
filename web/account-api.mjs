@@ -20,6 +20,9 @@ import { Presentation } from '../dist/src/presentation.js';
 import { ContainerRuntime } from '../dist/src/containers.js';
 import { validateSnapshotInput } from '../dist/src/validate.js';
 import { validateParts } from './composable-parts.mjs';
+import { linkedProperties } from './sheet-features.mjs';
+import { createCommunityApi } from './community-api.mjs';
+import { createPartyApi } from './party-api.mjs';
 
 const scrypt = promisify(rawScrypt);
 const COOKIE = 'ajourney_session';
@@ -198,6 +201,26 @@ const applyMutation = (engine, presentation, mutation) => {
     case 'element.nest':
       presentation.nestElement(safeId(mutation.id), safeId(mutation.parent), mutation.index);
       break;
+    case 'player.element.drop': {
+      // Player-mode drag/drop is a gameplay action, not a free layout edit.
+      // The saved source/target component flags are checked on the server.
+      const sourceId = safeId(mutation.id);
+      const targetId = safeId(mutation.parent);
+      const source = presentation.elements.get(sourceId);
+      const target = presentation.elements.get(targetId);
+      if (!source?.props?.draggable || !target?.props?.dropTargetEnabled ||
+          !presentation.canNestElement(sourceId, targetId)) {
+        throw Error('This player drag/drop interaction is not configured or admitted');
+      }
+      const sourceProperties = linkedProperties(source);
+      const targetProperties = linkedProperties(target);
+      if (sourceProperties.length !== 1 || targetProperties.length !== 1) {
+        throw Error('Playable drag/drop needs exactly one linked source and container property');
+      }
+      engine.move(sourceProperties[0], targetProperties[0]);
+      presentation.nestElement(sourceId, targetId);
+      break;
+    }
     default:
       throw Error('Unsupported editing command');
   }
@@ -286,6 +309,8 @@ export function createAccountApi({ dataDir }) {
       }
     }
   }
+  const community = createCommunityApi({ load, save, queue, fromBody, json, error });
+  const partyApi = createPartyApi({ load, save, queue, fromBody, json, error });
   async function handle(req, res, pathname) {
     if (!pathname.startsWith('/api/')) {
       return false;
@@ -351,6 +376,12 @@ export function createAccountApi({ dataDir }) {
       }
       const db = await load(),
         user = current(req, db);
+      if (await community.handle(req, res, pathname, user, db)) {
+        return true;
+      }
+      if (await partyApi.handle(req, res, pathname, user, db)) {
+        return true;
+      }
       if (!user) {
         error(res, 401, 'Sign in required');
         return true;
@@ -375,21 +406,26 @@ export function createAccountApi({ dataDir }) {
           }
           const engine = new Engine(),
             id = randomUUID(),
-            record = { id, name, revision: 1, game: engine.exportGame(), sheet: sheet(id) };
+            record = community.characterFromLibrary(fresh, owner, body, id, name) ??
+              { id, name, revision: 1, ownerId: owner.id, game: engine.exportGame(), sheet: sheet(id) };
           owner.characters.push(record);
           await save(fresh);
-          json(res, 201, { character: record });
+          json(res, 201, { character: community.publicCharacter(record, 'owner') });
           return true;
         });
       }
       const characterId = route(pathname);
       if (characterId && req.method === 'GET') {
-        const record = user.characters.find(c => c.id === characterId);
-        if (!record) {
+        const found = community.locateCharacter(db, characterId);
+        const role = found && community.characterRole(user, found.owner, found.character);
+        if (!role) {
           error(res, 404, 'Character not found');
           return true;
         }
-        json(res, 200, { character: record });
+        json(res, 200, {
+          character: community.publicCharacter(found.character, role),
+          owner: { id: found.owner.id, username: found.owner.username }
+        });
         return true;
       }
       if (characterId && req.method === 'DELETE') {
@@ -410,6 +446,12 @@ export function createAccountApi({ dataDir }) {
             return true;
           }
           owner.characters.splice(index, 1);
+          for (const party of fresh.parties ?? []) {
+            if (party.characters.includes(characterId)) {
+              party.characters = party.characters.filter(id => id !== characterId);
+              party.revision++;
+            }
+          }
           await save(fresh);
           json(res, 200, { deleted: characterId });
           return true;
@@ -429,10 +471,23 @@ export function createAccountApi({ dataDir }) {
         }
         return await queue(async () => {
           const fresh = await load(),
-            owner = fresh.users.find(u => u.id === user.id);
-          const original = owner.characters.find(c => c.id === characterId);
-          if (!original) {
+            found = community.locateCharacter(fresh, characterId);
+          if (!found) {
             error(res, 404, 'Character not found');
+            return true;
+          }
+          const {owner, character: original} = found;
+          const role = community.characterRole(user, owner, original);
+          if (!role) {
+            error(res, 404, 'Character not found');
+            return true;
+          }
+          if (role === 'look') {
+            error(res, 403, 'Look permission cannot change a character');
+            return true;
+          }
+          if (role !== 'owner' && (body.name !== undefined || body.containerConfig !== undefined)) {
+            error(res, 403, 'Only the owner may rename or reconfigure the character');
             return true;
           }
           if (original.revision !== body.revision) {
@@ -454,13 +509,15 @@ export function createAccountApi({ dataDir }) {
             if (containerConfig) {
               containers = new ContainerRuntime(engine, containerConfig);
             }
+            let applied = original;
             engine.transaction(() => {
               for (const command of body.mutations) {
                 applyMutation(engine, presentation, command);
               }
+              applied = community.applyAutomaticConditions(fresh, original, engine, presentation);
             });
             const next = {
-              ...original,
+              ...applied,
               revision: original.revision + 1,
               name: body.name === undefined ? original.name : checkName(body.name),
               game: engine.exportGame(),
@@ -477,7 +534,7 @@ export function createAccountApi({ dataDir }) {
               next
             );
             await save(fresh);
-            json(res, 200, { character: next });
+            json(res, 200, { character: community.publicCharacter(next, role) });
             return true;
           } finally {
             containers?.dispose();

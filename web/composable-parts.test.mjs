@@ -283,3 +283,32 @@ test('card border thickness and HP-bar number placement validate without changin
   card.props.appearance.borderWidth = 20;
   assert.throws(() => validateParts(card), /border thickness/);
 });
+
+test('library action button validates a server-authorized action identifier',()=>{
+  const card=spec();
+  card.props.parts.push({id:'grant',kind:'button',slot:'display',text:'Drink',
+    action:'library',actionId:'drink_potion'});
+  assert.doesNotThrow(()=>validateParts(card));
+  delete card.props.parts.at(-1).actionId;
+  assert.throws(()=>validateParts(card),/action ID/);
+  card.props.parts.at(-1).actionId='../../api';
+  assert.throws(()=>validateParts(card),/action ID/);
+});
+
+test('caption and numeric label positions are independent and transparent shell is opt-in',()=>{
+  const card=spec();
+  card.props.appearance.transparent=true;
+  card.props.parts.push({id:'bar-caption',kind:'bar',slot:'display',
+    current:'health.current',maximum:'health.maximum',
+    label:'Health',captionPlacement:'above',barLabelPlacement:'right'});
+  assert.doesNotThrow(()=>validateParts(card));
+  for(const value of ['above','below','left','right','inside']){
+    card.props.parts.at(-1).captionPlacement=value;
+    assert.doesNotThrow(()=>validateParts(card));
+  }
+  card.props.parts.at(-1).captionPlacement='behind';
+  assert.throws(()=>validateParts(card),/caption position/);
+  card.props.parts.at(-1).captionPlacement='above';
+  card.props.appearance.transparent='yes';
+  assert.throws(()=>validateParts(card),/transparent UI card shell/);
+});

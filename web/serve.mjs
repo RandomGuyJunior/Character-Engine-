@@ -38,8 +38,18 @@ export function createAppServer(options = {}) {
       if (!routed.startsWith('/web/') && !routed.startsWith('/dist/')) {
         throw Error('Invalid asset route');
       }
+      // Never expose server implementation or test fixtures from a public
+      // browser asset route. The account service is localhost-only, but the
+      // privacy boundary should not depend on obscurity.
       if (
-        ['/web/serve.mjs', '/web/account-api.mjs', '/web/account-api.test.mjs'].includes(routed)
+        [
+          '/web/serve.mjs',
+          '/web/account-api.mjs',
+          '/web/community-api.mjs',
+          '/web/community-model.mjs',
+          '/web/party-api.mjs'
+        ].includes(routed) ||
+        /\.test\.mjs$/.test(routed)
       ) {
         throw Error('Server source is private');
       }

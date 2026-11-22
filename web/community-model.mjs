@@ -211,7 +211,29 @@ export function installLibraryContent(engine, presentation, entry, library, inst
   const namespace = 'lib_' + library.id.replaceAll('-', '') + '_' + entry.definition.id;
   const existing = engine.library.get(namespace);
   if (!existing) engine.library.add({...entry.definition, id: namespace});
-  const created = engine.instantiate(namespace, instanceId);
+  // Prepare only the selected definition. Resolve captured $root references
+  // against this instance so each copy calculates independently.
+  const specs = engine.library.prepare(namespace, instanceId);
+  function bindFormula(node) {
+    if (Array.isArray(node)) return node.map(bindFormula);
+    if (!node || typeof node !== 'object') return node;
+    if (typeof node.ref === 'string' &&
+        (node.ref === '$root' || node.ref.startsWith('$root/'))) {
+      // A descendant reference can also point at another granted child.
+      return {...node, ref: instanceId + node.ref.slice('$root'.length)};
+    }
+    if (typeof node.ref === 'string' && node.ref.startsWith('$root.')) {
+      return {...node, ref: instanceId + node.ref.slice('$root'.length)};
+    }
+    return Object.fromEntries(Object.entries(node).map(([k,v])=>[k,bindFormula(v)]));
+  }
+  for (const property of specs) {
+    for (const field of Object.values(property.fields)) {
+      if (field.formula) field.formula=bindFormula(field.formula);
+    }
+  }
+  engine.addMany(specs);
+  const created = specs.map(property => property.id);
   // A choice can install a reusable UI bundle as well as its properties.
   const mapping = new Map((entry.uiElements ?? []).map(element =>
     [element.id, 'ui_' + instanceId.replace(/[^A-Za-z0-9_]/g, '_') + '_' + element.id]));

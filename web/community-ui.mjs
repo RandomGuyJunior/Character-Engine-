@@ -432,6 +432,33 @@ export function setupCommunityUI({
         await refresh();renderFriends();notify('Friend request sent');
       }
     }),'primary');
+    const playerSearch=el('section',null,'community-friend-search');
+    const searchLabel=el('label','Search usernames (at least 2 letters)');
+    const searchInput=el('input');
+    searchInput.type='search';
+    searchInput.placeholder='Type part of a username';
+    searchInput.setAttribute('aria-label','Search for players by username');
+    const results=el('div',null,'community-dialog-content');
+    const lookup=async()=>{
+      const q=plain(searchInput.value);
+      if(q.length<2){notify('Enter at least 2 username characters',true);return;}
+      const found=await api('friends/search?q='+query(q));
+      results.replaceChildren();
+      if(!found.users.length)results.append(note('No matching usernames.'));
+      for(const person of found.users){
+        listEntry(results,person.username,'Account match',[
+          ['Send request',async()=>{
+            await api('friends/requests','POST',{username:person.username});
+            await refresh();renderFriends();notify('Friend request sent');
+          }]
+        ]);
+      }
+    };
+    searchLabel.append(searchInput);
+    playerSearch.append(searchLabel);
+    action(playerSearch,'Search players',lookup,'accent');
+    playerSearch.append(results);
+    host.append(playerSearch);
     heading(host,'Accepted friends');
     for(const friend of friends.friends){
       listEntry(host,friend.username,'Can view characters shared with friends.',

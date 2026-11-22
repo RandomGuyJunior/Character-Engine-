@@ -19,7 +19,9 @@ const colors = (element, props) => {
     element.style.backgroundColor = props.background;
   }
   if (props?.border) {
-    element.style.border = '1px solid ' + hexColor(props.borderColor, 'var(--border)');
+    const thickness = Number.isInteger(props.borderWidth) && props.borderWidth >= 0 && props.borderWidth <= 12
+      ? props.borderWidth : 1;
+    element.style.border = thickness + 'px solid ' + hexColor(props.borderColor, 'var(--border)');
   }
 };
 const markdown = (host, raw) => {
@@ -106,10 +108,20 @@ export function renderPart(part, engine, linked, { onCommand, onOpenDetails } = 
       ) {
         outer.style.height = Number(part.barHeight) + 'px';
       }
-      const caption =
-        render(part.label || '') || String(current ?? '—') + ' / ' + String(maximum ?? '—');
+      const accessibilityLabel = String(current ?? '—') + ' / ' + String(maximum ?? '—');
+      const showCurrent = part.barShowCurrent !== false;
+      const showMaximum = part.barShowMaximum !== false;
+      const displayedValues = [
+        ...(showCurrent ? [String(current ?? '—')] : []),
+        ...(showMaximum ? [String(maximum ?? '—')] : [])
+      ].join(' / ');
+      const caption = render(part.label || '') || displayedValues;
+      const placement = ['inside', 'left', 'right', 'below'].includes(part.barLabelPlacement)
+        ? part.barLabelPlacement
+        : part.barTextInside ? 'inside' : 'below';
       outer.append(fill);
-      if (part.barTextInside) {
+      const external = caption ? node('small', caption, 'meter-external-value') : null;
+      if (placement === 'inside' && caption) {
         outer.classList.add('has-overlay');
         const label = node('span', caption, 'meter-label');
         if (hexColor(part.textColor)) {
@@ -121,10 +133,21 @@ export function renderPart(part, engine, linked, { onCommand, onOpenDetails } = 
       outer.setAttribute('aria-valuemin', '0');
       outer.setAttribute('aria-valuemax', '100');
       outer.setAttribute('aria-valuenow', String(Math.round(percent)));
-      outer.setAttribute('aria-valuetext', caption);
-      element.append(outer);
-      if (!part.barTextInside) {
-        element.append(node('small', caption));
+      outer.setAttribute('aria-valuetext', accessibilityLabel);
+      if ((placement === 'left' || placement === 'right') && external) {
+        const layout = node('div', undefined, 'meter-layout');
+        layout.classList.add('value-' + placement);
+        if (placement === 'left') {
+          layout.append(external, outer);
+        } else {
+          layout.append(outer, external);
+        }
+        element.append(layout);
+      } else {
+        element.append(outer);
+        if (placement === 'below' && external) {
+          element.append(external);
+        }
       }
       break;
     }

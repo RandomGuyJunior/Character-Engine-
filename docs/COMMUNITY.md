@@ -139,14 +139,16 @@ Revisioned mutations reject stale writes with HTTP 409.
 | `DELETE /api/libraries/:id/choices/:ruleId` | Remove an owned rule |
 | `POST /api/libraries/:id/link` | Create/rotate a link-only library token |
 | `GET /api/shared/libraries/:token` | Read a library with the exact link |
-| `GET/POST /api/friends`, `POST /api/friends/requests` | Friend overview / request |
+| `GET /api/shared/libraries/:token/content?tags=...` | Indexed search with link-only authorization |
+| `GET /api/friends`, `POST /api/friends/requests` | Friend overview / request |
 | `POST /api/friends/requests/:id/accept` | Accept a friendship request |
 | `GET /api/characters/friends` | Friend characters with effective Look/Play role |
 | `POST /api/characters/:id/sharing` | Set visibility or rotate a character link |
 | `POST /api/characters/:id/grants` | Grant a specific accepted friend Look or Play |
 | `DELETE /api/characters/:id/grants/:friendId` | Revoke a grant |
 | `GET /api/shared/characters/:token` | Anonymous, read-only character view |
-| `GET/POST /api/characters/:id/choices` | See eligible choices / choose via `/:ruleId` |
+| `GET /api/characters/:id/choices` | See currently eligible choices and configured actions |
+| `POST /api/characters/:id/choices/:ruleId` | Make an authorized content selection |
 | `POST /api/characters/:id/actions/:actionId` | Activate a configured library action |
 
 ## Current security and deployment limitations

@@ -3,7 +3,7 @@
 The editor authors **generic HTML/SVG composition data**, rather than making magic circles, chains, progression lines or any other particular effect a first-class engine concept.
 
 - **Document model:** [`src/visual-editor.ts`](../src/visual-editor.ts)
-- **Interactive browser editor:** [`web/editor.html`](../web/editor.html)
+- **Editor model:** [`src/visual-editor.ts`](../src/visual-editor.ts) (the standalone browser prototype has been retired)
 - **Native rendering runtime:** [`src/visual-dom.ts`](../src/visual-dom.ts)
 - **Composition format:** [`COMPOSITION.md`](COMPOSITION.md)
 
@@ -79,4 +79,4 @@ npm install
 npm run web
 ```
 
-Open **http://localhost:4173/web/editor.html**. The existing demos remain at `/web/composition.html` and `/web/visual.html`.
+Use the Editor API and its tests rather than the retired standalone browser demos. Character Studio at **http://localhost:4173/** is the supported account-backed UI.

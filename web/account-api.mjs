@@ -21,6 +21,7 @@ import { ContainerRuntime } from '../dist/src/containers.js';
 import { validateSnapshotInput } from '../dist/src/validate.js';
 import { validateParts } from './composable-parts.mjs';
 import { createCommunityApi } from './community-api.mjs';
+import { createPartyApi } from './party-api.mjs';
 
 const scrypt = promisify(rawScrypt);
 const COOKIE = 'ajourney_session';
@@ -288,6 +289,7 @@ export function createAccountApi({ dataDir }) {
     }
   }
   const community = createCommunityApi({ load, save, queue, fromBody, json, error });
+  const partyApi = createPartyApi({ load, save, queue, fromBody, json, error });
   async function handle(req, res, pathname) {
     if (!pathname.startsWith('/api/')) {
       return false;
@@ -356,6 +358,9 @@ export function createAccountApi({ dataDir }) {
       if (await community.handle(req, res, pathname, user, db)) {
         return true;
       }
+      if (await partyApi.handle(req, res, pathname, user, db)) {
+        return true;
+      }
       if (!user) {
         error(res, 401, 'Sign in required');
         return true;
@@ -420,6 +425,12 @@ export function createAccountApi({ dataDir }) {
             return true;
           }
           owner.characters.splice(index, 1);
+          for (const party of fresh.parties ?? []) {
+            if (party.characters.includes(characterId)) {
+              party.characters = party.characters.filter(id => id !== characterId);
+              party.revision++;
+            }
+          }
           await save(fresh);
           json(res, 200, { deleted: characterId });
           return true;

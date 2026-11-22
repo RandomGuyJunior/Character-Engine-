@@ -67,6 +67,26 @@ When an entry is selected, only its property subtree and any optional
 associated UI elements are added. Instance-relative `$root` references bind
 to that particular grant, preserving independence between multiple instances.
 
+## Friends, groups and parties
+
+Each account can share its stable **AJ-...** friend code, or be found by
+username. Friend requests still require explicit acceptance; a code is a
+contact identifier, not a login or share-link credential. Friends' shared
+characters appear in the Character Studio sidebar **grouped by owner**.
+
+After sign-in, the **Parties & Groups** link opens the account-backed,
+theme-matched [Party dashboard](PARTIES.md). A GM may create a party, invite
+accepted friends and manage its membership. Players may join invitations and
+add their own characters. Party participation never grants implicit Look or
+Play access to another player's character.
+
+Edit Mode always permits **designer layout dragging**, independently of
+player-mode drag and drop. Only components explicitly enabled for gameplay
+dragging and containers can move a linked inventory property, checked by the
+server against the saved UI and Engine configuration. A card can also have
+a completely transparent outer shell, and progress-bar captions have
+independent above/below/left/right/inside positions.
+
 ## Visibility and collaboration
 
 ### Libraries
@@ -116,7 +136,7 @@ has rules, **Choices and actions** appears above the sheet, showing eligible
 abilities and actions. The author can also configure a UI button to invoke
 a matching game-library action.
 
-Use **Friends** to send/accept friendship requests. Your accepted friends'
+Use **Friends** to send/accept username or friend-code requests. Your accepted friends'
 shared characters appear in the left sidebar. Owners use **Share** on a
 character to configure Private, Friends, or Link-only viewing, and to grant
 individual Look/Play permissions. The `?share=<token>` link opens the sheet

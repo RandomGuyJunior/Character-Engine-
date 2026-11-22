@@ -4,7 +4,7 @@
 
 - [Runtime](../src/visual-composition.ts): validated node graph, value mappings, reusable tracks, timelines, triggers and interaction counters.
 - [Browser adapter](../src/visual-dom.ts): builds native HTML/SVG and delegates animation to the Web Animations API.
-- [Configurable browser demo](../web/composition.html): one possible arrangement of nodes and paths; not a required layout or special renderer.
+- The retired browser demonstration page has been removed. The configuration runtime and native DOM adapter remain usable from Character Studio integrations.
 - [Legacy visual effects](VISUAL.md): the earlier v0.12 connector/chains/circle/unlock API remains available for compatibility, but is not the recommended architecture for new authoring.
 
 ## JSON contract
@@ -88,4 +88,4 @@ The generic runtime supports static node graphs, value-to-target bindings, nativ
 - The workflow includes TypeScript compilation and browser script syntax checks.
 - Actual in-browser end-to-end tests, GPU memory benchmarks and accessibility audits remain outstanding.
 
-Run `npm run web` then open `http://localhost:4173/web/composition.html`.
+Run `npm test` to verify the composition runtime. The old standalone browser demo was retired; no public composition-demo route is exposed.

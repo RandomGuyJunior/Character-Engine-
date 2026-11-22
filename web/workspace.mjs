@@ -138,12 +138,14 @@ $('logout').addEventListener('click', async () => {
   $('auth-screen').hidden = false;
   $('studio').hidden = true;
   $('logout').hidden = true;
+  $('party-nav').hidden = true;
 });
 // -- Authentication, character library and server-backed editing --
 async function enterStudio() {
   $('auth-screen').hidden = true;
   $('studio').hidden = false;
   $('logout').hidden = false;
+  $('party-nav').hidden = false;
   $('account-label').textContent = state.user.username + "'s characters";
   await refreshLibrary();
   await community.refresh();
@@ -3010,6 +3012,7 @@ async function start() {
       $('auth-screen').hidden = true;
       $('studio').hidden = false;
       $('logout').hidden = true;
+      $('party-nav').hidden = true;
       $('account-label').textContent = 'Shared character · Look only';
       render();
       return;
@@ -3022,6 +3025,8 @@ async function start() {
     state.user = user;
     state.guest = false;
     await enterStudio();
+    const requestedCharacter = params.get('character');
+    if (requestedCharacter) await selectCharacter(requestedCharacter);
   } catch (error) {
     $('auth-screen').hidden = false;
     $('studio').hidden = true;

@@ -42,6 +42,12 @@ test('friend code and accepted friend party invitation permit joining and own-ch
   const player=await user('partyplayer');
   const stranger=await user('partystranger');
 
+  const found=await call('friends/search?q=partyp','GET',undefined,gm.cookie);
+  assert.equal(found.status,200);
+  assert.deepEqual(found.data.users.map(x=>x.username),['partyplayer']);
+  assert.equal('passwordHash' in found.data.users[0],false);
+  assert.equal((await call('friends/search?q=p','GET',undefined,gm.cookie)).status,400);
+  assert.equal((await call('friends/search?q=partyp','GET')).status,401);
   const gmFriend=await call('friends','GET',undefined,gm.cookie);
   assert.equal(gmFriend.status,200);
   assert.match(gmFriend.data.code,/^AJ-[A-F0-9]{4}-[A-F0-9]{4}-[A-F0-9]{4}$/);
@@ -53,6 +59,9 @@ test('friend code and accepted friend party invitation permit joining and own-ch
   const accepted=await call('friends/requests/'+player.id+'/accept','POST',{},gm.cookie);
   assert.equal(accepted.status,200);
   assert.ok(accepted.data.friends.some(x=>x.id===player.id));
+  const friendSearch=await call('friends/search?q=partyp','GET',undefined,gm.cookie);
+  assert.equal(friendSearch.status,200);
+  assert.deepEqual(friendSearch.data.users,[],'accepted friends are excluded from friend search');
 
   const own=await call('characters','POST',{name:'GM Hero'},gm.cookie);
   const other=await call('characters','POST',{name:'Player Hero'},player.cookie);

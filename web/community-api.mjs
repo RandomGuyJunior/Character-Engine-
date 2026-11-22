@@ -214,6 +214,20 @@ export function createCommunityApi({load,save,queue,fromBody,json,error}) {
       }
       return respond(res,200,{libraries:out});
     }
+    const linkedContent=/^\/api\/shared\/libraries\/([A-Za-z0-9_-]{43})\/content$/.exec(pathname);
+    if(req.method==='GET' && linkedContent){
+      const tokenHash=hashToken(linkedContent[1]);
+      for(const owner of db.users) for(const library of owner.libraries??[]){
+        if(library.visibility==='link' && library.linkHash===tokenHash){
+          const search=new URL(req.url,'http://localhost').searchParams.get('tags')??'';
+          const tags=search.split(',').map(tag=>tag.trim()).filter(Boolean);
+          return respond(res,200,{
+            content:contentCaches.get(library).catalog.searchByTags(tags,100)
+          });
+        }
+      }
+      missing();
+    }
     const libraryLink=/^\/api\/shared\/libraries\/([A-Za-z0-9_-]{43})$/.exec(pathname);
     if(req.method==='GET'&&libraryLink){
       const token=libraryLink[1],hash=hashToken(token);

@@ -1,3 +1,44 @@
+## Separate designer and player drag-and-drop
+
+**Designer dragging is always available in Edit Mode**, independently of
+the draggable/drop-container components. Select a card to find **Designer
+layout & ordering**, where you can move it to a tab, nest it in an accepting
+visual container, or move it earlier/later without using a mouse.
+
+**Player drag-and-drop is optional.** Add the **Draggable item** component
+to a card and the **Drop container** component to a destination. Both
+cards must link exactly one property. During play, dropping the item
+performs a server-checked Engine property move (respecting ContainerRuntime
+if configured) and nests the visual card. This is different from simply
+changing layout while authoring.
+
+## Independent captions and transparent card shells
+
+A progress bar offers two distinct placements:
+
+- **Caption position**: above, below, left, right, or inside the bar.
+- **Exact numeric values**: inside, left, right or below, with separate
+  switches to show the current value and/or its maximum.
+
+The **Transparent — show only the contained components** outer-shell option
+removes the parent card background, border and shadow. Each child text,
+icon, bar or button component retains its own colors, border and background.
+This lets individual components blend into the sheet without a large
+rectangular outer card.
+
+## Friends, characters and parties
+
+The main URL opens Character Studio sign-in. After signing in, use
+**Parties & Groups** to manage party invitations and own-character rosters.
+From **Friends**, share your `AJ-...` contact code or enter another player's
+username/code. Accepted friends' shared characters are grouped beneath
+your own characters by the owner's account. Look and Play permissions remain
+individually enforced on the server.
+
+The retired standalone combat, visual and editor demo pages have been
+removed; the underlying Engine and visual-composition modules remain.
+See [Party and GM rules](PARTIES.md) and [Game Libraries and Sharing](COMMUNITY.md).
+
 ## Game libraries, reusable content and sharing (local prototype)
 
 Character Studio now separates a game library's **starting template** from its

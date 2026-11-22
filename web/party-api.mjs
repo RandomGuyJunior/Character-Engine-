@@ -136,11 +136,15 @@ export function createPartyApi({load,save,queue,fromBody,json,error}) {
         const fresh=await load(),party=findParty(fresh,invitations[1]);
         if(!party.invitations.includes(user.id))missing();
         checkRevision(party,body.revision);
-        party.invitations=party.invitations.filter(id=>id!==user.id);
         if(invitations[2]==='accept'){
+          const host=byId(fresh,party.ownerId),joining=byId(fresh,user.id);
+          if(!areFriends(host,joining)) {
+            invalid('You must still be friends with the party owner to accept');
+          }
           if(party.members.length>=20)invalid('Party member limit reached');
           party.members.push(user.id);
         }
+        party.invitations=party.invitations.filter(id=>id!==user.id);
         party.revision++;
         await save(fresh);
         return respond(res,200,{party:invitations[2]==='accept'

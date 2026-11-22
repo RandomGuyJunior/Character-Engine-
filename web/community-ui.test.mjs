@@ -40,8 +40,12 @@ test('community UI offers owned/public libraries and source selection without lo
       id:'public',name:'Public Game',owner:'another',hasTemplate:true,
       description:'Community game',contentCount:10,visibility:'public'
     }]};
-    if(path==='friends')return {friends:[],incoming:[],outgoing:[]};
-    if(path==='characters/friends')return {characters:[]};
+    if(path==='friends')return {code:'AJ-1A2B-3C4D-5E6F',friends:[],incoming:[],outgoing:[]};
+    if(path==='characters/friends')return {characters:[
+      {id:'alice-1',name:'Mira',owner:'Alice',permission:'look'},
+      {id:'alice-2',name:'Theodore',owner:'Alice',permission:'play'},
+      {id:'bob-1',name:'Rune',owner:'Bob',permission:'look'}
+    ]};
     if(path==='libraries/mine')return {library:{
       id:'mine',name:'My Game',owner:'test',description:'Private game',hasTemplate:true,
       revision:1,visibility:'private',content:[],choices:[],canEdit:true
@@ -63,6 +67,15 @@ test('community UI offers owned/public libraries and source selection without lo
     });
     await ui.refresh();
     assert.equal(nodes.get('my-libraries').children.length,1);
+    const grouped=nodes.get('friend-characters').children;
+    assert.equal(grouped.length,2,'shared character sidebar groups by owner account');
+    assert.match(grouped[0].children[0].textContent,/Alice · 2 shared/);
+    assert.match(grouped[1].children[0].textContent,/Bob · 1 shared/);
+    nodes.get('friends-menu').handlers.get('click')();
+    const friendUi=nodes.get('friends-dialog-content').children;
+    const ownCode=friendUi.find(node=>node.className==='friend-code');
+    assert.ok(ownCode,'friends dialog displays a shareable contact code');
+    assert.match(ownCode.children[0].textContent,/AJ-1A2B-3C4D-5E6F/);
     ui.fillCreateGameOptions('public');
     assert.equal(nodes.get('new-character-library').value,'public');
     assert.deepEqual(ui.creationFields(),{libraryId:'public'});

@@ -275,3 +275,25 @@ test('bar value placement supports either side, below, and selective current/max
     globalThis.document = previous;
   }
 });
+
+test('nested composed cards stop click and keyboard bubbling so only their own expansion toggles', () => {
+  const previous=globalThis.document;
+  globalThis.document=makeDom();
+  try {
+    const {engine,spec}=subject();
+    spec.props.detailMode='expand';
+    spec.props.parts.push({id:'more',kind:'text',slot:'expanded',text:'Extra details'});
+    let opens=0,stops=0;
+    const card=renderComposedCard(spec,engine,{onExpand:()=>opens++});
+    card.handlers.click({target:card,stopPropagation:()=>stops++});
+    assert.equal(opens,1);
+    assert.equal(stops,1,'parent cards must not receive a nested card click');
+    card.handlers.keydown({
+      target:card,key:'Enter',preventDefault(){},stopPropagation:()=>stops++
+    });
+    assert.equal(opens,2);
+    assert.equal(stops,2);
+  }finally{
+    globalThis.document=previous;
+  }
+});

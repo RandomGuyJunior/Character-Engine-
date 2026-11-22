@@ -1,0 +1,31 @@
+name: Temporary library-index formatting and verification
+on:
+  push:
+    branches:
+      - work/library-tag-indexed-choices
+permissions:
+  contents: write
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint:fix
+      - run: npm run format
+      - run: |
+          npm run format:check
+          npm run lint
+          npm test
+          node scripts/check-docs.mjs
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "Format indexed library search implementation"
+            git push origin HEAD:work/library-tag-indexed-choices
+          fi

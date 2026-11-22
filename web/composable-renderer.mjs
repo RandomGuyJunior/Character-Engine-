@@ -55,7 +55,7 @@ const markdown = (host, raw) => {
     host.append(row);
   }
 };
-export function renderPart(part, engine, linked, { onCommand, onOpenDetails } = {}) {
+export function renderPart(part, engine, linked, { onCommand, onOpenDetails, onLibraryAction } = {}) {
   const element = node('div', undefined, 'composed-part is-' + part.kind);
   const width = Math.max(1, Math.min(3, Number(part.span) || 3));
   const col = Number(part.column);
@@ -165,6 +165,8 @@ export function renderPart(part, engine, linked, { onCommand, onOpenDetails } = 
           onOpenDetails?.();
         } else if (part.action === 'command') {
           onCommand?.();
+        } else if (part.action === 'library') {
+          onLibraryAction?.(part.actionId);
         }
       });
       element.append(button);
@@ -181,7 +183,7 @@ function group(parts, host, engine, linked, handlers) {
 export function renderComposedCard(
   spec,
   engine,
-  { editing = false, selected = false, expanded = false, onEdit, onExpand, onFocus, onCommand } = {}
+  { editing = false, selected = false, expanded = false, onEdit, onExpand, onFocus, onCommand, onLibraryAction } = {}
 ) {
   const props = spec.props ?? {},
     linked = linkedProperties(spec);
@@ -237,6 +239,7 @@ export function renderComposedCard(
   }
   const handlers = {
     onCommand,
+    onLibraryAction,
     onOpenDetails: () =>
       mode === 'expand' ? onExpand?.() : mode === 'focus' ? onFocus?.() : undefined
   };
@@ -292,9 +295,9 @@ export function renderComposedCard(
   }
   return card;
 }
-export function renderFocusedContent(spec, engine, host, { onCommand } = {}) {
+export function renderFocusedContent(spec, engine, host, { onCommand, onLibraryAction } = {}) {
   host.replaceChildren();
   const linked = linkedProperties(spec);
-  group(visibleParts(spec, engine, linked, 'display'), host, engine, linked, { onCommand });
-  group(visibleParts(spec, engine, linked, 'focus'), host, engine, linked, { onCommand });
+  group(visibleParts(spec, engine, linked, 'display'), host, engine, linked, { onCommand, onLibraryAction });
+  group(visibleParts(spec, engine, linked, 'focus'), host, engine, linked, { onCommand, onLibraryAction });
 }

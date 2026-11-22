@@ -2152,6 +2152,11 @@ export class Engine {
       throw Error(`Duplicate choice ${choice.id}`);
     }
     if (choice.tags !== undefined) normalizeLibraryTags(choice.tags);
+    if (choice.offerCount !== undefined &&
+      (!Number.isSafeInteger(choice.offerCount) || choice.offerCount < 1 || choice.offerCount > 10000 ||
+       choice.offerCount < (choice.count ?? 1))) {
+      throw Error('Choice offer count must be a positive integer at least as large as the selection count');
+    }
     this.#choicesStore.set(choice.id, structuredClone(choice));
     this.recordUndo(() => this.#choicesStore.delete(choice.id));
   }
@@ -2174,7 +2179,7 @@ export class Engine {
       : undefined;
     return pool.filter(id =>
       (!tagged || tagged.has(id)) && (!eligible || eligible.has(id))
-    );
+    ).slice(0, choice.offerCount ?? Infinity);
   }
   choose(
     choiceId: string,

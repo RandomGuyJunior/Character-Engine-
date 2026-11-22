@@ -33,6 +33,12 @@ export function safeIdentifier(value) {
   }
   return value;
 }
+export function safeCatalogId(value) {
+  if (typeof value !== 'string' ||
+      !/^[A-Za-z_][A-Za-z0-9_.:-]{0,127}$/.test(value) ||
+      value.includes('..')) invalid('Invalid catalog identifier');
+  return value;
+}
 export function safeDescription(value, max = 2000) {
   if (typeof value !== 'string' || value.length > max) invalid('Invalid description');
   return value;
@@ -113,7 +119,7 @@ export function libraryView(owner, library, viewer) {
 export function validateContentEntry(entry) {
   if (!entry || typeof entry !== 'object' || Array.isArray(entry) ||
       !entry.definition || typeof entry.definition !== 'object') invalid('Invalid library content');
-  safeIdentifier(entry.definition.id);
+  safeCatalogId(entry.definition.id);
   const catalog = new Library();
   catalog.add(entry.definition);
   // Validate the declarative property subtree before it is distributed.
@@ -153,7 +159,7 @@ export function makeContentCache() {
 }
 export function validChoiceRule(rule) {
   if (!rule || typeof rule !== 'object' || Array.isArray(rule)) invalid('Invalid choice rule');
-  safeIdentifier(rule.id);
+  safeCatalogId(rule.id);
   safeTitle(rule.name);
   if (rule.description !== undefined) safeDescription(rule.description);
   const tags = rule.tags ?? [];
@@ -165,7 +171,7 @@ export function validChoiceRule(rule) {
   if (!['manual', 'condition', 'action'].includes(rule.trigger?.kind)) {
     invalid('Choose a manual, condition, or action trigger');
   }
-  if (rule.trigger.kind === 'action') safeIdentifier(rule.trigger.actionId);
+  if (rule.trigger.kind === 'action') safeCatalogId(rule.trigger.actionId);
   if (rule.trigger.kind === 'condition') {
     safeIdentifier(rule.trigger.path);
     if (!['truthy', 'eq', 'ne', 'gt', 'gte', 'lt', 'lte'].includes(rule.trigger.op)) {

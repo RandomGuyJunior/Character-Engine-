@@ -286,7 +286,7 @@ export function renderComposedCard(
       if ((event.key === 'Enter' || event.key === ' ') && !event.target.closest('button')) {
         event.preventDefault();
         event.stopPropagation?.();
-      action();
+        action();
       }
     });
   }

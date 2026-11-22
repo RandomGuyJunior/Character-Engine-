@@ -1,3 +1,19 @@
+## Game libraries, reusable content and sharing (local prototype)
+
+Character Studio now separates a game library's **starting template** from its
+indexed reusable **content**. Use **Browse games** to explore public summary
+cards, or choose **+ Create game library** to save your own starting character
+sheet as a template. You can save a selected property subtree and linked UI
+cards into a searchable content collection, configure one-of-N level-up
+choices, condition-triggered grants, or actions that offer/apply game content.
+
+Friends' characters are shown in a dedicated sidebar section. **Look** allows
+viewing; **Play** permits character manipulation. Only the owner can manage
+grants or character visibility. Link-only character viewers do not need to
+sign in, but cannot edit.
+
+Details, endpoints, and deployment caveats are in [COMMUNITY.md](COMMUNITY.md).
+
 ## Component editor fixes — November 2026
 
 The composable card editor now provides a single **Add component** button.
@@ -29,10 +45,11 @@ arrays and objects under the same underlying typed `json` Engine field, not
 new runtime data types or a change to existing persistence. Authoring validates
 their JSON shape.
 
-User-owned game libraries, shared content catalogs, choice workflows, public
-and link-only browsing, and friend/play permissions require separate
-account/persistence and authorization changes; they are **not implemented by
-the component-editor updates**.
+User-owned game libraries, public/link-only visibility, reusable tagged
+content, player choices, and friend Look/Play access are now available in the
+**local development account prototype**. See [Game Libraries and Character
+Sharing](COMMUNITY.md) for the implemented workflow and security limitations.
+A production-hosted community remains out of scope.
 
 ## Authoring improvements — safe formula language, bar overlays, and drag/drop
 

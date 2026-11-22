@@ -65,7 +65,7 @@ export function createPartyApi({load,save,queue,fromBody,json,error}) {
       await update({body,db,party});
       party.revision++;
       await save(db);
-      return respond(res,200,{party:detail(db,party,user.id)});
+      return respond(res,200,{party:member(party,user.id)?detail(db,party,user.id):summary(db,party,user.id)});
     });
   }
   async function handle(req,res,pathname,user,db) {

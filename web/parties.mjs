@@ -71,6 +71,31 @@ function row(host, name, description, actions) {
   }
   host.append(wrapper);
 }
+/** A themed native dialog: one consistent interaction for rename and destructive actions. */
+function askParty({title,description,inputValue,confirmLabel='Confirm',danger=false}) {
+  const dialog=$('party-dialog');
+  dialog.returnValue='';
+  $('party-dialog-title').textContent=title;
+  $('party-dialog-description').textContent=description;
+  const field=$('party-dialog-field');
+  const input=$('party-dialog-input');
+  field.hidden=inputValue===undefined;
+  input.value=inputValue??'';
+  const confirmButton=$('party-dialog-confirm');
+  confirmButton.textContent=confirmLabel;
+  confirmButton.classList.toggle('danger',danger);
+  confirmButton.classList.toggle('primary',!danger);
+  return new Promise(resolve=>{
+    const onClose=()=>{
+      dialog.removeEventListener('close',onClose);
+      if(dialog.returnValue!=='confirm')resolve(null);
+      else resolve(inputValue===undefined?true:input.value.trim());
+    };
+    dialog.addEventListener('close',onClose);
+    dialog.showModal();
+    if(inputValue!==undefined)input.focus();
+  });
+}
 function labeledSelect(label, choices) {
   const box = node('label', label);
   const select = node('select');
@@ -172,13 +197,13 @@ function renderDetail() {
   const buttons = node('div', undefined, 'party-actions');
   if (owner) {
     buttons.append(control('Rename party', async () => {
-      const name = prompt('Party name', party.name);
+      const name = await askParty({title:'Rename party',description:'Enter a new name for this party.',inputValue:party.name,confirmLabel:'Save name'});
       if (!name || name.trim() === party.name) return;
       await change('', 'PATCH', {name: name.trim()});
       message('Party renamed');
     }));
     buttons.append(control('Delete party', async () => {
-      if (!confirm('Delete ' + party.name + ' and remove all invitations?')) return;
+      if (!await askParty({title:'Delete party?',description:'Delete '+party.name+' and revoke all invitations? This cannot be undone.',confirmLabel:'Delete party',danger:true})) return;
       await change('', 'DELETE');
       state.activeId = null;
       state.active = null;
@@ -187,7 +212,7 @@ function renderDetail() {
     }, 'danger'));
   } else {
     buttons.append(control('Leave party', async () => {
-      if (!confirm('Leave ' + party.name + '? Your characters will leave too.')) return;
+      if (!await askParty({title:'Leave party?',description:'Leave '+party.name+'? Your characters will be removed from the party too.',confirmLabel:'Leave party',danger:true})) return;
       await change('/members/' + encodeURIComponent(state.user.id), 'DELETE');
       state.activeId = null;
       state.active = null;
@@ -203,7 +228,7 @@ function renderDetail() {
   for (const member of party.members) {
     const remove = owner && member.id !== party.ownerId
       ? [control('Remove', async () => {
-        if (!confirm('Remove ' + member.username + ' from this party?')) return;
+        if (!await askParty({title:'Remove party member?',description:'Remove '+member.username+' and their characters from this party?',confirmLabel:'Remove',danger:true})) return;
         await change('/members/' + encodeURIComponent(member.id), 'DELETE');
         message('Party member removed');
       }, 'danger')]

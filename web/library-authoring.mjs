@@ -34,10 +34,18 @@ export function captureContent(engine, presentation, rootId, {
       fields: structuredClone(property.fields),
       metadata: structuredClone(property.metadata ?? {}),
       enabled: property.enabled !== false,
-      children: (children.get(propertyId) ?? []).map((child, index) => {
-        const childKey = cleanKey(child, 'child_' + index);
-        return build(child, childKey, templateId + '/' + childKey);
-      })
+      children: (() => {
+        const usedKeys = new Set();
+        return (children.get(propertyId) ?? []).map((child, index) => {
+          const base = cleanKey(child, 'child_' + index);
+          let childKey = base;
+          for (let suffix = 1; usedKeys.has(childKey); suffix++) {
+            childKey = base + '_' + suffix;
+          }
+          usedKeys.add(childKey);
+          return build(child, childKey, templateId + '/' + childKey);
+        });
+      })()
     };
   }
   const root = build(rootId, 'root', '$root');

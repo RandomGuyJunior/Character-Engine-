@@ -279,7 +279,7 @@ test('automatic starting choices apply exactly once when a copied template alrea
     revision:added.data.library.revision,
     rule:libraryRule('initialBonus',['buff'],{
       kind:'condition',path:'level.value',op:'gte',value:5
-    },{automatic:true,offerCount:1})
+    },{automatic:true,offerCount:1,repeatable:true,repeatKey:'level.value'})
   },author.cookie);
   assert.equal(rules.status,200);
   const published=await call('libraries/'+id,'PATCH',{
@@ -298,4 +298,12 @@ test('automatic starting choices apply exactly once when a copied template alrea
   assert.equal(saved.data.character.game.character.properties.filter(p=>
     p.definitionId?.includes('starterBuff')).length,1,
     'recomputing a condition never duplicates its consumed automatic grant');
+  const nextLevel=await call('characters/'+hero.data.character.id,'PATCH',{
+    revision:saved.data.character.revision,
+    mutations:[{kind:'property.value.set',id:'level',field:'value',value:6}]
+  },player.cookie);
+  assert.equal(nextLevel.status,200);
+  assert.equal(nextLevel.data.character.game.character.properties.filter(p=>
+    p.definitionId?.includes('starterBuff')).length,2,
+    'advancing a repeat-key level grants once for the new value');
 });

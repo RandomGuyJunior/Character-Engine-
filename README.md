@@ -41,6 +41,24 @@ engine.set('might.value',16);
 console.log(engine.read('modifier.value')); // 3
 ```
 
+## Local game libraries and character collaboration
+
+Character Studio now has account-owned **game libraries** containing a reusable
+starting template and indexed content catalog. Players can choose a game when
+creating a character, browse public libraries by compact summaries, or use an
+exact link-only library URL. Tags support configurable level-up choices,
+conditional automatic grants, and action-triggered abilities.
+
+Friends can exchange requests, view shared characters, and receive distinct
+**Look** (read-only) or **Play** (edit/use character) permissions. Owners manage
+private, friends-only and link-only visibility. All access checks are enforced
+on the server; anonymous character links are read-only.
+
+This is part of the **localhost-only development account prototype**, not a
+production social or public hosting service. See
+[Game Libraries and Character Sharing](docs/COMMUNITY.md) for the workflow,
+API and important deployment restrictions.
+
 ## Working on the source code
 
 The full TypeScript, browser JavaScript, tests, examples and supporting assets

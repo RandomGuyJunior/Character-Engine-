@@ -111,7 +111,7 @@ test('component selection popup displays native radio cards and submits selected
     const host=nodes.get('editor-dialog-fields');
     const options=host.children[0].children[1].children;
     assert.equal(options.length,2);
-    assert.match(options[1].textContent ?? options[1].children[2]._text,/hover or focus/);
+    assert.match(options[1].children[2].textContent,/hover or focus/);
     const secondRadio=options[1].children[0];
     secondRadio.listeners.get('change')();
     await nodes.get('editor-form').onsubmit({preventDefault(){}});

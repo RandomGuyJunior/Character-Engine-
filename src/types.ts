@@ -243,6 +243,8 @@ export type ChoiceSpec = {
   tags?: string[];
   eligibility?: Selector;
   count?: number;
+  /** Maximum number of eligible options offered to the player at once. */
+  offerCount?: number;
   placement?: 'chosenParent' | 'sourceParent' | 'fixedParent' | 'root';
   parent?: string;
 };

@@ -42,7 +42,8 @@ function canUseCharacterLibrary(db, record) {
 function ruleIsAvailable(rule, engine, record) {
   const key=choiceKey(rule,engine);
   if (!key) return null;
-  if (!rule.repeatable && (record.completedChoices??[]).includes(key)) return null;
+  if ((record.completedChoices??[]).includes(key) &&
+      !(rule.repeatable && rule.trigger.kind==='action')) return null;
   if (rule.trigger.kind==='action' &&
       !(record.pendingChoices??[]).includes(rule.id)) return null;
   if (rule.trigger.kind==='condition' && !conditionSatisfied(engine,rule.trigger)) return null;
@@ -71,7 +72,7 @@ function applyDefinitionSet(engine,presentation,lib,cache,rule,ids,instanceIds,r
     granted.push(...installLibraryContent(engine,presentation,entry,lib,instanceIds[i]));
   }
   const completed=new Set(record.completedChoices??[]);
-  if (!rule.repeatable && key) completed.add(key);
+  if (key && !(rule.repeatable && rule.trigger.kind==='action')) completed.add(key);
   if (completed.size>10000) invalid('Choice history limit reached');
   record.completedChoices=[...completed];
   record.pendingChoices=(record.pendingChoices??[]).filter(id=>id!==rule.id);

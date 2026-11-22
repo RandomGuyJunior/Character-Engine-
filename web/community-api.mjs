@@ -254,6 +254,21 @@ export function createCommunityApi({load,save,queue,fromBody,json,error}) {
     if(req.method==='GET'&&pathname==='/api/friends'){
       return respond(res,200,friendStatus(db,user));
     }
+    if(req.method==='GET'&&pathname==='/api/friends/search'){
+      const query=new URL(req.url,'http://localhost').searchParams.get('q')?.trim().toLowerCase()??'';
+      if(query.length<2 || query.length>64 || !/^[a-z0-9_.-]+$/.test(query)) {
+        invalid('Enter at least two username characters to search');
+      }
+      const matches=[];
+      for(const candidate of db.users){
+        if(candidate.id===user.id ||
+            areFriends(user,candidate) ||
+            !candidate.username.includes(query)) continue;
+        matches.push({username:candidate.username});
+        if(matches.length>=15)break;
+      }
+      return respond(res,200,{users:matches});
+    }
     if(req.method==='POST'&&pathname==='/api/friends/requests'){
       const body=await fromBody(req);
       return queue(async()=>{

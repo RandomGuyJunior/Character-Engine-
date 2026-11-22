@@ -34,8 +34,7 @@ function canUseCharacterLibrary(db, record) {
   const result = locateLibrary(db,record.libraryId);
   if (!result) return null;
   const {owner,library}=result;
-  if (record.libraryOwnerId === owner.id || owner.id===record.ownerId ||
-      library.visibility==='public' ||
+  if (owner.id===record.ownerId || library.visibility==='public' ||
       (library.visibility==='link' && record.libraryProof &&
        library.linkHash === record.libraryProof)) return library;
   return null;
@@ -524,7 +523,10 @@ export function createCommunityApi({load,save,queue,fromBody,json,error}) {
               pending.add(rule.id);
             }
           }
-          character.pendingChoices=[...pending];
+          // Automatic grants may have removed pending prompts. Do not
+          // resurrect them by overwriting with an older copy.
+          character.pendingChoices=[...pending].filter(id=>
+            !(character.completedChoices??[]).includes(id));
           character.game=engine.exportGame();
           character.sheet=presentation.exportLayout();
           return {granted,pendingChoices:character.pendingChoices};

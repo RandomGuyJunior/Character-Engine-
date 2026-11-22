@@ -63,6 +63,19 @@
       <p class="hint party-notice">Local-development accounts only. Party invitations are limited
         to accepted friends. Joining a party does not give anyone Play access to your character.</p>
     </main>
+    <dialog id="party-dialog" class="party-action-dialog" aria-labelledby="party-dialog-title">
+      <form method="dialog">
+        <h2 id="party-dialog-title">Confirm action</h2>
+        <p id="party-dialog-description"></p>
+        <label id="party-dialog-field" hidden>Party name
+          <input id="party-dialog-input" type="text" maxlength="100" />
+        </label>
+        <div class="party-actions">
+          <button type="submit" value="cancel">Cancel</button>
+          <button id="party-dialog-confirm" class="primary" type="submit" value="confirm">Confirm</button>
+        </div>
+      </form>
+    </dialog>
     <script type="module" src="/web/parties.mjs"></script>
   </body>
 </html>

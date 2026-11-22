@@ -47,6 +47,15 @@ export function safeTitle(value) {
   if (typeof value !== 'string' || !value.trim() || value.length > 100) invalid('Invalid title');
   return value.trim();
 }
+/** A shareable contact code, derived from the account's opaque UUID.
+ * This is a lookup identifier, NOT an authentication or invitation secret. */
+export function friendCode(user) {
+  const digits = createHash('sha256').update('ajourney-contact:' + user.id)
+    .digest('hex').slice(0, 12).toUpperCase();
+  return 'AJ-' + digits.slice(0, 4) + '-' + digits.slice(4, 8) + '-' + digits.slice(8);
+}
+export const byFriendCode = (db, code) =>
+  db.users.find(user => friendCode(user) === String(code ?? '').trim().toUpperCase());
 export const byUsername = (db, username) =>
   db.users.find(u => u.username === String(username ?? '').trim().toLowerCase());
 export const byId = (db, id) => db.users.find(u => u.id === id);

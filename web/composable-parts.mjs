@@ -318,7 +318,7 @@ export function validateParts(spec) {
       }
     }
     if (p.kind === 'button' && p.action === 'library' &&
-      (!/^[A-Za-z0-9_.:/-]{1,128}$/.test(p.actionId ?? ''))) {
+      (!/^[A-Za-z_][A-Za-z0-9_.:-]{0,127}$/.test(p.actionId ?? '') && !(p.actionId ?? '').includes('..'))) {
       throw Error('Library action button requires a valid action ID');
     }
     if (p.barTextInside !== undefined && typeof p.barTextInside !== 'boolean') {

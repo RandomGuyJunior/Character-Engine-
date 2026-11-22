@@ -1860,50 +1860,29 @@ function renderComposedInspector(host, spec) {
       'A width of 2 starting at column 1 covers left+middle; starting at column 2 covers middle+right.'
     )
   );
-  host.append(el('h3', 'Optional tooltip'));
   if (props.tooltip !== undefined) {
-    appendErrorSafe(host, 'Hover text', props.tooltip, tooltip => updateProps(spec, { tooltip }), {
-      help: 'Shown when the card is hovered. You can include linked subvalue variables such as {{health.current}}.',
+    host.append(el('h3', 'Tooltip component'));
+    appendErrorSafe(host, 'Hover or focus text', props.tooltip, tooltip => updateProps(spec, { tooltip }), {
+      help: COMPONENT_DESCRIPTIONS.tooltip + ' Linked values such as {{health.current}} are supported.',
       variables: linked
     });
-    host.append(
-      inspectorButton('Remove tooltip', () => {
-        const next = structuredClone(spec);
-        delete next.props.tooltip;
-        return mutate({ kind: 'element.update', element: next });
-      })
-    );
-  } else {
-    host.append(
-      inspectorButton('+ Add hover tooltip', () => updateProps(spec, { tooltip: '' }), 'accent')
-    );
+    host.append(inspectorButton('Remove tooltip component', () => {
+      const updated = structuredClone(spec);
+      delete updated.props.tooltip;
+      return mutate({ kind: 'element.update', element: updated });
+    }));
   }
-  host.append(el('h3', 'Click behavior'));
-  host.append(
-    selectField(
-      'Details mode',
-      Object.entries(DISPLAY_MODES).map(([id, label]) => [id, label]),
-      mode,
-      value => updateProps(spec, { detailMode: value }),
-      'Expansion reveals text inside this card. Focus opens a larger popup. They are mutually exclusive.'
-    )
-  );
-  const present = visibleParts(
-    spec,
-    state.engine,
-    linked,
-    mode === 'expand' ? 'expanded' : 'focus'
-  );
-  if (mode !== 'none' && !present.length) {
-    host.append(
-      el(
-        'p',
-        'The ' +
-          (mode === 'expand' ? 'expand' : 'focus') +
-          ' affordance stays hidden until at least one eligible textbox is visible.',
-        'hint'
-      )
-    );
+  if (mode !== 'none') {
+    host.append(el('h3', 'Click behavior component'));
+    host.append(selectField('On card click', [
+      ['expand', 'Expand this card inline'],
+      ['focus', 'Open a large foreground popup']
+    ], mode, value => updateProps(spec, { detailMode: value }),
+    'Expansion reveals extra text only within this card; focused popup enlarges the card and optional rich details.'));
+    host.append(inspectorButton('Remove click behavior', () => updateProps(spec, { detailMode: 'none' })));
+    if (mode === 'expand' && !visibleParts(spec, state.engine, linked, 'expanded').length) {
+      host.append(el('p', 'Add an expanded textbox to provide content when this card is opened.', 'hint'));
+    }
   }
   host.append(el('h3', 'Contents · ordered components'));
   const note = el(

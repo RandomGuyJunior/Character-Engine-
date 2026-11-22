@@ -171,3 +171,23 @@
   .party-columns > .panel {padding: 14px;}
   .party-detail-heading {display: block;}
 }
+
+.party-action-dialog {
+  width: min(92vw, 460px);
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--glow);
+  border-radius: 14px;
+  box-shadow: 0 20px 80px #0008;
+  padding: 22px;
+}
+.party-action-dialog::backdrop {background: #080d0eb0;backdrop-filter: blur(4px);}
+.party-action-dialog form {display: grid;gap: 12px;}
+.party-action-dialog h2 {font: normal 25px Georgia, serif;margin: 0;}
+.party-action-dialog p {color: var(--muted);margin: 0;}
+.party-action-dialog label {display: grid;gap: 5px;}
+.party-action-dialog input {
+  color: var(--text); background: var(--canvas); border: 1px solid var(--border);
+  border-radius: 8px; padding: 10px;
+}
+.party-action-dialog .party-actions {justify-content: flex-end;}

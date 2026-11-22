@@ -129,31 +129,94 @@ Other game events, such as `turn_start`, may be triggered by a game-specific
 controller separately. Turn-start condition timing, skipped turns, player
 permissions and complex scheduling effects need further design.
 
-## Browser GM workspace
+## Account-backed Parties & Groups dashboard (local development)
 
-Run `npm run web` and open `/web/parties.html`. The prototype allows:
-- creating parties, assigning characters and choosing party/individual slots;
-- configuring any numeric or scalar property for the GM overview, with an
-  optional maximum field for progress bars;
-- attaching multiple parties, entering roll totals or using an existing
-  field, selecting high/low order and an optional tie-breaker;
-- assigning a party member to its initiative position each round;
-- completing turns and advancing the single explicit round clock.
+The authenticated [Parties page](../web/parties.html) replaces the retired
+hard-coded sample party and encounter browser UI. Run `npm run web`, sign in
+at the **Character Studio** main screen, and click **Parties & Groups**.
+The dashboard uses Character Studio's dark/light themes, responsive panels,
+warm bronze palette, serif headings and themed confirmations.
 
-It is a functional browser demonstration, **not** an authenticated
-multiplayer GM application. The demo uses in-memory example characters. It
-does not yet persist edits to a backend service, synchronize several browsers,
-or provide drag-and-drop visual sheet property authoring.
+### Friends, invitations and character rosters
+
+Under **Friends** in Character Studio, a player can find their shareable
+contact code (e.g. `AJ-1A2B-3C4D-5E6F`) and send requests by code or
+username. A code is a contact lookup identifier, **not** an authentication
+token; the recipient must accept the request.
+
+The **Parties** page lets a player create a named party with a description,
+invite accepted friends, and accept or decline party invitations. Party
+owners (GMs) can invite or remove members and delete a party; members can
+leave. Each participant may attach **their own characters** to the party,
+while a GM can remove roster entries. A roster entry references the existing
+account character ID rather than copying its Engine state. Deleting a
+character also clears its party references.
+
+Friend characters appear in a dedicated Character Studio sidebar section,
+grouped under each owner's username, subject to the owner's character-sharing
+settings. Friendship and party invitation are separate approvals. Joining a
+party **does not** grant implicit character Look/Play permission.
+
+The existing PartyRegistry, Encounter and EncounterRounds APIs above are
+unchanged; the authenticated dashboard currently manages group membership and
+character rosters. A multiplayer, account-persistent *Encounter rounds*
+controller remains separate future work; there are no more fake characters
+on the account parties page.
+
+### Server-owned party API
+
+Every party mutation uses a current `revision` and server-side membership
+checks. All endpoints require authentication and the local account service
+continues to bind to loopback.
+
+| Method and route | Permission | Function |
+| --- | --- | --- |
+| `GET /api/friends` | Signed-in | Contacts, requests, and own friend code |
+| `POST /api/friends/requests` | Signed-in | Request by username or code |
+| `GET /api/parties` | Signed-in | Owned/joined party and invitation summaries |
+| `POST /api/parties` | Signed-in | Create party |
+| `GET /api/parties/:id` | Party member | Read roster and membership |
+| `PATCH /api/parties/:id` | Owner | Rename/update description |
+| `DELETE /api/parties/:id` | Owner | Delete party |
+| `POST /api/parties/:id/invitations` | Owner | Invite accepted friend |
+| `POST /api/parties/:id/invitations/accept` | Invited user | Join party |
+| `POST /api/parties/:id/invitations/decline` | Invited user | Decline |
+| `DELETE /api/parties/:id/members/:userId` | Owner or self | Remove member and their roster entries |
+| `POST /api/parties/:id/characters` | Party member | Add one's own character |
+| `DELETE /api/parties/:id/characters/:characterId` | GM or character owner | Remove roster entry |
+
+Input and character ownership are verified against the current account
+database, not client-provided owner IDs. An outsider cannot list private party
+rosters or join without an accepted invitation. The integration suite covers
+friend-code requests, invitation approval, stale revisions, roster
+permissions, member removal and deletion cleanup.
+
+### Drag-and-drop and card appearance
+
+**Edit Mode** always allows visual UI cards to be dragged for ordering and
+nesting, regardless of the item's gameplay configuration. **Play Mode** uses
+opt-in draggable item and destination components, each linked to exactly one
+character property. A permitted gameplay drop moves the authoritative Engine
+property and nests the visual card; the server verifies component flags,
+UI admission rules and optional ContainerRuntime hierarchy restrictions.
+
+Progress-bar captions can be positioned **above, below, left, right or
+inside** a bar independently of current/maximum numeric values. A
+**transparent card shell** removes the parent border, background and shadow,
+leaving only individually styled child components.
 
 ## Scope and future hardening
 
 - Partially addressed: first-class party identity and overview configuration;
   normal and party-owned initiative; multiple parties per Encounter;
   deterministic explicit condition round ticks.
-- Not yet addressed: persistent cross-session character identity and access
-  control, concurrent GM decisions, full server-side party authorization,
-  schema migrations, browser E2E, robust round resume when an Encounter
-  operation is running, alternate initiative reroll/reorder policies, and
+- Implemented in the local account prototype: persistent user/character
+  records, server-checked party membership and friend permissions, invitation
+  acceptance, party roster ownership and UI visibility controls.
+- Not yet addressed: publicly hosted scalable accounts, a transactional
+  multi-process database, concurrent cross-browser GM Encounter decisions,
+  schema migrations, browser E2E accessibility testing, robust round resume
+  during running operations, alternate initiative reroll policies, and
   per-character turn-start/end condition clocks.
 - Current party/round documents are **separate snapshots** alongside
   Engine and Encounter session snapshots. The application is responsible

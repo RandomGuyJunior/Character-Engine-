@@ -14,6 +14,8 @@ import {
 import {
   PART_KINDS,
   PART_PLACEMENTS,
+  COMPONENT_DESCRIPTIONS,
+  BAR_LABEL_PLACEMENTS,
   DISPLAY_MODES,
   CONDITIONAL_OPERATORS,
   displayParts,
@@ -1598,30 +1600,23 @@ function renderDragControls(host, spec) {
   section.className = 'config-section';
   section.append(el('summary', 'Drag & drop'));
   const content = el('div', null, 'config-section-body');
-  content.append(
-    selectField(
-      'Drag this UI element',
-      [
-        ['true', 'Yes'],
-        ['false', 'No']
-      ],
-      String(props.draggable === true),
-      value => updateProps(spec, { draggable: value === 'true' }),
-      'Allows dragging this card in Edit Mode to reorder it, move it between containers, or move it to another tab.'
-    )
-  );
-  content.append(
-    selectField(
-      'Accept UI elements inside',
-      [
-        ['false', 'No'],
-        ['true', 'Yes']
-      ],
-      String(props.dropTargetEnabled === true),
-      value => updateProps(spec, { dropTargetEnabled: value === 'true' }),
-      'Turns this card into a UI drop container. This changes only sheet layout, not the character inventory.'
-    )
-  );
+  const role = props.draggable && props.dropTargetEnabled ? 'both'
+    : props.draggable ? 'item' : props.dropTargetEnabled ? 'container' : 'none';
+  content.append(selectField(
+    'Drag-and-drop role',
+    [
+      ['none', 'Disabled'],
+      ['item', 'Draggable item'],
+      ['container', 'Drop container'],
+      ['both', 'Item and container']
+    ],
+    role,
+    value => updateProps(spec, {
+      draggable: value === 'item' || value === 'both',
+      dropTargetEnabled: value === 'container' || value === 'both'
+    }),
+    'A draggable item can be moved in Edit Mode; a container accepts other cards inside it. Both roles may be combined.'
+  ));
   if (props.dropTargetEnabled) {
     appendErrorSafe(
       content,
@@ -1728,7 +1723,6 @@ function renderComposedInspector(host, spec) {
       'hint'
     )
   );
-  renderDragControls(host, spec);
   appendErrorSafe(host, 'Header title', spec.text ?? '', text => updateElement(spec, { text }), {
     help: 'Text displayed in the separate header, like the green book-title bar in your example. You may use linked variables.'
   });
@@ -1826,6 +1820,15 @@ function renderComposedInspector(host, spec) {
   );
   if (appearance.border !== false) {
     appearanceColor('Outer border color', 'borderColor', 'Border around the card.', '#374147');
+  }
+  if (appearance.border !== false) {
+    appendErrorSafe(host, 'Card border thickness (0–12 pixels)', String(appearance.borderWidth ?? 1), value => {
+      const width = Number(value);
+      if (!Number.isInteger(width) || width < 0 || width > 12) {
+        throw Error('Border thickness must be a whole number from 0 to 12');
+      }
+      return updateProps(spec, { appearance: { ...appearance, borderWidth: width } });
+    }, { type: 'number', help: 'Set an exact border thickness in pixels. Zero hides the line without changing other colors.' });
   }
   host.append(el('h3', 'Card placement'));
   const columns = state.presentation.tabs.get(state.tab)?.columns ?? 2;

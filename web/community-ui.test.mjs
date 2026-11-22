@@ -10,6 +10,8 @@ class FakeNode{
     this.classList={toggle(){},add(){},remove(){}};
   }
   append(...children){this.children.push(...children);}
+  prepend(...children){this.children.unshift(...children);}
+  setAttribute(name,value){(this.attributes??={})[name]=value;}
   replaceChildren(...children){this.children=[...children];}
   addEventListener(name,fn){this.handlers.set(name,fn);}
   showModal(){this.open=true;}

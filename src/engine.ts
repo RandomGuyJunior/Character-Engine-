@@ -18,7 +18,7 @@ import {
   checkType,
   matches
 } from './engine-utils.js';
-import { Library } from './library.js';
+import { Library, normalizeLibraryTags } from './library.js';
 import { MergeRuntime } from './merging.js';
 import type {
   MergeGroupDefinition,
@@ -2151,6 +2151,20 @@ export class Engine {
     if (this.#choicesStore.has(choice.id)) {
       throw Error(`Duplicate choice ${choice.id}`);
     }
+    if (choice.tags !== undefined) {
+      normalizeLibraryTags(choice.tags);
+    }
+    if (
+      choice.offerCount !== undefined &&
+      (!Number.isSafeInteger(choice.offerCount) ||
+        choice.offerCount < 1 ||
+        choice.offerCount > 10000 ||
+        choice.offerCount < (choice.count ?? 1))
+    ) {
+      throw Error(
+        'Choice offer count must be a positive integer at least as large as the selection count'
+      );
+    }
     this.#choicesStore.set(choice.id, structuredClone(choice));
     this.recordUndo(() => this.#choicesStore.delete(choice.id));
   }
@@ -2159,10 +2173,19 @@ export class Engine {
     if (!choice) {
       throw Error(`Unknown choice ${id}`);
     }
+    // Tag-only choices begin with an indexed candidate set rather than
+    // scanning and cloning every stored definition or its property subtree.
+    const taggedIds = choice.tags?.length ? this.library.idsByTags(choice.tags) : undefined;
+    const pool = choice.options ?? taggedIds ?? this.library.ids();
+    // Explicit option order is an authoring contract; preserve it when
+    // combining a whitelist with tag and metadata restrictions.
+    const tagged = choice.options && taggedIds ? new Set(taggedIds) : undefined;
     const eligible = choice.eligibility
       ? new Set(this.library.select(choice.eligibility))
       : undefined;
-    return (choice.options ?? this.library.ids()).filter(id => !eligible || eligible.has(id));
+    return pool
+      .filter(id => (!tagged || tagged.has(id)) && (!eligible || eligible.has(id)))
+      .slice(0, choice.offerCount ?? Infinity);
   }
   choose(
     choiceId: string,

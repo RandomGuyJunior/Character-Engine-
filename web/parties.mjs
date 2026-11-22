@@ -1,504 +1,331 @@
-import { Engine } from '../dist/src/engine.js';
-import { Encounter } from '../dist/src/encounter.js';
-import { PartyRegistry } from '../dist/src/parties.js';
-import { EncounterRounds } from '../dist/src/rounds.js';
+/**
+ * Authenticated Party dashboard. The server owns every party, invitation,
+ * membership and character reference. This page never fabricates demo heroes.
+ */
 const $ = id => document.getElementById(id);
-const characterData = [
-  ['theodore', 'Theodore Vale', 26, 30, 13, 15],
-  ['mira', 'Mira', 18, 25, 11, 18],
-  ['goblin', 'Goblin Warrior', 14, 20, 9, 13],
-  ['scout', 'Goblin Scout', 12, 16, 16, 14],
-  ['sentinel', 'Sentinel', 22, 22, 8, 12]
-];
-const engines = new Map(),
-  names = new Map();
-for (const [id, label, hp, maxHp, initiative, deftness] of characterData) {
-  const engine = new Engine();
-  engine.add({
-    id: 'stats',
-    fields: {
-      hp: { type: 'number', value: hp },
-      maxHp: { type: 'number', value: maxHp },
-      initiative: { type: 'number', value: initiative },
-      deftness: { type: 'number', value: deftness }
-    }
-  });
-  engine.registerCondition({
-    id: 'slow',
-    contributions: [],
-    duration: { event: 'round', ticks: 3 },
-    reapply: 'refresh'
-  });
-  engines.set(id, engine);
-  names.set(id, label);
-}
-const resolve = id => {
-  const engine = engines.get(id);
-  if (!engine) {
-    throw Error('Character not found ' + id);
-  }
-  return engine;
+const state = {
+  user: null,
+  parties: [],
+  invitations: [],
+  friends: [],
+  characters: [],
+  activeId: new URLSearchParams(location.search).get('party'),
+  active: null,
+  theme: 'dark'
 };
-const parties = new PartyRegistry();
-const health = [{ id: 'health', label: 'HP', path: 'stats.hp', maximumPath: 'stats.maxHp' }];
-parties.create({
-  id: 'heroes',
-  name: 'The Party',
-  initiative: 'party',
-  members: ['theodore', 'mira'],
-  overview: health
-});
-parties.create({
-  id: 'monsters',
-  name: 'Monsters',
-  initiative: 'individual',
-  members: ['goblin', 'scout'],
-  overview: health
-});
-let selected = 'heroes',
-  encounter = null,
-  rounds = null,
-  nextParty = 1,
-  nextField = 1;
-// Only re-render the selected party's overview when one of its members changes.
-for (const [id, engine] of engines) {
-  engine.subscribeChanges(() => {
-    if (selected && parties.get(selected)?.members.includes(id)) {
-      renderOverview();
-    }
-  });
+
+function node(tag, text, className) {
+  const element = document.createElement(tag);
+  if (text !== undefined) element.textContent = String(text);
+  if (className) element.className = className;
+  return element;
 }
-const included = new Set(['heroes', 'monsters']),
-  rollScores = new Map(characterData.map(([id, , , , initiative]) => [id, Number(initiative)]));
-const status = (message, error = false) => {
-  $('status').textContent = message;
-  $('status').classList.toggle('error', error);
-};
-const button = (text, handler, disabled = false) => {
-  const b = document.createElement('button');
-  b.type = 'button';
-  b.textContent = text;
-  b.disabled = disabled;
-  b.addEventListener('click', () => {
+function message(text, isError = false) {
+  const status = $('party-status');
+  status.hidden = !text;
+  status.textContent = text || '';
+  status.classList.toggle('error', isError);
+}
+function handle(action) {
+  return async event => {
     try {
-      handler();
+      await action(event);
     } catch (error) {
-      status(String(error), true);
-    }
-  });
-  return b;
-};
-function renderParties() {
-  const list = $('party-list');
-  list.replaceChildren();
-  for (const party of parties.list()) {
-    const b = button(party.name + ' · ' + party.members.length, () => {
-      selected = party.id;
-      render();
-    });
-    b.className = 'party-row' + (party.id === selected ? ' active' : '');
-    list.append(b);
-  }
-  const available = $('available');
-  available.replaceChildren();
-  if (!selected) {
-    return;
-  }
-  const current = parties.require(selected);
-  for (const [id, label] of names) {
-    const row = document.createElement('div');
-    row.className = 'row';
-    row.style.margin = '6px 0';
-    const title = document.createElement('span');
-    title.textContent = label;
-    title.style.flex = '1';
-    row.append(
-      title,
-      button(
-        current.members.includes(id) ? 'Remove' : 'Add',
-        () => {
-          if (current.members.includes(id)) {
-            parties.removeMember(selected, id);
-          } else {
-            parties.addMember(selected, id);
-          }
-          render();
-        },
-        !!rounds
-      )
-    );
-    available.append(row);
-  }
-  const targets = $('encounter-parties');
-  targets.replaceChildren();
-  for (const party of parties.list()) {
-    const label = document.createElement('label');
-    label.className = 'row';
-    const check = document.createElement('input');
-    check.type = 'checkbox';
-    check.checked = included.has(party.id);
-    check.disabled = !!rounds;
-    check.addEventListener('change', () => {
-      if (check.checked) {
-        included.add(party.id);
-      } else {
-        included.delete(party.id);
+      message(error.message ?? String(error), true);
+      if (/revision changed|refresh|reload/i.test(String(error.message))) {
+        await refresh().catch(() => {});
       }
-      renderRolls();
-    });
-    label.append(
-      check,
-      document.createTextNode(' ' + party.name + ' (' + party.members.length + ')')
-    );
-    targets.append(label);
-  }
+    }
+  };
 }
-function renderOverview() {
-  const party = selected ? parties.require(selected) : undefined;
-  $('selected-info').textContent = party
-    ? party.name + ' · ' + party.members.length + ' members'
-    : 'Select a party';
-  $('initiative-mode').disabled = !party || !!rounds;
-  $('initiative-mode').value = party?.initiative ?? 'party';
-  const fields = $('overview-fields');
-  fields.replaceChildren();
-  if (!party) {
+function control(text, action, className) {
+  const button = node('button', text, className);
+  button.type = 'button';
+  button.addEventListener('click', handle(action));
+  return button;
+}
+function link(text, href) {
+  const anchor = node('a', text, 'party-link-button');
+  anchor.href = href;
+  return anchor;
+}
+function caption(text) {
+  return node('p', text, 'hint');
+}
+function section(title, description) {
+  const wrapper = node('section', undefined, 'party-block');
+  wrapper.append(node('h3', title));
+  if (description) wrapper.append(caption(description));
+  return wrapper;
+}
+function row(host, name, description, actions) {
+  const wrapper = node('div', undefined, 'party-person');
+  const label = node('div');
+  label.append(node('strong', name));
+  if (description) label.append(node('small', description));
+  wrapper.append(label);
+  if (actions.length) {
+    const controls = node('div', undefined, 'party-actions');
+    controls.append(...actions);
+    wrapper.append(controls);
+  }
+  host.append(wrapper);
+}
+function labeledSelect(label, choices) {
+  const box = node('label', label);
+  const select = node('select');
+  for (const [value, title] of choices) {
+    const option = node('option', title);
+    option.value = value;
+    select.append(option);
+  }
+  box.append(select);
+  return {box, select};
+}
+async function api(path, method = 'GET', body) {
+  const response = await fetch('/api/' + path, {
+    method,
+    headers: body === undefined ? {} : {'content-type': 'application/json'},
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+  const data = await response.json();
+  if (!response.ok) {
+    throw Error(data.error ?? 'Party request failed');
+  }
+  return data;
+}
+function setTheme(theme) {
+  state.theme = theme;
+  document.body.dataset.theme = theme;
+  $('party-theme').textContent = theme === 'dark' ? '☼ Light' : '☾ Dark';
+  try { localStorage.setItem('ajourney-theme', theme); } catch {}
+}
+function renderInvitations() {
+  const host = $('party-invitations');
+  host.replaceChildren();
+  if (!state.invitations.length) {
+    host.append(caption('No invitations waiting.'));
     return;
   }
-  for (const field of party.overview) {
-    const row = document.createElement('div');
-    row.className = 'field-row';
-    const label = document.createElement('strong');
-    label.textContent = field.label;
-    const path = document.createElement('small');
-    path.textContent = field.path;
-    const maximum = document.createElement('small');
-    maximum.textContent = field.maximumPath ?? '—';
-    row.append(
-      label,
-      path,
-      maximum,
-      button('×', () => {
-        parties.setOverview(
-          selected,
-          parties.require(selected).overview.filter(x => x.id !== field.id)
-        );
-        render();
-      })
-    );
-    fields.append(row);
-  }
-  const host = $('member-overview');
-  host.replaceChildren();
-  for (const member of parties.overview(selected, resolve)) {
-    const card = document.createElement('div');
-    card.className = 'member';
-    const heading = document.createElement('strong');
-    heading.textContent = names.get(member.id) ?? member.id;
-    card.append(heading);
-    for (const field of party.overview) {
-      const value = member.values[field.id];
-      const line = document.createElement('div');
-      line.className = 'row';
-      const title = document.createElement('span');
-      title.textContent = field.label + ':';
-      const number = document.createElement('span');
-      number.textContent =
-        String(value.value ?? '—') + (value.maximum === undefined ? '' : ' / ' + value.maximum);
-      line.append(title, number);
-      card.append(line);
-      if (
-        typeof value.value === 'number' &&
-        typeof value.maximum === 'number' &&
-        value.maximum > 0
-      ) {
-        const track = document.createElement('div');
-        track.className = 'meter';
-        const fill = document.createElement('span');
-        fill.style.width = Math.max(0, Math.min(100, (100 * value.value) / value.maximum)) + '%';
-        track.append(fill);
-        card.append(track);
-      }
+  for (const invite of state.invitations) {
+    const card = node('div', undefined, 'party-invite');
+    const label = node('div');
+    label.append(node('strong', invite.name));
+    label.append(node('small', 'Invited by ' + invite.owner));
+    const actions = node('div', undefined, 'party-actions');
+    for (const [verb, action] of [['Accept', 'accept'], ['Decline', 'decline']]) {
+      actions.append(control(verb, async () => {
+        const answer = await api('parties/' + encodeURIComponent(invite.id) +
+          '/invitations/' + action, 'POST', {revision: invite.revision});
+        if (action === 'accept') state.activeId = answer.party.id;
+        await refresh();
+        message(action === 'accept' ? 'You joined ' + invite.name : 'Invitation declined');
+      }, verb === 'Accept' ? 'primary' : ''));
     }
+    card.append(label, actions);
     host.append(card);
   }
 }
-function renderRolls() {
-  const host = $('rolls');
+function renderList() {
+  const host = $('party-list');
   host.replaceChildren();
-  if ($('score-source').value !== 'provided') {
-    host.hidden = true;
+  for (const party of state.parties) {
+    const b = control(party.name, async () => {
+      state.activeId = party.id;
+      await loadActive();
+    }, 'party-entry' + (party.id === state.activeId ? ' selected' : ''));
+    b.append(node('small', party.memberCount + ' members · ' + party.characterCount +
+      ' characters · ' + (party.role === 'owner' ? 'GM' : 'Member')));
+    host.append(b);
+  }
+  if (!state.parties.length) host.append(caption('You have not joined any parties yet.'));
+}
+async function change(path, method, extra = {}) {
+  if (!state.active) return;
+  const id = state.active.id;
+  await api('parties/' + encodeURIComponent(id) + path, method, {
+    revision: state.active.revision, ...extra
+  });
+  await refresh();
+}
+function renderDetail() {
+  const host = $('party-detail');
+  host.replaceChildren();
+  const party = state.active;
+  if (!party) {
+    const empty = node('div', undefined, 'party-empty');
+    empty.append(node('span', '✧', 'party-ornament'));
+    empty.append(node('h2', 'Your next adventure'));
+    empty.append(caption('Choose a party or create a new one to invite your friends.'));
+    host.append(empty);
     return;
   }
-  host.hidden = false;
-  const actors = new Set();
-  for (const id of included) {
-    for (const actor of parties.get(id)?.members ?? []) {
-      actors.add(actor);
-    }
+  const owner = party.role === 'owner';
+  const heading = node('div', undefined, 'party-detail-heading');
+  const title = node('div');
+  title.append(node('span', 'PARTY · ' + (owner ? 'GAME MASTER' : 'MEMBER'), 'eyebrow'));
+  title.append(node('h2', party.name));
+  title.append(caption(party.description || 'A shared adventure.'));
+  title.append(node('span', 'Created by ' + party.owner + ' · ' + party.memberCount +
+    ' members', 'party-badge'));
+  heading.append(title);
+  const buttons = node('div', undefined, 'party-actions');
+  if (owner) {
+    buttons.append(control('Rename party', async () => {
+      const name = prompt('Party name', party.name);
+      if (!name || name.trim() === party.name) return;
+      await change('', 'PATCH', {name: name.trim()});
+      message('Party renamed');
+    }));
+    buttons.append(control('Delete party', async () => {
+      if (!confirm('Delete ' + party.name + ' and remove all invitations?')) return;
+      await change('', 'DELETE');
+      state.activeId = null;
+      state.active = null;
+      await refresh();
+      message('Party deleted');
+    }, 'danger'));
+  } else {
+    buttons.append(control('Leave party', async () => {
+      if (!confirm('Leave ' + party.name + '? Your characters will leave too.')) return;
+      await change('/members/' + encodeURIComponent(state.user.id), 'DELETE');
+      state.activeId = null;
+      state.active = null;
+      await refresh();
+      message('You left the party');
+    }, 'danger'));
   }
-  for (const id of actors) {
-    const label = document.createElement('label');
-    label.textContent = 'Initiative roll · ' + names.get(id);
-    const input = document.createElement('input');
-    input.type = 'number';
-    input.step = 'any';
-    input.value = rollScores.get(id) ?? 0;
-    input.disabled = !!rounds;
-    input.addEventListener('change', () => rollScores.set(id, Number(input.value)));
-    host.append(label, input);
+  heading.append(buttons);
+  host.append(heading);
+  const columns = node('div', undefined, 'party-grid');
+  const members = section('Party members',
+    'Each player controls their own characters. Membership does not grant automatic Look or Play access.');
+  for (const member of party.members) {
+    const remove = owner && member.id !== party.ownerId
+      ? [control('Remove', async () => {
+        if (!confirm('Remove ' + member.username + ' from this party?')) return;
+        await change('/members/' + encodeURIComponent(member.id), 'DELETE');
+        message('Party member removed');
+      }, 'danger')]
+      : [];
+    row(members, member.username, member.id === party.ownerId ? 'Game master' : 'Player', remove);
   }
-}
-function renderConditions() {
-  const select = $('condition-target');
-  const selected = select.value;
-  select.replaceChildren();
-  const actorIds = rounds ? [...new Set(rounds.turns().map(slot => slot.rolledBy))] : [];
-  for (const id of actorIds) {
-    const option = document.createElement('option');
-    option.value = id;
-    option.textContent = names.get(id) ?? id;
-    option.selected = id === selected;
-    select.append(option);
-  }
-  select.disabled = !rounds;
-  $('apply-slow').disabled = !rounds;
-  const active = [];
-  for (const id of actorIds) {
-    const remaining = resolve(id).merging.getCondition('slow-demo-' + id)?.remaining;
-    if (remaining !== undefined) {
-      active.push(
-        (names.get(id) ?? id) +
-          ': Slow (' +
-          remaining +
-          ' round' +
-          (remaining === 1 ? '' : 's') +
-          ')'
-      );
-    }
-  }
-  $('condition-status').textContent = active.length
-    ? active.join(' · ')
-    : 'No active demonstration conditions.';
-}
-function renderTurns() {
-  $('round-number').textContent = rounds?.round || '—';
-  const list = $('turns');
-  list.replaceChildren();
-  $('next-round').disabled = !rounds || !!rounds.currentTurn();
-  $('complete-turn').disabled = !rounds || !rounds.currentTurn();
-  renderConditions();
-  if (!rounds) {
-    return;
-  }
-  const current = rounds.currentTurn();
-  for (const slot of rounds.turns()) {
-    const box = document.createElement('div');
-    box.className =
-      'slot' + (current?.id === slot.id ? ' current' : '') + (slot.completed ? ' done' : '');
-    const row = document.createElement('div');
-    row.className = 'row';
-    const title = document.createElement('strong');
-    title.textContent = '#' + slot.order + ' · ' + slot.score;
-    const owner = document.createElement('span');
-    owner.textContent =
-      slot.owner.kind === 'party'
-        ? (parties.get(slot.owner.id)?.name ?? slot.owner.id) + ' slot'
-        : (names.get(slot.owner.id) ?? slot.owner.id);
-    row.append(title, owner);
-    box.append(row);
-    const info = document.createElement('small');
-    info.textContent = slot.completed
-      ? 'Completed'
-      : slot.assigned
-        ? 'Acting: ' + (names.get(slot.assigned) ?? slot.assigned)
-        : 'Unassigned party slot';
-    box.append(info);
-    if (current?.id === slot.id && slot.owner.kind === 'party') {
-      const select = document.createElement('select');
-      const placeholder = document.createElement('option');
-      placeholder.textContent = 'Choose this round’s actor';
-      placeholder.value = '';
-      select.append(placeholder);
-      const already = new Set(
-        rounds
-          .turns()
-          .filter(s => s.id !== slot.id)
-          .map(s => s.assigned)
-          .filter(Boolean)
-      );
-      for (const id of parties.require(slot.owner.id).members) {
-        if (already.has(id)) {
-          continue;
-        }
-        const option = document.createElement('option');
-        option.value = id;
-        option.textContent = names.get(id) ?? id;
-        option.selected = slot.assigned === id;
-        select.append(option);
+  if (owner) {
+    const available = state.friends.filter(friend =>
+      !party.members.some(member => member.id === friend.id) &&
+      !party.pendingInvitations.some(invitation => invitation.id === friend.id));
+    const {box, select} = labeledSelect('Invite an accepted friend',
+      available.map(friend => [friend.username, friend.username]));
+    members.append(box);
+    const invite = control('Send party invitation', async () => {
+      if (!select.value) throw Error('Choose a friend to invite');
+      await change('/invitations', 'POST', {username: select.value});
+      message('Party invitation sent');
+    }, 'primary');
+    invite.disabled = !available.length;
+    members.append(invite);
+    if (!available.length) members.append(caption('Add friends in Character Studio to invite them.'));
+    if (party.pendingInvitations.length) {
+      members.append(node('h3', 'Invitations pending'));
+      for (const invitation of party.pendingInvitations) {
+        members.append(caption('Waiting for ' + invitation.username));
       }
-      select.addEventListener('change', () => {
-        if (!select.value) {
-          return;
-        }
-        try {
-          rounds.assign(select.value);
-          renderTurns();
-          status('Assigned ' + names.get(select.value));
-        } catch (error) {
-          status(String(error), true);
-        }
-      });
-      box.append(select);
     }
-    list.append(box);
   }
-}
-function render() {
-  renderParties();
-  renderOverview();
-  renderRolls();
-  renderTurns();
-  const locked = !!rounds;
-  for (const id of [
-    'create-party',
-    'party-name',
-    'start',
-    'score-source',
-    'initiative-field',
-    'order',
-    'tiebreak',
-    'encounter-name'
-  ]) {
-    $(id).disabled = locked;
-  }
-}
-$('create-party').addEventListener('click', () => {
-  try {
-    const title = $('party-name').value.trim();
-    if (!title) {
-      throw Error('Enter a party name');
+  columns.append(members);
+  const characters = section('Characters in this party',
+    'Members add their own characters. You can open a shared character sheet when its owner allows Look or Play.');
+  for (const character of party.characters) {
+    const actions = [link('Open sheet', '/?character=' + encodeURIComponent(character.id))];
+    if (owner || character.ownerId === state.user.id) {
+      actions.push(control('Remove', async () => {
+        await change('/characters/' + encodeURIComponent(character.id), 'DELETE');
+        message('Character removed from the party');
+      }));
     }
-    let id;
-    do {
-      id = 'party_' + nextParty++;
-    } while (parties.get(id));
-    parties.create({ id, name: title, initiative: 'party', members: [], overview: health });
-    selected = id;
-    included.add(id);
-    $('party-name').value = '';
-    render();
-  } catch (error) {
-    status(String(error), true);
+    row(characters, character.name, 'Played by ' + character.owner, actions);
   }
-});
-$('initiative-mode').addEventListener('change', () => {
-  if (!selected || rounds) {
-    return;
-  }
-  try {
-    parties.setInitiative(selected, $('initiative-mode').value);
-    render();
-  } catch (error) {
-    status(String(error), true);
-  }
-});
-$('add-overview').addEventListener('click', () => {
+  const selectable = state.characters.filter(character =>
+    !party.characters.some(existing => existing.id === character.id));
+  const {box, select} = labeledSelect('Add one of your characters',
+    selectable.map(character => [character.id, character.name]));
+  characters.append(box);
+  const add = control('+ Add character to party', async () => {
+    if (!select.value) throw Error('Choose your character');
+    await change('/characters', 'POST', {characterId: select.value});
+    message('Character added to the party');
+  }, 'primary');
+  add.disabled = !selectable.length;
+  characters.append(add);
+  if (!selectable.length) characters.append(caption('All your available characters are already in this party.'));
+  columns.append(characters);
+  host.append(columns);
+}
+async function loadActive() {
+  const selected=state.activeId;
   if (!selected) {
-    return;
-  }
-  try {
-    const label = $('overview-label').value.trim(),
-      path = $('overview-path').value.trim(),
-      maximumPath = $('overview-max').value.trim();
-    const next = {
-      id: 'field_' + nextField++,
-      label,
-      path,
-      ...(maximumPath ? { maximumPath } : {})
-    };
-    parties.setOverview(selected, [...parties.require(selected).overview, next]);
-    $('overview-label').value = '';
-    $('overview-path').value = '';
-    $('overview-max').value = '';
-    render();
-  } catch (error) {
-    status(String(error), true);
-  }
-});
-$('score-source').addEventListener('change', renderRolls);
-$('start').addEventListener('click', () => {
-  try {
-    const name = $('encounter-name').value.trim();
-    if (!name) {
-      throw Error('Encounter name is required');
+    state.active=null;
+  } else {
+    try {
+      const result=await api('parties/' + encodeURIComponent(selected));
+      if (state.activeId !== selected) return;
+      state.active=result.party;
+    } catch {
+      state.activeId=null;
+      state.active=null;
     }
-    const active = parties.list().filter(p => included.has(p.id));
-    if (!active.length) {
-      throw Error('Select a party to attach');
-    }
-    const target = new Encounter(name),
-      session = new EncounterRounds(target);
-    for (const party of active) {
-      session.attachParty(party, resolve);
-    }
-    const field = $('initiative-field').value.trim();
-    const source =
-      $('score-source').value === 'provided'
-        ? { kind: 'provided' }
-        : { kind: 'field', path: field };
-    const tie = $('tiebreak').value.trim();
-    const initiative = {
-      source,
-      order: $('order').value,
-      ...(tie ? { ties: [{ path: tie, order: 'highest' }] } : {})
-    };
-    session.start(initiative, Object.fromEntries(rollScores));
-    encounter = target;
-    rounds = session;
-    status('Encounter started: all initiative slots are ready.');
-    render();
-  } catch (error) {
-    status(String(error), true);
   }
+  renderList();
+  renderDetail();
+}
+async function refresh() {
+  const [partyData, friendData, characters] = await Promise.all([
+    api('parties'), api('friends'), api('characters')
+  ]);
+  state.parties=partyData.parties;
+  state.invitations=partyData.invitations;
+  state.friends=friendData.friends;
+  state.characters=characters.characters;
+  if (!state.parties.some(p=>p.id===state.activeId)) {
+    state.activeId=state.parties[0]?.id??null;
+  }
+  renderInvitations();
+  await loadActive();
+}
+$('party-create-form').addEventListener('submit',handle(async event=>{
+  event.preventDefault();
+  const name=$('party-name').value.trim();
+  if (!name) throw Error('Enter a party name');
+  const created=await api('parties','POST',{
+    name,description:$('party-description').value
+  });
+  state.activeId=created.party.id;
+  $('party-name').value='';
+  $('party-description').value='';
+  await refresh();
+  message('Party created. Invite friends to join.');
+}));
+$('refresh-parties').addEventListener('click',handle(async()=>{
+  await refresh();message('Parties refreshed');
+}));
+$('party-theme').addEventListener('click',()=>{
+  setTheme(state.theme==='dark'?'light':'dark');
 });
-$('complete-turn').addEventListener('click', () => {
+async function start() {
   try {
-    const slot = rounds.completeTurn();
-    status((names.get(slot.assigned) ?? slot.assigned) + ' finished turn ' + slot.order);
-    renderTurns();
-  } catch (error) {
-    status(String(error), true);
-  }
-});
-$('apply-slow').addEventListener('click', () => {
+    setTheme(localStorage.getItem('ajourney-theme')==='light'?'light':'dark');
+  } catch {setTheme('dark');}
   try {
-    if (!rounds) {
-      throw Error('Start an encounter first');
-    }
-    const actor = $('condition-target').value;
-    if (!actor) {
-      throw Error('Choose a character');
-    }
-    resolve(actor).applyCondition({
-      id: 'slow-demo-' + actor,
-      definition: 'slow',
-      source: 'gm-demo'
-    });
-    renderConditions();
-    status('Applied Slow to ' + (names.get(actor) ?? actor) + ' for 3 encounter rounds.');
+    const session=await api('session');
+    state.user=session.user;
+    $('party-sign-in').hidden=true;
+    $('party-app').hidden=false;
+    await refresh();
   } catch (error) {
-    status(String(error), true);
+    state.user=null;
+    $('party-app').hidden=true;
+    $('party-sign-in').hidden=false;
+    message('Sign in from the main Ajourney screen to manage parties.');
   }
-});
-$('next-round').addEventListener('click', () => {
-  try {
-    const number = rounds.nextRound();
-    status('Round ' + number + ' begins; all participants’ round conditions ticked once.');
-    renderTurns();
-    renderOverview();
-  } catch (error) {
-    status(String(error), true);
-  }
-});
-render();
+}
+start();

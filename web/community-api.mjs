@@ -182,7 +182,6 @@ export function createCommunityApi({load,save,queue,fromBody,json,error}) {
     templateSheet.id='sheet_'+id;
     const presentation=new Presentation(engine,templateSheet,{id:'studio',tokens:{}});
     const sheet=presentation.exportLayout();
-    presentation.dispose();
     const initial = {
       id,name,revision:1,game:engine.exportGame(),sheet,
       ...(library.template.containerConfig
@@ -194,7 +193,9 @@ export function createCommunityApi({load,save,queue,fromBody,json,error}) {
     // their automatic starting content on character creation, not only after
     // the player's first manual edit.
     const configured = applyAutomaticConditions(db, initial, engine, presentation);
-    return {...configured,game:engine.exportGame(),sheet:presentation.exportLayout()};
+    const ready={...configured,game:engine.exportGame(),sheet:presentation.exportLayout()};
+    presentation.dispose();
+    return ready;
   }
   async function handle(req,res,pathname,user,db){
     // Public and link-only readers are intentionally handled before the login gate.

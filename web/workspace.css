@@ -481,6 +481,12 @@ a:hover {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
   align-content: start;
+  align-items: start;
+}
+/* A card may expand without stretching its neighboring grid card. */
+.sheet-elements > .sheet-card,
+.nested-cards > .sheet-card {
+  align-self: start;
 }
 .sheet-card {
   padding: 17px;
@@ -1461,4 +1467,55 @@ body[data-theme='light'] .composed-part.is-bar .meter span {
   .dialog-form-fields .config-field.wide {
     grid-column: auto;
   }
+}
+
+/* Flexible meter captions: center overlay, or exact value outside either end. */
+.meter-layout {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.meter-layout .meter {
+  flex: 1;
+  min-width: 20px;
+}
+.meter-external-value {
+  flex: none;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Component picker: native radio cards with a short explanation per option. */
+.component-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 9px;
+  max-height: min(55vh, 520px);
+  overflow: auto;
+  padding: 4px;
+}
+.component-choice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 9px;
+  align-items: start;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel2);
+  cursor: pointer;
+}
+.component-choice:hover,
+.component-choice:focus-within,
+.component-choice:has(input:checked) {
+  border-color: var(--accent);
+}
+.component-choice input {
+  grid-row: span 2;
+  margin-top: 3px;
+}
+.component-choice small {
+  color: var(--muted);
+  line-height: 1.45;
 }

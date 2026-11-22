@@ -1,3 +1,39 @@
+## Component editor fixes — November 2026
+
+The composable card editor now provides a single **Add component** button.
+It opens a chooser describing every available component. Text, icon, button and
+HP bar parts are independent; tooltip, drag/drop, and click behavior are
+optional components rather than mandatory settings scattered across the
+inspector.
+
+**Drag and drop is opt-in.** A card can be a draggable item, a drop container,
+both, or neither; existing saved flags continue to use the same
+`draggable`/`dropTargetEnabled` fields. Keyboard-accessible move controls
+remain available independently of dragging. The container admission rule and
+accepted UI type filters are unchanged.
+
+**Click behavior** can be inline expansion or a focused foreground popup.
+A focused popup can reuse the card's visible content with no separate focused
+textbox. In the sheet grid, expanding one card no longer visually stretches
+the neighboring card; each card maintains its own independent expansion state.
+An entirely empty, headerless card stays hidden.
+
+**Card appearance** supports border thickness from 0 to 12 pixels. An HP bar
+can show the current value, the maximum value, both, or neither, with text
+inside, to the left or right, or below the bar. The existing
+`barTextInside` boolean remains supported for older saved cards. Values are
+still screen-reader accessible when the visual label is disabled.
+
+**Property authoring** explicitly offers List and Dictionary. These are JSON
+arrays and objects under the same underlying typed `json` Engine field, not
+new runtime data types or a change to existing persistence. Authoring validates
+their JSON shape.
+
+User-owned game libraries, shared content catalogs, choice workflows, public
+and link-only browsing, and friend/play permissions require separate
+account/persistence and authorization changes; they are **not implemented by
+the component-editor updates**.
+
 ## Authoring improvements — safe formula language, bar overlays, and drag/drop
 
 These additions extend the existing v0.25 Character Studio without changing the

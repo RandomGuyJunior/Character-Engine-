@@ -208,7 +208,9 @@ export function createStudioControls({ $, state, fieldSuggestions, hexColor }) {
           radio.name = spec.key + '-option';
           radio.value = value;
           radio.checked = value === control.value;
-          radio.addEventListener('change', () => { control.value = value; });
+          radio.addEventListener('change', () => {
+            control.value = value;
+          });
           item.append(radio, el('strong', title), el('small', description ?? ''));
           choices.append(item);
         }

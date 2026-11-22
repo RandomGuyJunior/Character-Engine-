@@ -86,38 +86,61 @@ test('Studio control construction retains native event semantics without Engine 
 test('component selection popup displays native radio cards and submits selected option', async () => {
   const previousDocument = globalThis.document;
   const nodes = new Map();
-  for (const id of ['toast','editor-dialog','editor-form','editor-dialog-fields',
-    'editor-dialog-title','editor-dialog-description','editor-submit','editor-cancel']) {
-    nodes.set(id,new FakeElement(id));
+  for (const id of [
+    'toast',
+    'editor-dialog',
+    'editor-form',
+    'editor-dialog-fields',
+    'editor-dialog-title',
+    'editor-dialog-description',
+    'editor-submit',
+    'editor-cancel'
+  ]) {
+    nodes.set(id, new FakeElement(id));
   }
-  nodes.get('editor-dialog').showModal=()=>{nodes.get('editor-dialog').open=true;};
-  nodes.get('editor-dialog').close=()=>{nodes.get('editor-dialog').open=false;};
-  FakeElement.prototype.focus=function(){};
-  globalThis.document={createElement: tag=>new FakeElement(tag)};
+  nodes.get('editor-dialog').showModal = () => {
+    nodes.get('editor-dialog').open = true;
+  };
+  nodes.get('editor-dialog').close = () => {
+    nodes.get('editor-dialog').open = false;
+  };
+  FakeElement.prototype.focus = function () {};
+  globalThis.document = { createElement: tag => new FakeElement(tag) };
   try {
-    const controls=createStudioControls({
-      $: id=>nodes.get(id), state:{engine:null,formulaIndex:{search:()=>[]}},
-      fieldSuggestions:()=>[],hexColor:()=>''
+    const controls = createStudioControls({
+      $: id => nodes.get(id),
+      state: { engine: null, formulaIndex: { search: () => [] } },
+      fieldSuggestions: () => [],
+      hexColor: () => ''
     });
     let selected;
     controls.editDialog({
-      title:'Choose component',fields:[{
-        key:'choice',label:'Component',type:'choice-list',
-        options:[['text','Text','Displays ordinary or rich text'],
-          ['tooltip','Tooltip','Shows information on hover or focus']]
-      }],
-      onSave:async ({choice})=>{selected=choice;}
+      title: 'Choose component',
+      fields: [
+        {
+          key: 'choice',
+          label: 'Component',
+          type: 'choice-list',
+          options: [
+            ['text', 'Text', 'Displays ordinary or rich text'],
+            ['tooltip', 'Tooltip', 'Shows information on hover or focus']
+          ]
+        }
+      ],
+      onSave: async ({ choice }) => {
+        selected = choice;
+      }
     });
-    const host=nodes.get('editor-dialog-fields');
-    const options=host.children[0].children[1].children;
-    assert.equal(options.length,2);
-    assert.match(options[1].children[2].textContent,/hover or focus/);
-    const secondRadio=options[1].children[0];
+    const host = nodes.get('editor-dialog-fields');
+    const options = host.children[0].children[1].children;
+    assert.equal(options.length, 2);
+    assert.match(options[1].children[2].textContent, /hover or focus/);
+    const secondRadio = options[1].children[0];
     secondRadio.listeners.get('change')();
-    await nodes.get('editor-form').onsubmit({preventDefault(){}});
-    assert.equal(selected,'tooltip');
-    assert.equal(nodes.get('editor-dialog').open,false);
+    await nodes.get('editor-form').onsubmit({ preventDefault() {} });
+    assert.equal(selected, 'tooltip');
+    assert.equal(nodes.get('editor-dialog').open, false);
   } finally {
-    globalThis.document=previousDocument;
+    globalThis.document = previousDocument;
   }
 });

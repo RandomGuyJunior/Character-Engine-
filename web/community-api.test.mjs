@@ -246,3 +246,49 @@ test('link-only game libraries can be opened and used via exact token, then revo
     name:'Old Token',libraryToken:token
   },player.cookie)).status,404);
 });
+
+test('automatic starting choices apply exactly once when a copied template already meets the condition',async t=>{
+  const {call,user}=await fixture(t),author=await user('startingAuthor'),
+    player=await user('startingPlayer');
+  const source=await call('characters','POST',{name:'Level 5 Starter'},author.cookie);
+  const configured=await call('characters/'+source.data.character.id,'PATCH',{
+    revision:1,mutations:[{kind:'property.add',property:{
+      id:'level',name:'Level',fields:{value:{type:'number',value:5}}
+    }}]
+  },author.cookie);
+  assert.equal(configured.status,200);
+  const created=await call('libraries','POST',{name:'Starting Powers'},author.cookie);
+  const id=created.data.library.id;
+  const templated=await call('libraries/'+id+'/template','PUT',{
+    revision:1,characterId:source.data.character.id
+  },author.cookie);
+  assert.equal(templated.status,200);
+  const added=await call('libraries/'+id+'/content','POST',{
+    revision:templated.data.library.revision,
+    entry:{definition:definition('starterBuff',['buff']),uiElements:[]}
+  },author.cookie);
+  assert.equal(added.status,200);
+  const rules=await call('libraries/'+id+'/choices','POST',{
+    revision:added.data.library.revision,
+    rule:libraryRule('initialBonus',['buff'],{
+      kind:'condition',path:'level.value',op:'gte',value:5
+    },{automatic:true,offerCount:1})
+  },author.cookie);
+  assert.equal(rules.status,200);
+  const published=await call('libraries/'+id,'PATCH',{
+    revision:rules.data.library.revision,visibility:'public'
+  },author.cookie);
+  assert.equal(published.status,200);
+  const hero=await call('characters','POST',{name:'New Hero',libraryId:id},player.cookie);
+  assert.equal(hero.status,201,JSON.stringify(hero.data));
+  const buffs=hero.data.character.game.character.properties.filter(p=>
+    p.definitionId?.includes('starterBuff'));
+  assert.equal(buffs.length,1,'already-true condition grants on creation');
+  const saved=await call('characters/'+hero.data.character.id,'PATCH',{
+    revision:1,mutations:[]
+  },player.cookie);
+  assert.equal(saved.status,200);
+  assert.equal(saved.data.character.game.character.properties.filter(p=>
+    p.definitionId?.includes('starterBuff')).length,1,
+    'recomputing a condition never duplicates its consumed automatic grant');
+});

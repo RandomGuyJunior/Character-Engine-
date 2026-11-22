@@ -141,8 +141,10 @@ warm bronze palette, serif headings and themed confirmations.
 
 Under **Friends** in Character Studio, a player can find their shareable
 contact code (e.g. `AJ-1A2B-3C4D-5E6F`) and send requests by code or
-username. A code is a contact lookup identifier, **not** an authentication
-token; the recipient must accept the request.
+username. The Friends panel also supports bounded **username search** with
+matching account names, so players need not know the exact spelling. A code
+is a contact lookup identifier, **not** an authentication token; the
+recipient must accept the request.
 
 The **Parties** page lets a player create a named party with a description,
 invite accepted friends, and accept or decline party invitations. Party
@@ -173,6 +175,7 @@ continues to bind to loopback.
 | --- | --- | --- |
 | `GET /api/friends` | Signed-in | Contacts, requests, and own friend code |
 | `POST /api/friends/requests` | Signed-in | Request by username or code |
+| `GET /api/friends/search?q=...` | Signed-in | Up to 15 username matches, no account secrets |
 | `GET /api/parties` | Signed-in | Owned/joined party and invitation summaries |
 | `POST /api/parties` | Signed-in | Create party |
 | `GET /api/parties/:id` | Party member | Read roster and membership |

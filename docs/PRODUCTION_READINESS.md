@@ -12,10 +12,11 @@ Character deletion uses a typed confirmation dialog and a server-authoritative o
 The two duplicated push-triggered workflows have been replaced with **one**
 verification workflow, triggered only by a PR or explicit manual dispatch.
 PR checks run the complete regression suite, module syntax, documentation,
-source hygiene and lint. Prettier is currently an **advisory failing audit**
-because the inherited branch has 22 nonconforming web files; restore it as
-a hard CI gate after a dedicated formatting cleanup. Synthetic performance
-benchmarks are opt-in on manually dispatched runs. This avoids launching redundant
+and source hygiene as mandatory gates. ESLint and Prettier currently run as
+**advisory failing audits** because the inherited branch has about 220
+curly-rule lint violations and 22 nonconforming web files respectively.
+Restore both as hard CI gates after a dedicated style/format cleanup.
+Synthetic performance benchmarks are opt-in on manually dispatched runs. This avoids launching redundant
 benchmark-heavy jobs on every development push. Deleting a retired demo page
 must not leave a stale syntax-check command.
 

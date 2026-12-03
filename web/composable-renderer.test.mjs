@@ -380,6 +380,7 @@ test('transparent UI shell removes only the outer card paint and keeps styled co
     const header=card.children.find(node=>node.className.includes('composed-header'));
     assert.equal(header.style.backgroundColor,'#553311',
       'transparent outer shell must preserve a separately configured colored header');
+    assert.match(header.className,/custom-header-background/);
     const body=card.children.find(node=>node.className.includes('composed-body'));
     assert.equal(body.children[0].style.backgroundColor,'#334455');
     assert.match(body.children[0].style.border,/px solid/);

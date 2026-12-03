@@ -261,14 +261,20 @@ function renderDetail() {
   const characters = section('Characters in this party',
     'Members add their own characters. You can open a shared character sheet when its owner allows Look or Play.');
   for (const character of party.characters) {
-    const actions = [link('Open sheet', '/?character=' + encodeURIComponent(character.id))];
+    const actions = [];
+    if (['owner','look','play'].includes(character.access)) {
+      actions.push(link('Open sheet', '/?character=' + encodeURIComponent(character.id)));
+    }
     if (owner || character.ownerId === state.user.id) {
       actions.push(control('Remove', async () => {
         await change('/characters/' + encodeURIComponent(character.id), 'DELETE');
         message('Character removed from the party');
       }));
     }
-    row(characters, character.name, 'Played by ' + character.owner, actions);
+    row(characters, character.name,
+      'Played by ' + character.owner +
+      (character.access === 'none' ? ' · Sheet private; ask the owner for Look or Play permission' : ''),
+      actions);
   }
   const selectable = state.characters.filter(character =>
     !party.characters.some(existing => existing.id === character.id));

@@ -7,6 +7,33 @@
 Character deletion uses a typed confirmation dialog and a server-authoritative owner/revision check. It is **irreversible** in the development JSON store; do not assume a recycle bin or backup. Before production, implement deletion retention windows, backup/restore, audit trails, parent/GM permissions, real database transactions and a hardened identity provider. The revised linked-property selector, typed primary values, variable aliases, bronze defaults and auto-save need actual browser and accessibility testing; passing automated tests alone is insufficient.
 
 
+## CI consolidation and party permission hardening (post-v0.25)
+
+The two duplicated push-triggered workflows have been replaced with **one**
+verification workflow, triggered only by a PR or explicit manual dispatch.
+PR checks run the complete regression suite, module syntax, documentation,
+source style, formatting and lint. Synthetic performance benchmarks are
+opt-in on manually dispatched runs. This avoids launching redundant
+benchmark-heavy jobs on every development push. Deleting a retired demo page
+must not leave a stale syntax-check command.
+
+A transparent card's shell no longer suppresses its independently configured
+header background. Authenticated party roster summaries include the current
+viewer's effective character permission; the browser suppresses private
+**Open sheet** links when permission is absent, rather than suggesting a
+server-denied action. The local backend restricts shared **Play** grants to
+`property.value.set` and admitted `player.element.drop` mutations,
+rejecting mixed design/gameplay batches before execution. Edit Mode is
+owner-only. Library action/choice APIs retain their separately validated
+Play behaviors.
+
+**Remaining authorization risk:** a Play user can still set any writable
+character value via the generic value-change command, including values
+that may require explicit GM authority in a particular RPG. A production
+GM-authoritative service needs declarative per-action/per-value admission,
+replay defenses, and a complete browser/permission threat review.
+Passing local test runs or CI does not certify multiplayer security.
+
 ## Nonnegotiable design invariants
 
 1. A character has **one canonical Engine state**; UI tabs and visual compositions are projections, not separate databases.

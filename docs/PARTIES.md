@@ -158,6 +158,13 @@ Friend characters appear in a dedicated Character Studio sidebar section,
 grouped under each owner's username, subject to the owner's character-sharing
 settings. Friendship and party invitation are separate approvals. Joining a
 party **does not** grant implicit character Look/Play permission.
+The server includes a viewer-specific `access` on each roster character
+(`owner`, `look`, `play`, or `none`). The Parties page offers
+**Open sheet** only for accessible entries. Private entries still appear in
+the roster, but explain that the viewer must ask the character owner for
+permission. A party GM does not automatically gain access to all private
+member sheets; character ownership and sharing are independent from
+party management.
 
 The existing PartyRegistry, Encounter and EncounterRounds APIs above are
 unchanged; the authenticated dashboard currently manages group membership and

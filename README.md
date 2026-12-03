@@ -79,8 +79,11 @@ npm test                # strict TypeScript build and full regression suite
 Run these checks locally while developing. GitHub Actions uses **one**
 consolidated PR verification workflow (also manually dispatchable), rather
 than duplicate jobs on every development push. The normal PR check runs the
-build, full regression suite, syntax checks, docs, style, formatting and lint.
-Benchmarks are **manual opt-in only** from the workflow dispatch interface.
+build, full regression suite, syntax checks, docs, source hygiene and lint.
+The Prettier audit is temporarily **advisory**: the inherited main branch has
+22 unformatted web files, requiring a separate repository-wide cleanup before
+format compliance can be a hard gate. This is visible in CI, not silently
+suppressed. Benchmarks are **manual opt-in only** from workflow dispatch.
 Removed demo files are not referenced in the workflow.
 
 A private party roster does not automatically grant access to another

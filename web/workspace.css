@@ -1626,7 +1626,11 @@ body[data-theme='light'] .composed-part.is-bar .meter .meter-fill {
   box-shadow: none !important;
   padding: 0;
 }
-/* A transparent outer shell must never override a separately styled header. */
+/* A transparent shell leaves an unstyled header clear, without ever
+   overriding a header whose background is explicitly configured. */
+.composed-card.transparent-shell .composed-header:not(.custom-header-background) {
+  background: transparent;
+}
 .composed-card.transparent-shell .composed-body {
   padding: 0;
   min-height: 0;

@@ -183,10 +183,34 @@ test('friend requests, Look/Play grants, private access and anonymous link revoc
     revision:share.data.character.revision,username:'friend',role:'play'
   },owner.cookie);
   assert.equal(grant.status,200,JSON.stringify(grant.data));
-  const play=await call('characters/'+id,'PATCH',{
+  const forbiddenDesign=await call('characters/'+id,'PATCH',{
     revision:grant.data.character.revision,...mutate
   },friend.cookie);
+  assert.equal(forbiddenDesign.status,403,'Play cannot create or redesign properties');
+  const addedByOwner=await call('characters/'+id,'PATCH',{
+    revision:grant.data.character.revision,...mutate
+  },owner.cookie);
+  assert.equal(addedByOwner.status,200,JSON.stringify(addedByOwner.data));
+  const forbiddenBatch=await call('characters/'+id,'PATCH',{
+    revision:addedByOwner.data.character.revision,
+    mutations:[
+      {kind:'property.value.set',id:'extra',field:'value',value:99},
+      {kind:'property.remove',id:'extra'}
+    ]
+  },friend.cookie);
+  assert.equal(forbiddenBatch.status,403,'mixed Play/design batch is rejected as a whole');
+  const afterDenied=await call('characters/'+id,'GET',undefined,owner.cookie);
+  assert.equal(afterDenied.data.character.revision,addedByOwner.data.character.revision);
+  const play=await call('characters/'+id,'PATCH',{
+    revision:addedByOwner.data.character.revision,
+    mutations:[{kind:'property.value.set',id:'extra',field:'value',value:2}]
+  },friend.cookie);
   assert.equal(play.status,200,JSON.stringify(play.data));
+  assert.equal(play.data.character.game.character.properties.find(p=>p.id==='extra').fields.value.value,2);
+  assert.equal((await call('characters/'+id,'PATCH',{
+    revision:play.data.character.revision,
+    mutations:[{kind:'element.update',element:{id:'evil',type:'text',text:'Hi'}}]
+  },friend.cookie)).status,403,'Play cannot change sheet layouts');
   const rename=await call('characters/'+id,'PATCH',{
     revision:play.data.character.revision,mutations:[],name:'Hijacked'
   },friend.cookie);

@@ -6,7 +6,7 @@
  * invitation transitions are verified against the currently saved user IDs.
  */
 import { randomUUID } from 'node:crypto';
-import { byId, byUsername, areFriends, missing, invalid, checkRevision, safeTitle,
+import { byId, byUsername, areFriends, characterRole, missing, invalid, checkRevision, safeTitle,
   safeDescription } from './community-model.mjs';
 
 const partyList = db => db.parties ?? (db.parties = []);
@@ -42,8 +42,12 @@ function detail(db,party,userId) {
     const holder=db.users.find(u=>(u.characters??[]).some(c=>c.id===id));
     const character=holder?.characters.find(c=>c.id===id);
     if(holder && character && party.members.includes(holder.id)) {
+      // Party membership exposes the roster, but never silently grants access
+      // to another member's private character. Report only the caller's role.
+      const viewer=byId(db,userId);
       result.characters.push({id:character.id,name:character.name,
-        owner:holder.username,ownerId:holder.id});
+        owner:holder.username,ownerId:holder.id,
+        access:characterRole(viewer,holder,character)??'none'});
     }
   }
   if(party.ownerId===userId) {

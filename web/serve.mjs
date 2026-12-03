@@ -69,6 +69,11 @@ export function createAppServer(options = {}) {
       });
       res.end(req.method === 'HEAD' ? undefined : bytes);
     } catch {
+      // Do not attempt a second response after headers have already been sent.
+      if (res.headersSent) {
+        res.end();
+        return;
+      }
       res.writeHead(404, { 'x-content-type-options': 'nosniff' });
       res.end('Not found');
     }

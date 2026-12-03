@@ -50,7 +50,9 @@ exact link-only library URL. Tags support configurable level-up choices,
 conditional automatic grants, and action-triggered abilities.
 
 Friends can exchange requests, view shared characters, and receive distinct
-**Look** (read-only) or **Play** (edit/use character) permissions. Owners manage
+**Look** (read-only) or **Play** (operate values/resources and configured
+inventory interactions, without permission to redesign properties, formulas
+or layouts) permissions. Owners manage
 private, friends-only and link-only visibility. All access checks are enforced
 on the server; anonymous character links are read-only.
 
@@ -74,7 +76,20 @@ npm run check:style     # whitespace, line endings and conflict markers
 npm test                # strict TypeScript build and full regression suite
 ```
 
-GitHub Actions runs these checks and the existing performance scenarios.
+Run these checks locally while developing. GitHub Actions uses **one**
+consolidated PR verification workflow (also manually dispatchable), rather
+than duplicate jobs on every development push. The normal PR check runs the
+build, full regression suite, syntax checks, documentation and source hygiene.
+ESLint and Prettier are temporarily **advisory**: the inherited main branch
+contains approximately 220 brace-style lint violations and 22 unformatted
+web files. These are visible in CI and need a separate repository-wide cleanup
+before hard gating. Benchmarks are **manual opt-in only** from workflow dispatch.
+Removed demo files are not referenced in the workflow.
+
+A private party roster does not automatically grant access to another
+player's character sheet. Only owner, Look or Play permission enables
+**Open sheet**; otherwise the party dashboard asks the viewer to request
+access. Transparent UI shells preserve separately configured colored headers.
 The core Engine, shared Encounter queue and Character Studio have separately
 testable helper modules; keep the code's ownership boundaries intact when
 extending features. Formatting changes must not alter operation order,

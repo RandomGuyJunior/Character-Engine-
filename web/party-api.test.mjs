@@ -127,6 +127,20 @@ test('friend code and accepted friend party invitation permit joining and own-ch
   assert.equal(ownerAttach.status,200);
   assert.equal(ownerAttach.data.party.characters.length,2);
   assert.equal(ownerAttach.data.party.characters.find(x=>x.name==='Player Hero').ownerId,player.id);
+  const playerInGmView=ownerAttach.data.party.characters.find(x=>x.name==='Player Hero');
+  const gmInGmView=ownerAttach.data.party.characters.find(x=>x.name==='GM Hero');
+  assert.equal(playerInGmView.access,'none','party membership does not reveal a private sheet');
+  assert.equal(gmInGmView.access,'owner');
+  const playerView=await call('parties/'+id,'GET',undefined,player.cookie);
+  assert.equal(playerView.data.party.characters.find(x=>x.name==='Player Hero').access,'owner');
+  assert.equal(playerView.data.party.characters.find(x=>x.name==='GM Hero').access,'none');
+  const permitted=await call('characters/'+own.data.character.id+'/grants','POST',{
+    revision:own.data.character.revision,username:'partyplayer',role:'look'
+  },gm.cookie);
+  assert.equal(permitted.status,200);
+  const sharedPlayerView=await call('parties/'+id,'GET',undefined,player.cookie);
+  assert.equal(sharedPlayerView.data.party.characters.find(x=>x.name==='GM Hero').access,
+    'look','an explicit owner Look grant enables the party member sheet link');
 
   const gmRemoval=await call('parties/'+id+'/characters/'+other.data.character.id,'DELETE',{
     revision:ownerAttach.data.party.revision

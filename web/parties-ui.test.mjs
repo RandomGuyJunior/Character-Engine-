@@ -56,7 +56,10 @@ test('party browser loads account-owned rosters with matching theme, never demo 
       ownerId:'gamemaster',revision:1,role:'owner',memberCount:2,
       characterCount:1,
       members:[{id:'gamemaster',username:'gm'},{id:'player',username:'player'}],
-      characters:[{id:'gmhero',name:'GM Hero',ownerId:'gamemaster',owner:'gm'}],
+      characters:[
+        {id:'gmhero',name:'GM Hero',ownerId:'gamemaster',owner:'gm',access:'owner'},
+        {id:'privatehero',name:'Private Hero',ownerId:'player',owner:'player',access:'none'}
+      ],
       pendingInvitations:[]
     }}
   };
@@ -78,6 +81,14 @@ test('party browser loads account-owned rosters with matching theme, never demo 
     assert.equal(nodes.get('party-list').children.length,1);
     assert.match(nodes.get('party-list').textContent,/The Wayfarers/);
     assert.match(nodes.get('party-detail').textContent,/GM Hero/);
+    assert.match(nodes.get('party-detail').textContent,/Private Hero/);
+    assert.match(nodes.get('party-detail').textContent,/Sheet private; ask the owner/);
+    const links=[];
+    const visit = x => {if(x.tag==='a') links.push(x);for(const child of x.children)visit(child);};
+    visit(nodes.get('party-detail'));
+    const sheetLinks=links.filter(x=>x.textContent==='Open sheet');
+    assert.equal(sheetLinks.length,1,'inaccessible party member sheets must have no opening link');
+    assert.equal(sheetLinks[0].href,'/?character=gmhero');
     assert.match(nodes.get('party-detail').textContent,/player/);
     assert.doesNotMatch(nodes.get('party-detail').textContent,/Goblin Scout|Goblin Warrior|Sentinel/);
     nodes.get('party-theme').handlers.get('click')();

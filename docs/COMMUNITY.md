@@ -111,10 +111,19 @@ A character owner may grant an accepted friend a specific role:
 | Role | Permissions |
 | --- | --- |
 | **Look** | Read the character and its sheet. No writes. |
-| **Play** | Change properties and resources, add/move items, manipulate the sheet, choose content and invoke actions. |
+| **Play** | Operate character values/resources, use explicitly configured inventory drag/drop, choose available library content and invoke actions. Cannot add/remove properties, change formulas, metadata, or redesign the sheet. |
 | **Owner** | All Play rights, plus rename/delete, manage sharing and grants, and configure owner-only settings. |
 
-The **server** checks these permissions for every request. Sharing UI visibility
+The **server** checks these permissions for every request. A Play account's
+character PATCH mutations are limited to `property.value.set` and
+`player.element.drop` (which must pass the existing configured drop
+admission). All other design mutations are restricted to the owner, and
+mixed batches are rejected before any transaction begins. This distinguishes
+**operating** a character from **designing** it; playable value updates
+remain a broad grant and should eventually be narrowed to explicit
+action/resource inputs for a hosted GM-authoritative service.
+
+Sharing UI visibility
 is never used as authorization. Friendship requires an explicit request and
 acceptance; removing friendship also revokes character access. Grants can be
 individually added, changed or revoked. Private access is not silently inferred

@@ -1626,11 +1626,10 @@ body[data-theme='light'] .composed-part.is-bar .meter .meter-fill {
   box-shadow: none !important;
   padding: 0;
 }
-.composed-card.transparent-shell .composed-header {
-  background: transparent !important;
-  border: 0;
-  padding-left: 0;
-  padding-right: 0;
+/* A transparent shell leaves an unstyled header clear, without ever
+   overriding a header whose background is explicitly configured. */
+.composed-card.transparent-shell .composed-header:not(.custom-header-background) {
+  background: transparent;
 }
 .composed-card.transparent-shell .composed-body {
   padding: 0;

@@ -62,13 +62,16 @@ const allowed = req => {
   return true;
 };
 const json = (res, status, value, headers = {}) => {
+  // Serialize before writing headers. A serialization error must not leave a
+  // half-started HTTP response that the request error handler cannot replace.
+  const body = JSON.stringify(value);
   res.writeHead(status, {
     'content-type': 'application/json; charset=utf-8',
     'cache-control': 'no-store',
     'x-content-type-options': 'nosniff',
     ...headers
   });
-  res.end(JSON.stringify(value));
+  res.end(body);
 };
 const error = (res, status, message) => json(res, status, { error: message });
 const fromBody = async req => {
@@ -488,6 +491,15 @@ export function createAccountApi({ dataDir }) {
           }
           if (role !== 'owner' && (body.name !== undefined || body.containerConfig !== undefined)) {
             error(res, 403, 'Only the owner may rename or reconfigure the character');
+            return true;
+          }
+          // Play means operate a character, not author its rules or sheet.
+          // Validate the WHOLE batch before entering a transaction: a mixed
+          // allowed/disallowed batch must never partially apply.
+          const playableKinds=new Set(['property.value.set','player.element.drop']);
+          if (role === 'play' && body.mutations.some(command=>
+            !command || !playableKinds.has(command.kind))) {
+            error(res,403,'Play permission allows value changes and configured inventory moves, not character or sheet design');
             return true;
           }
           if (original.revision !== body.revision) {

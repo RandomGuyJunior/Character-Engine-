@@ -344,8 +344,10 @@ $('inspector-close').addEventListener('click', () => {
 });
 function render() {
   const permission = state.current?.permission ?? 'owner';
-  if (permission === 'look') { state.edit = false; state.selected = null; }
-  $('edit-mode').hidden = state.guest || permission === 'look';
+  if (permission !== 'owner') { state.edit = false; state.selected = null; }
+  // Shared Play access is gameplay operation, not a license to rewrite a
+  // character's formulas, fields or sheet; the server enforces this too.
+  $('edit-mode').hidden = state.guest || permission !== 'owner';
   $('rename-character').hidden = state.guest || permission !== 'owner';
   $('delete-character').hidden = state.guest || permission !== 'owner';
   $('share-character').hidden = state.guest || permission !== 'owner';

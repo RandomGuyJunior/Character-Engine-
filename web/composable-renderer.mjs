@@ -247,8 +247,9 @@ export function renderComposedCard(
     appearance = props.appearance ?? {};
   if (appearance.header !== false) {
     const header = node('div', undefined, 'composed-header');
-    if (appearance.transparent !== true && hexColor(appearance.headerBackground)) {
+    if (hexColor(appearance.headerBackground)) {
       header.style.backgroundColor = appearance.headerBackground;
+      header.classList.add('custom-header-background');
     }
     if (hexColor(appearance.headerForeground)) {
       header.style.color = appearance.headerForeground;

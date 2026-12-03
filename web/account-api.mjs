@@ -490,6 +490,15 @@ export function createAccountApi({ dataDir }) {
             error(res, 403, 'Only the owner may rename or reconfigure the character');
             return true;
           }
+          // Play means operate a character, not author its rules or sheet.
+          // Validate the WHOLE batch before entering a transaction: a mixed
+          // allowed/disallowed batch must never partially apply.
+          const playableKinds=new Set(['property.value.set','player.element.drop']);
+          if (role === 'play' && body.mutations.some(command=>
+            !command || !playableKinds.has(command.kind))) {
+            error(res,403,'Play permission allows value changes and configured inventory moves, not character or sheet design');
+            return true;
+          }
           if (original.revision !== body.revision) {
             error(res, 409, 'Character was changed; refresh and retry');
             return true;

@@ -1,28 +1,54 @@
-name: Character Engine Tests
+name: Character Engine CI
 
+# One independent verification per PR (and optional manual runs).
+# Development branch pushes no longer start multiple costly test/benchmark jobs.
 on:
-  push:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+    inputs:
+      benchmarks:
+        description: 'Also run synthetic performance benchmarks'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
+concurrency:
+  group: character-ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  test:
+  verify:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Install pinned compiler
-        run: npm install --no-audit --no-fund
-      - name: TypeScript build and regression suite
+          cache: npm
+      - name: Install pinned dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Build and run complete regression suite
         run: npm test
-      - name: Synthetic game-state and operation stress test
-        run: npm run benchmark:scenario
-
-      - name: Multi-character targeting and encounter performance scenario
-        run: npm run benchmark:encounter
-      - name: Indexed operation queue performance comparison
-        run: npm run benchmark:heap
+      - name: Syntax-check existing browser and server modules
+        run: |
+          for f in web/*.mjs; do node --check "$f"; done
+      - name: Validate maintained documentation
+        run: node scripts/check-docs.mjs
+      - name: Source style
+        run: npm run check:style
+      - name: Formatting
+        run: npm run format:check
+      - name: Lint
+        run: npm run lint
+      - name: Optional performance benchmarks
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.benchmarks }}
+        run: |
+          npm run benchmark:scenario
+          npm run benchmark:encounter
+          npm run benchmark:heap
+          npm run benchmark:editor
+          npm run benchmark:containers
+          npm run benchmark:conditions
